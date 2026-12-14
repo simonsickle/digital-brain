@@ -143,7 +143,11 @@ pub fn run(session: Session, llm: bool, idle_ms: Option<u64>) -> Result<()> {
             let deferred = llm
                 && turn.context.is_some()
                 && !turn.audit.as_ref().is_some_and(|a| {
-                    a.evidence == Evidence::Exact || a.route == "inquiry" || a.route == "recheck"
+                    a.evidence == Evidence::Exact
+                        || matches!(
+                            a.route.as_str(),
+                            "inquiry" | "recheck" | "story" | "perspective"
+                        )
                 });
             if turn.context.as_ref().is_some_and(|c| !c.autonomous) {
                 latest = id;

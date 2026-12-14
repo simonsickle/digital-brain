@@ -1,0 +1,15 @@
+{
+  "normalized": {
+    "conflicting_groups": 4,
+    "groups": 510,
+    "stories_in_conflicting_groups": 23,
+    "sum_of_modal_counts": 994
+  },
+  "stories": 999,
+  "visibility": {
+    "conflicting_groups": 7,
+    "groups": 24,
+    "stories_in_conflicting_groups": 400,
+    "sum_of_modal_counts": 874
+  }
+}

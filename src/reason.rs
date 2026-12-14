@@ -83,6 +83,7 @@ impl Cortex for Router {
                 "schedule" => "schedule",
                 "order" => "order",
                 "ranking" => "ranking",
+                "perspective" => "perspective",
                 "route" => "route",
                 "logic" => "logic",
                 _ => "arithmetic",

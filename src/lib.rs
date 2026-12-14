@@ -5,6 +5,7 @@ mod embodiment;
 pub use embodiment::*;
 mod access;
 pub use access::*;
+pub mod belief;
 pub mod deduction;
 pub mod exact;
 pub mod ordering;
@@ -74,6 +75,8 @@ pub struct Brain {
     #[serde(default)]
     pub perspective: Perspective,
     #[serde(default)]
+    pub story: belief::Story,
+    #[serde(default)]
     pub experience: Experience,
     #[serde(default)]
     pub agency: Agency,
@@ -98,6 +101,7 @@ impl Default for Brain {
             embodiment: Embodiment::default(),
             workspace: Workspace::default(),
             perspective: Perspective::default(),
+            story: Default::default(),
             experience: Experience::default(),
             agency: Agency::default(),
             body: Body::default(),
@@ -528,7 +532,16 @@ impl Brain {
             capacity,
             salience,
         );
-        let (proposal, source, warning, audit) = resolve(cortex, &context);
+        let (proposal, source, warning, audit) = if let Some(answer) = self.story_input(&context) {
+            (
+                answer.proposal,
+                answer.audit.route.clone(),
+                None,
+                answer.audit,
+            )
+        } else {
+            resolve(cortex, &context)
+        };
         let audit = Some(self.monitor.record(audit));
         self.monitor.answered_at = Some(self.body.minute);
         let Proposal { action, reply } = proposal;

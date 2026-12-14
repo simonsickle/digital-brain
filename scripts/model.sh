@@ -26,7 +26,7 @@ if [[ ! -x runtime/llama-server ]]; then
 fi
 export LD_LIBRARY_PATH="$PWD/runtime:${LD_LIBRARY_PATH:-}"
 if [[ ${1:-fast} == deep ]]; then
-  exec runtime/llama-server -m deep.gguf -a deep -t 4 -fa on -c 8192 -np 1 --host 127.0.0.1 --port "${BRAIN_PORT:-8101}"
+  exec runtime/llama-server -m deep.gguf -a deep -t 4 -fa on -c 8192 -np 1 --cache-ram 256 --host 127.0.0.1 --port "${BRAIN_PORT:-8101}"
 fi
 adapters=$(printf '%s:0\n' adapters/action-{0..12}.gguf | paste -sd,)
-exec runtime/llama-server --lora-scaled "$adapters" -m qwen.gguf -a qwen -fa on -t 4 -c 4096 -np 1 --host 127.0.0.1 --port "${BRAIN_PORT:-8099}"
+exec runtime/llama-server --lora-scaled "$adapters" -m qwen.gguf -a qwen -fa on -t 4 -c 4096 -np 1 --cache-ram 256 --host 127.0.0.1 --port "${BRAIN_PORT:-8099}"

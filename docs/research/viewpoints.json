@@ -1,0 +1,113 @@
+{
+  "AllSee": {
+    "by_type": {
+      "current": {
+        "n": 999,
+        "right": 999
+      },
+      "first": {
+        "n": 1998,
+        "right": 1569
+      },
+      "initial": {
+        "n": 999,
+        "right": 999
+      },
+      "second": {
+        "n": 1998,
+        "right": 1184
+      }
+    },
+    "differs_from_location": {
+      "n": 1243,
+      "right": 0
+    },
+    "questions": {
+      "n": 5994,
+      "right": 4751
+    },
+    "stories": {
+      "n": 999,
+      "right": 474
+    },
+    "stories_with_different_views": {
+      "n": 525,
+      "right": 0
+    },
+    "unparsed": 0
+  },
+  "Projection": {
+    "by_type": {
+      "current": {
+        "n": 999,
+        "right": 999
+      },
+      "first": {
+        "n": 1998,
+        "right": 1991
+      },
+      "initial": {
+        "n": 999,
+        "right": 999
+      },
+      "second": {
+        "n": 1998,
+        "right": 1378
+      }
+    },
+    "differs_from_location": {
+      "n": 1243,
+      "right": 744
+    },
+    "questions": {
+      "n": 5994,
+      "right": 5367
+    },
+    "stories": {
+      "n": 999,
+      "right": 471
+    },
+    "stories_with_different_views": {
+      "n": 525,
+      "right": 0
+    },
+    "unparsed": 0
+  },
+  "Witnesses": {
+    "by_type": {
+      "current": {
+        "n": 999,
+        "right": 999
+      },
+      "first": {
+        "n": 1998,
+        "right": 1991
+      },
+      "initial": {
+        "n": 999,
+        "right": 999
+      },
+      "second": {
+        "n": 1998,
+        "right": 1756
+      }
+    },
+    "differs_from_location": {
+      "n": 1243,
+      "right": 1243
+    },
+    "questions": {
+      "n": 5994,
+      "right": 5745
+    },
+    "stories": {
+      "n": 999,
+      "right": 874
+    },
+    "stories_with_different_views": {
+      "n": 525,
+      "right": 403
+    },
+    "unparsed": 0
+  }
+}

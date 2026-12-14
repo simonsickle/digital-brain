@@ -1,0 +1,113 @@
+{
+  "baseline": {
+    "all": {
+      "n": 36,
+      "correct": 28,
+      "answered": 34,
+      "warnings": 0,
+      "median_us": 36685253.0,
+      "p95_us": 61598956
+    },
+    "by_size": {
+      "3": {
+        "n": 12,
+        "correct": 10,
+        "answered": 12,
+        "warnings": 0,
+        "median_us": 26708783.0,
+        "p95_us": 36410425
+      },
+      "5": {
+        "n": 12,
+        "correct": 11,
+        "answered": 12,
+        "warnings": 0,
+        "median_us": 41167853.5,
+        "p95_us": 59571743
+      },
+      "7": {
+        "n": 12,
+        "correct": 7,
+        "answered": 10,
+        "warnings": 0,
+        "median_us": 49686461.5,
+        "p95_us": 69418826
+      }
+    }
+  },
+  "revised": {
+    "all": {
+      "n": 36,
+      "correct": 36,
+      "answered": 36,
+      "warnings": 0,
+      "median_us": 2794.0,
+      "p95_us": 5301
+    },
+    "by_size": {
+      "3": {
+        "n": 12,
+        "correct": 12,
+        "answered": 12,
+        "warnings": 0,
+        "median_us": 2929.5,
+        "p95_us": 11264
+      },
+      "5": {
+        "n": 12,
+        "correct": 12,
+        "answered": 12,
+        "warnings": 0,
+        "median_us": 2300.5,
+        "p95_us": 3486
+      },
+      "7": {
+        "n": 12,
+        "correct": 12,
+        "answered": 12,
+        "warnings": 0,
+        "median_us": 2978.0,
+        "p95_us": 4502
+      }
+    }
+  },
+  "offline": {
+    "all": {
+      "n": 726,
+      "correct": 726,
+      "answered": 726,
+      "warnings": 0,
+      "median_us": 61.0,
+      "p95_us": 220
+    },
+    "by_size": {
+      "3": {
+        "n": 242,
+        "correct": 242,
+        "answered": 242,
+        "warnings": 0,
+        "median_us": 42.0,
+        "p95_us": 126
+      },
+      "5": {
+        "n": 242,
+        "correct": 242,
+        "answered": 242,
+        "warnings": 0,
+        "median_us": 59.0,
+        "p95_us": 226
+      },
+      "7": {
+        "n": 242,
+        "correct": 242,
+        "answered": 242,
+        "warnings": 0,
+        "median_us": 76.0,
+        "p95_us": 283
+      }
+    }
+  },
+  "wins": 8,
+  "losses": 0,
+  "exact_mcnemar_two_sided": 0.0078125
+}

@@ -149,3 +149,34 @@ cargo build --release --locked --example ordering_eval --bin brain
 target/release/examples/ordering_eval --data data --all > orders.jsonl
 target/release/examples/ordering_eval --data data --binary target/release/brain > paired-orders.jsonl
 ```
+
+For the paired comparison, the original model answered 28/36 correctly and returned no recognizable option twice. The revised CLI answered 36/36 correctly. The [paired totals](ordering/results.json) show eight wins and no regressions with a descriptive two-sided exact McNemar p-value of 0.0078125. Three-object cases went from 10 to 12 correct, five-object from 11 to 12, and seven-object from 7 to 12. The [original](ordering/baseline.jsonl) and [revised](ordering/revised.jsonl) processes took medians of 36.69 s and 2.79 ms, respectively. These runs were sequential. The new path uses no model when the grammar matches. This is an end-to-end comparison including process startup, not a comparison of neural throughput.
+
+## Tracking other viewpoints
+
+[Le, Boureau & Nickel (2019)](https://aclanthology.org/D19-1598/) found that some simple shortcuts can pass earlier false-belief benchmarks. Following their joint scoring design, the evaluator supplies each story six times with one question each. The answers concern the initial and current locations, two individual beliefs and two beliefs about somebody else's beliefs. Score the complete story only if all six hold. The [Rust evaluator](../../examples/viewpoints.rs) strips the labels and line numbers, retains distractors, withholds the trace and does not supply the other questions. The [symbolic model](../../src/belief.rs) executes a controlled language over indexed observations. It has no LLM fallback in the study.
+
+Everyone in the same room sees a placement or a move. On entry, the entrant and those already in the room see the contents together. Each person updates their own view and their estimate of each co-witness's view. Information outside the room does not propagate automatically. With several rooms, an unqualified placement refers to a unique occupied room or the unique room shared by a group. Specify the room for ambiguous cases. A known location can be wrong from a particular perspective. Missing evidence stays unknown. A single unsupported event invalidates an update. This does not model uncertain vision within the story, deception detection, beliefs beyond two levels, or the range of human social cognition.
+
+The [generator](https://github.com/facebookresearch/ToMi/tree/dea2bca9b366c41cdab0bd717353cc02453e193e) is distributed separately under CC BY-NC 4.0. No examples or generator code are included here. From a separate checkout of that generator with NumPy and tqdm installed, run `PYTHONHASHSEED=0 python3 main.py -n 999 -s 71341 -o trials`. Our run used a no-op progress display. Then in this repository run
+
+```sh
+cargo run --locked --release --example viewpoints -- /path/to/trials/test.txt
+cargo test --locked --test belief
+```
+
+An initial development run on 384 training stories solved 318 completely. Twenty stories were rejected because a character's location was stated without an explicit entry verb. After adding that form, all 999 training stories parsed and 874 had all six answers correct. Some labels were in tension with our visibility assumption. For example, on the training split we found cases where an unrelated third person entered, and the expected second-order answers reflected a move that one of the two queried characters had missed. The tests require that substituting an uninvolved witness cannot inform an absent person. We keep disagreements with the supplied labels as errors.
+
+### Held-out results
+
+The generated test file had SHA-256 `1b859d75d67c7d714cede2e2eb196db00d441515ade3a8f83c70d99b9a038dee`. All 999 stories parsed. The first-location and current-location controls each scored 999/999 in every condition. [Full counts](viewpoints.json) include cases whose first- or second-order label differs from the current location.
+
+| Information available | Individual beliefs / 1,998 | Nested beliefs / 1,998 | All questions / 5,994 | Complete stories / 999 |
+|---|---:|---:|---:|---:|
+| Every change shared with everyone | 1,569 | 1,184 | 4,751 | 474 |
+| Each person projects their own view onto others | 1,991 | 1,378 | 5,367 | 471 |
+| Each person tracks what the others witnessed | 1,991 | 1,756 | 5,745 | 874 |
+
+There were 525 stories with at least one belief answer different from the current location. The witness model solved 403 completely and both controls solved zero. Across the full set the witness model matched all 1,243 individual belief answers that differed from the current location. That last statistic is conditional on the supplied labels. It does not cover mistaken predictions that somebody had missed a change.
+
+**Post-hoc label check.** We investigated the remaining discrepancies without changing the solver. The [separate analysis](../../examples/story_audit.rs) can see the labels. It first normalizes character, room and container names by role or first mention, removes preference sentences and preserves the order of events. Four of 510 groups have more than one six-answer vector. With uninvolved bystanders removed as well and statements of presence treated as entries, there are 24 groups, seven of which contain different answer vectors. Summing the frequency of the most common answer vector in each of those 24 groups gives 874. This is an upper bound for a predictor restricted to that grouping, not for one that uses the entire input. It depends on post-hoc assumptions about which differences matter. The raw test result still counts all errors. See [counts](story-audit.json) or run `cargo run --locked --example story_audit -- /path/to/trials/test.txt`.

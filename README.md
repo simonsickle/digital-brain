@@ -14,7 +14,7 @@ On x86-64 Linux with Bash, curl, tar and sha256sum, run from this directory. The
 scripts/lab.sh
 ```
 
-Open **http://127.0.0.1:3030** on the machine running the lab. The first run downloads about 3 GB of checksum-pinned GGUF weights and a CPU build of llama.cpp. Allow about 5 GB free disk for a binary install. The tested machine had 16 GiB RAM. Model logs go to `.local/fast.log` and `.local/deep.log`. Ctrl+C stops the services this launcher started. It reuses already running compatible servers.
+Open **http://127.0.0.1:3030** on the machine running the lab. The first run downloads about 3 GB of checksum-pinned GGUF weights and a CPU build of llama.cpp. Each server caps its prompt cache at 256 MiB. Allow about 5 GB free disk for a binary install. The tested machine had 16 GiB RAM. Model logs go to `.local/fast.log` and `.local/deep.log`. Ctrl+C stops the services this launcher started. It reuses already running compatible servers.
 
 | Command | What runs |
 | --- | --- |
@@ -38,6 +38,7 @@ For a first run without model downloads, use `scripts/lab.sh offline`. A termina
 7. In **Reasoning**, try **Equation**, **Logic** or **Plan a route**. A correctness grade teaches reliability for that reasoning method. Reward and discouragement instead change action preferences. With `--deep`, begin a small, fully specified planning problem with `Plan puzzle:` to inspect the model's formalization and the solver's result. Plans are displayed only.
 8. Under **Memory and source judgments**, enter the same words you used with **Imagine**. Compare the source estimate with an actual sighting later. Uncertain impressions can prompt a request for another observation. During NREM, delayed feedback teaches the observer which cues have been useful.
 9. Tell the agent an answer was wrong and press **Think**. If the question is recent, still in working memory and no more urgent need intervenes, it can revisit it once. The new answer is kept separate until you grade it correct.
+10. Open **Who knows what?** in Reasoning. Compare where Mara will look for a key when she stays and when she leaves. Bring her back after Leon leaves. Her belief changes, but Leon may still think she has the old location. See [story commands](#tracking-a-story) for custom events.
 
 The web lab serializes requests. For low latency under concurrent inference use the stream interface.
 
@@ -54,6 +55,7 @@ $B observe picture.png
 $B run < scripts/mourning.jsonl
 $B run < scripts/access.jsonl
 $B run < scripts/reasoning.jsonl
+$B run < scripts/beliefs.jsonl
 $B wiring > wiring.json
 $B --wiring wiring.json bench --samples 100000
 ```
@@ -97,6 +99,22 @@ A `scene` holds one to eight items. The `mask` value ranges from 0 for clear to 
 The optional wiring file accepts a subset of keys. For example, `{"access":{"capacity":1,"recurrence":false}}` limits semantic access to a single item and disables recurrent amplification. See `brain wiring` for all switches. [Research notes](docs/research/README.md) describe how to interpret the effects.
 
 For an alternative OpenAI-compatible chat endpoint set `BRAIN_ENDPOINT` to a complete HTTPS chat-completions URL or loopback HTTP URL, `BRAIN_MODEL` and optionally `BRAIN_API_KEY`. Use `--llm` and omit `--plastic`. `--plain` omits response_format but still validates JSON. A remote endpoint receives selected memories and state. The lab launcher intentionally clears these overrides for local operation. Invalid model replies or connection errors produce a visible warning and deterministic fallback.
+
+## Tracking a story
+
+The simulator can answer a complete scenario in one message or track a named cast over many turns. The following session runs without weights. The English `Story:` prefix starts a new scenario and `Continue story:` adds events. Each message must pass the same attention and sleep gates as ordinary speech.
+
+```text
+Story: Mara entered the studio. Leon entered the studio. The key is in the bowl.
+Continue story: Mara left the studio. Leon moved the key to the desk.
+In the story, where is the key?
+In the story, where will Mara look for the key?
+/think
+Continue story: Leon left the studio. Mara entered the studio.
+In the story, where does Leon think Mara will look for the key?
+```
+
+The answers in order are **desk**, **bowl**, and **bowl**. Up to eight people and sixteen objects fit in a scenario. Use one word or an underscore for each name. A person sees the contents of a room upon entry. A private report such as “Mara told Leon that the key is in the drawer” is assumed trusted by the recipient. It cannot move the key or tell bystanders. Unknown events reject the entire update. These are assumptions of the simulated story. The agent can notice a discrepancy during `think` and name it without changing anybody’s knowledge.
 
 ## Experiments and verification
 

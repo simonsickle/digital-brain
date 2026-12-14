@@ -5,4 +5,5 @@ cd "$(dirname "$0")/.."
 cargo fmt --all -- --check
 cargo clippy --all-targets --locked -- -D warnings
 cargo test --locked
+cargo test --locked --example score --example calibrate
 cargo build --release --locked

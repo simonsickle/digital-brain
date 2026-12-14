@@ -1,0 +1,10 @@
+{"op":"say","text":"Story: Mara entered the studio. Leon entered the studio. The key is in the bowl."}
+{"op":"say","text":"Continue story: Mara left the studio. Leon moved the key to the desk."}
+{"op":"say","text":"In the story, where is the key?"}
+{"op":"say","text":"In the story, where will Mara look for the key?"}
+{"op":"think"}
+{"op":"say","text":"Continue story: Leon left the studio. Mara entered the studio."}
+{"op":"say","text":"In the story, where will Mara look for the key?"}
+{"op":"say","text":"In the story, where does Leon think Mara will look for the key?"}
+{"op":"say","text":"Continue story: Mara told Leon that the key is in the desk."}
+{"op":"say","text":"In the story, where does Leon think Mara will look for the key?"}

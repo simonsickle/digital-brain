@@ -165,6 +165,12 @@ impl Brain {
         } else {
             None
         };
+        let difference =
+            if decision.preferred == Action::Reflect && question.is_none() && inquiry.is_none() {
+                self.story.discrepancy()
+            } else {
+                None
+            };
         let (Proposal { action, reply }, source, warning, audit) = if let Some(q) = &question {
             let previous = Stimulus {
                 text: q.text.clone(),
@@ -232,6 +238,22 @@ impl Brain {
                 crate::Audit::new("inquiry", crate::Evidence::Insufficient, 0)
                     .checked("Awaiting another observation. No evidence was added."),
             )
+        } else if let Some(ref difference) = difference {
+            self.story.reflected = self.story.event;
+            context.allowed = vec![Action::Reflect];
+            context.input =
+                "Check who might be working with outdated information in the story.".into();
+            (
+                Proposal {
+                    action: Action::Reflect,
+                    reply: difference.clone(),
+                },
+                "perspective".into(),
+                None,
+                crate::Audit::new("perspective", crate::Evidence::Exact, 0).checked(
+                    "Compared first-person observations in the story. No character was informed.",
+                ),
+            )
         } else {
             crate::resolve(cortex, &context)
         };
@@ -269,6 +291,10 @@ impl Brain {
             Action::Reflect if question.is_some() => {
                 self.attention.reflections += 1;
                 "Revisited a disputed answer".into()
+            }
+            Action::Reflect if difference.is_some() => {
+                self.attention.reflections += 1;
+                "Considered a different viewpoint in the story".into()
             }
             Action::Reflect if inquiry.is_some() => {
                 self.attention.reflections += 1;

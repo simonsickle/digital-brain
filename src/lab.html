@@ -97,6 +97,13 @@ footer{padding:20px 0 30px;color:var(--muted);font-size:12px}
 #body-model{margin-top:15px}
 @media(max-width:880px){#lab section{grid-template-columns:minmax(0,1fr);gap:10px}}
 @media(max-width:630px){.arm{grid-template-columns:82px 1fr 23px 24px 34px;gap:4px;font-size:11px}.arm small{font-size:8px}.trials{gap:1px}.arm>b{font-weight:500}#lab>summary{font-size:19px}#lab>summary small{display:none}.metric b{font-size:20px}.metric{padding:8px}}
+#views .statement {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#views .statement span:last-child{text-align:right;font-weight:600}
+#views .statement[data-gap=true] span:last-child{color:var(--accent)}
+#views .statement[data-gap=false] span:last-child{color:var(--green)}
+#views .note{margin:10px 0}
+#views select{max-width:100%}
+#stances{font-size:14px}
 </style>
 <header><div><h1><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true" fill="none" stroke="#a7e3c9" stroke-width="1.7"><circle cx="18" cy="18" r="16"/><path d="M2 18h7l4-7 5 15 5-20 3 12h8"/></svg>Brain lab</h1><span id="backend" class="tag">Connecting</span></div></header>
 <main>
@@ -131,9 +138,19 @@ footer{padding:20px 0 30px;color:var(--muted);font-size:12px}
 <section>
 <div class="row"><h2>Reasoning</h2><span id="evidence">No answer</span></div>
 <div class="note" id="method">Try solving “3x + 7 = 22” or asking a question.</div>
-<ul id="checks"></ul><div class="controls" id="samples"><button data-example="Solve 3x + 7 = 22">Equation</button><button data-example="All robins are birds. Some birds are pets. Must some robins be pets?">Logic</button><button id="puzzle">Plan a route</button></div>
+<ul id="checks"></ul><div class="controls" id="samples"><button data-example="Solve 3x + 7 = 22">Equation</button><button data-example="All robins are birds. Some birds are pets. Must some robins be pets?">Logic</button><button data-example="Racers: Jan, Enzo, Kit. Jan finished after Enzo. Kit finished last. Who finished first?">Ranks</button><button id="puzzle">Plan a route</button></div>
 <div id="judgment"><div class="row"><strong>Was the answer correct?</strong><div class="controls"><button data-grade="true">Yes</button><button data-grade="false">No</button></div></div>
 <p class="note" id="confidence">Grading estimates reliability. Reward changes preferences.</p></div>
+<details id="views"><summary>Who knows what?</summary>
+<p class="note">Mara and Leon see a key in a bowl. Leon moves it to a desk. Start a new story by choosing whether Mara sees the move.</p>
+<div class="controls"><button data-witness="yes">Mara stays</button><button data-witness="no">Mara leaves</button></div>
+<div id="view-body" hidden>
+<div class="row" style="margin:12px 0 2px"><label for="view-item">Object</label><select id="view-item"></select></div>
+<div id="stances" aria-live="polite"></div>
+<p class="note">Orange marks a different belief. An absent character can miss a move. Everyone in the room can see its contents on entry.</p>
+<div class="controls" id="follow-story"><button data-example="Continue story: Leon left the studio. Mara entered the studio." id="return-mara">Mara returns after Leon leaves</button>
+<button data-example="In the story, where does Leon think Mara will look for the key?">Ask about Leon’s view</button></div>
+</div></details>
 <details><summary>Calibration history</summary><div id="reliability"></div></details>
 </section>
 <section><div class="row"><h2>Inner state</h2><small id="tone"></small></div>
@@ -275,6 +292,36 @@ function renderAccess(data){
     node(row,'div',k,'note');node(row,'div',percentage(p.expected[i])+' → '+percentage(p.observed[i]),'note');
  });
 }
+function renderStory(story){
+ const keys=Object.keys(story.objects),control=$('view-item');
+ $('view-body').hidden=!keys.length;
+ if(!keys.length)return;
+ const selected=keys.includes(control.value)?control.value:keys[0];
+ control.replaceChildren(...keys.map(k=>new Option(k,k)));
+ control.value=selected;
+ const box=$('stances');box.replaceChildren();
+ const now=story.objects[selected].current;
+ const title=s=>s[0].toUpperCase()+s.slice(1);
+ function add(label,record){
+    const row=node(box,'div','','statement');
+    const differs=!!record&&record.at!==now.at;
+    node(row,'span',label);node(row,'span',!record?'Unknown':record.at+(record.basis==='told'?' · told':'')+(differs?' · differs':''));
+    if(record)row.dataset.gap=String(differs);
+ }
+ add('Current location',now);
+ for(const [name,p] of Object.entries(story.people))add(title(name),p.own[selected]);
+ for(const [name,p] of Object.entries(story.people)){
+    for(const other of Object.keys(story.people)){
+        if(name===other)continue;
+        add(title(name)+'’s view of '+title(other),p.others[other]?.[selected]);
+    }
+ }
+ const {mara,leon}=story.people;
+ $('follow-story').hidden=!mara||!leon||selected!=='key';
+ $('return-mara').hidden=mara?.room!==null||leon?.room!=='studio';
+}
+$('view-item').onchange=()=>renderStory(state.brain.story);
+for(const b of document.querySelectorAll('[data-witness]'))b.onclick=()=>send({op:'say',text:'Story: Mara entered the studio. Leon entered the studio. The key is in the bowl. '+(b.dataset.witness==='no'?'Mara left the studio. ':'')+'Leon moved the key to the desk.'});
 function renderAudit({brain:b,outcome:o},cmd){
  const m=b.monitor;
  const a=m.pending||o.turn?.audit;
@@ -326,6 +373,7 @@ async function send(command){
  const d=b.body,m=b.memory,a=b.affect;
  renderAccess(data);
  renderAudit(data,command);
+ renderStory(b.story);
  if(o.probe)renderProbe(o.probe,command);
  if(o.attribution){
     const x=o.attribution;
