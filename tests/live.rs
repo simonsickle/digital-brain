@@ -46,6 +46,30 @@ fn send(live: &mut Live, b: &mut Brain, text: &str) -> Request {
     job.unwrap()
 }
 #[test]
+fn delayed_forecasts_are_bound_to_the_request_and_respect_the_report_gate() {
+    for visible in [false, true] {
+        let mut brain = Brain::default();
+        brain.wiring.access.report = visible;
+        let mut live = Live::default();
+        let overdue = send(&mut live, &mut brain, "Where is Paris?");
+        let latest = send(&mut live, &mut brain, "Who wrote Persuasion?");
+        let late = overdue.speak(&Voice).unwrap();
+        assert_eq!(late.assessment().is_some(), visible);
+        assert!(!live.receive(&mut brain, late));
+        assert!(brain.assessment().is_none());
+        let speech = latest.speak(&Voice).unwrap();
+        let forecast = speech.assessment();
+        assert!(live.receive(&mut brain, speech));
+        if visible {
+            assert!(forecast.is_some());
+            assert_eq!(forecast, brain.assessment());
+        } else {
+            assert!(forecast.is_none());
+        }
+    }
+}
+
+#[test]
 fn grade_and_blind_retry_update_only_the_corresponding_reply() {
     let (mut live, mut b) = (Live::default(), Brain::default());
     let original = "What is the difference between a river and a stream?";

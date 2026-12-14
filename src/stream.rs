@@ -85,6 +85,9 @@ pub fn run(session: Session, llm: bool, idle_ms: Option<u64>) -> Result<()> {
                         let mut event = serde_json::to_value(&speech)?;
                         event["id"] = json!(id);
                         event["phase"] = json!("speech");
+                        if let Some(j) = speech.assessment() {
+                            event["assessment"] = json!(j);
+                        }
                         // Enqueue before publishing, so a grade sent immediately
                         // on receipt of the line sees the completed answer.
                         let _ = results.send(Ok(speech));
@@ -147,9 +150,19 @@ pub fn run(session: Session, llm: bool, idle_ms: Option<u64>) -> Result<()> {
         };
         if let Some(turn) = out.turn {
             let ns = start.elapsed().as_nanos() as u64;
-            emit(
-                json!({"id":id,"phase":"limbic","elapsed_ns":ns,"action":turn.action,"policy":turn.decision,"feeling":brain.affect.dominant(),"perspective":brain.experience.tone(),"autonomous":turn.context.as_ref().is_some_and(|c|c.autonomous),"stage":brain.body.stage,"reply":turn.reply,"audit":turn.audit}),
-            )?;
+            let mut event = json!({"id":id,"phase":"limbic","elapsed_ns":ns,"action":turn.action,"policy":turn.decision,"feeling":brain.affect.dominant(),"perspective":brain.experience.tone(),"autonomous":turn.context.as_ref().is_some_and(|c|c.autonomous),"stage":brain.body.stage,"reply":turn.reply,"audit":turn.audit});
+            if request.is_none()
+                && turn
+                    .context
+                    .as_ref()
+                    .is_some_and(|c| !c.autonomous || c.reconsidering())
+                && brain.wiring.access.report
+                && brain.body.stage == brain::Stage::Awake
+                && let Some(j) = brain.self_model.latest.as_ref().and_then(|a| a.assessment)
+            {
+                event["assessment"] = json!(j);
+            }
+            emit(event)?;
             if let Some(request) = request {
                 let (sender, reason) = if request.research() {
                     (&lookups, "research backlog")

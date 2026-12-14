@@ -31,6 +31,19 @@ fn run(input: &str, args: &[&str]) -> Vec<Value> {
         .collect()
 }
 #[test]
+fn stream_only_attaches_a_judgment_to_the_event_with_the_answer() {
+    let r = run(
+        "{\"op\":\"say\",\"text\":\"14+28\"}\n{\"op\":\"say\",\"text\":\"Hello\"}\n",
+        &["stream"],
+    );
+    assert_eq!(r[1]["phase"], "limbic");
+    assert_eq!(r[1]["reply"], "42");
+    assert_eq!(r[1]["assessment"]["level"], "checked");
+    assert_eq!(r[1]["assessment"]["score"], 1.0);
+    assert!(r[0].get("assessment").is_none() && r[2].get("assessment").is_none());
+    assert!(r[3].get("assessment").is_none());
+}
+#[test]
 fn stream_order_and_malformed_input() {
     let r = run(
         "oops\n{\"op\":\"sense\",\"stimulus\":{\"text\":\"hot\",\"pain\":0.8}}\n",
@@ -107,6 +120,25 @@ fn pipe_roundtrip() {
             v.iter().filter(|&&x| x > 1_000_000).count()
         );
     }
+}
+#[test]
+#[ignore = "requires scripts/model.sh fast"]
+fn stream_estimate_arrives_with_the_generated_answer() {
+    let r = run(
+        "{\"op\":\"say\",\"text\":\"What is the capital of Italy?\"}\n",
+        &["--llm", "stream"],
+    );
+    assert_eq!(r.len(), 3);
+    assert!(r.iter().all(|v| v["id"] == 1));
+    assert!(r[..2].iter().all(|v| v.get("assessment").is_none()));
+    let msg = &r[2];
+    assert_eq!(msg["phase"], "speech");
+    assert_eq!(msg["audit"]["calls"], 1);
+    assert_eq!(msg["assessment"]["basis"], "token_model");
+    let p = msg["assessment"]["score"].as_f64().unwrap();
+    let interest = msg["assessment"]["curiosity"].as_f64().unwrap();
+    assert!((0.0..1.0).contains(&p));
+    assert!((interest - 4. * p * (1. - p)).abs() < 1e-10);
 }
 #[test]
 #[ignore = "requires scripts/model.sh"]

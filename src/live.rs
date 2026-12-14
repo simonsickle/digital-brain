@@ -51,6 +51,7 @@ pub struct Request {
     context: Context,
     recipient: Recipient,
     monitor: Monitor,
+    forecast: Option<(crate::self_model::Forecast, crate::confidence::Models)>,
 }
 
 /// Safe to send to a client. The recipient and original question do not
@@ -64,9 +65,19 @@ pub struct Speech {
     reply: String,
     audit: Audit,
     #[serde(skip)]
+    assessment: Option<crate::Confidence>,
+    #[serde(skip)]
     action: Action,
     #[serde(skip)]
     recipient: Recipient,
+}
+
+impl Speech {
+    /// The estimate for this specific event. It can be displayed with
+    /// that event's ID even if a newer turn now owns the next grade.
+    pub fn assessment(&self) -> Option<crate::Confidence> {
+        self.assessment
+    }
 }
 
 impl Request {
@@ -100,6 +111,9 @@ impl Request {
             }
             Recipient::Intention => {}
         }
+        let assessment = self.forecast.as_ref().and_then(|(forecast, models)| {
+            crate::Confidence::assess(forecast, &audit, &p.reply, models)
+        });
         Ok(Speech {
             id: self.id,
             session: self.session,
@@ -110,6 +124,7 @@ impl Request {
             },
             reply: p.reply,
             audit,
+            assessment,
             action: p.action,
             recipient: self.recipient,
         })
@@ -193,12 +208,25 @@ impl Live {
         context.allowed = vec![turn.action];
         context.preferred = turn.action;
         turn.audit = None;
+        let forecast = if !matches!(recipient, Recipient::Intention)
+            && brain.wiring.access.report
+            && brain.body.stage == crate::Stage::Awake
+        {
+            brain
+                .self_model
+                .latest
+                .as_ref()
+                .map(|a| (a.forecast.clone(), brain.self_model.models))
+        } else {
+            None
+        };
         let request = Request {
             id,
             session: self.session.clone(),
             context,
             recipient,
             monitor: brain.monitor.clone(),
+            forecast,
         };
         Ok((out, Some(request)))
     }

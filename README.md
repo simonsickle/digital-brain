@@ -106,6 +106,8 @@ Try “Why did you do that?”, “How confident are you?”, “What have you l
 
 The same reports are available as `/self`, `/self choice`, `/self gaps` and the other aspect names. [How the self-model is tested](docs/research/self-model.md).
 
+The lab puts the initial confidence level beside the answer. Under **Self-awareness & research**, the two meters show the current confidence and curiosity. A later grade or source check can move those meters while the initial prediction stays with its answer.
+
 Ask “Are you overconfident?” or use `/self calibration` after grading a few answers with `/grade correct` or `/grade wrong`. The brain compares the confidence it expressed at the time with the grades you gave. In the lab, open **Self-awareness & research → Calibration** to compare the prediction and the result at each confidence level.
 
 To see the brain return to an unfinished question after sleep, run `target/release/brain --reader .local/reader run < scripts/curious-reader.jsonl`. The [two-source example](docs/research/two-questions.md) follows a clue from an instrument catalogue to a biography.
@@ -166,6 +168,8 @@ Add `--llm` for the fast model or `--deep` for both while the lab is running. Al
 ```bash
 $B --deep --plastic --state awake.brain stream --idle-ms 10000
 ```
+
+When an answer has an assessment and reporting is enabled, the event with the reply includes `assessment.level`, `assessment.score`, `assessment.basis` and `assessment.curiosity`. A missing candidate has a null score. Associate each prediction with its event ID. A delayed reply can still show the prediction made for that question after another turn has taken over the next grade.
 
 Keep stdin open and send newline-delimited JSON. Each quiet interval triggers an unprompted thought. Close stdin to checkpoint this mode and drain accepted speech requests. An ordinary input emits **reflex**, then **limbic**, then optional **speech** with the same event ID. The first two stages proceed without waiting on the language model. The action is already committed when speech is requested. A queue of two waiting requests bounds memory and explicitly reports skipped speech when full. Consume stdout promptly. Blocked pipes and OS scheduling can still delay responses. The synchronous `run` mode returns one full JSON result per command and saves after each command. It allows the model to choose within the permitted action set. In streaming mode an exact solution returns with the limbic event. For asynchronous answers, wait for the speech event before grading. Only the most recent eligible answer can receive a grade. A skipped or superseded answer cannot take credit for a later grade. A completed reply fills the corresponding working-memory record if it still exists. It cannot create a new observation. The agent can revisit a disputed answer on a later autonomous turn. Its fresh response replaces the original only after a positive correctness grade.
 

@@ -61,7 +61,17 @@ impl Lab {
                     let mut event = serde_json::to_value(&speech)?;
                     let mut next = self.session.brain.clone();
                     let mut live = self.live.clone();
-                    event["gradable"] = json!(live.receive(&mut next, speech));
+                    let accepted = live.receive(&mut next, speech);
+                    event["gradable"] = json!(accepted);
+                    // A poll may drain several completions together. Attach
+                    // the initial judgment while this turn owns the grade.
+                    if accepted
+                        && next.body.stage == brain::Stage::Awake
+                        && next.wiring.access.report
+                        && let Some(j) = next.self_model.latest.as_ref().and_then(|a| a.assessment)
+                    {
+                        event["assessment"] = json!(j);
+                    }
                     self.session.commit(next)?;
                     self.live = live;
                     Ok(event)
@@ -288,6 +298,37 @@ mod tests {
     fn say() -> Command {
         Command::Say {
             text: "Share a thought about winter.".into(),
+        }
+    }
+    #[test]
+    fn only_the_matching_delivered_answer_gets_its_own_confidence_label() {
+        for visible in [true, false] {
+            let (mut lab, started, release) = test_lab();
+            lab.session.brain.wiring.access.report = visible;
+            let ask = |s: &str| Command::Say { text: s.into() };
+            lab.step(ask("Who wrote Persuasion?"), true).unwrap();
+            started.recv_timeout(Duration::from_secs(3)).unwrap();
+            lab.step(ask("Who wrote Emma?"), true).unwrap();
+            for _ in 0..2 {
+                release.send(()).unwrap();
+            }
+            drain(&mut lab);
+            assert_eq!(lab.updates.len(), 2);
+            assert_eq!(lab.updates[0]["gradable"], false);
+            assert!(lab.updates[0].get("assessment").is_none());
+            assert_eq!(lab.updates[1]["gradable"], true);
+            // The grade and the completed predictions can arrive in a
+            // single response. The grade cannot replace a prediction.
+            let v = lab.step(Command::Grade { correct: false }, true).unwrap();
+            let done = &v["speech"]["completed"][1];
+            if visible {
+                assert_eq!(done["assessment"]["level"], "tentative");
+                assert_eq!(done["assessment"]["score"], 0.5);
+                assert_eq!(v["assessment"]["level"], "rejected");
+            } else {
+                assert!(done.get("assessment").is_none());
+                assert!(v["assessment"].is_null());
+            }
         }
     }
     #[test]

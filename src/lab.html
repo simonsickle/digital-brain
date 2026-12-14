@@ -422,6 +422,12 @@ function forecast(rows){
  put('sleep',next?'Estimated '+(next[4]=='Awake'?'wake':'sleep')+' time around '+time(next[0])+'.':'No wake/sleep transition expected.');
 }
 const percentage=v=>Math.round(100*v)+'%';
+const probability=v=>v>0&&v<.01?'<1%':v>.99&&v<1?'>99%':percentage(v);
+function confidenceLabel(j){
+ if(!j)return '';
+ const level=j.level[0].toUpperCase()+j.level.slice(1);
+ return ' · '+level+(j.score==null?'':' '+probability(j.score));
+}
 const names={full:'Adaptive',fixed_matched:'Fixed, matched',no_schema:'Default boost',no_recurrence:'No recurrence',no_report:'No report',no_broadcast:'No sharing'};
 let seed=0;
 function renderProbe(arms,c){
@@ -755,7 +761,7 @@ function paintResearch({brain:b,resources:r,outcome:o,assessment,focus_question}
             meter.value=value;
             meter.setAttribute('aria-label',label);
         }
-        node(row,'strong',value==null?'No candidate':value>0&&value<.01?'<1%':value>.99&&value<1?'>99%':percentage(value));
+        node(row,'strong',value==null?'No candidate':probability(value));
     }
     if(assessment.model){
        const n=assessment.model.prior_grades;
@@ -843,7 +849,7 @@ function paint(data,command){
  $('speech-control').hidden=!data.speech.enabled;
  for(const done of data.speech.completed){
    const item=waiting.get(done.id);
-   const label=done.error?'Speech failed':done.source+(done.gradable?' · answer':' · speech');
+   const label=done.error?'Speech failed':done.source+(done.gradable?' · answer':' · speech')+confidenceLabel(done.assessment);
    if(item?.isConnected){
       item.className='item';
       item.replaceChildren();
@@ -901,7 +907,8 @@ function paint(data,command){
     }else if(data.skipped){
        log('Local action · '+t.action,'The response queue is full. This response was skipped.');
     }else{
-       log(t.source+' · '+t.action,t.reply||(t.source=='access gate'?'Input below the access threshold.':'Asleep. Input filtered.'));
+       const j=t.context&&!t.context.autonomous?data.assessment:null;
+       log(t.source+' · '+t.action+confidenceLabel(j),t.reply||(t.source=='access gate'?'Input below the access threshold.':'Asleep. Input filtered.'));
     }
     put('context',JSON.stringify(t,null,2));
     put('policy',t.context?'Reflex · '+t.reflex.kind+' / '+t.decision.gate+' / budget '+t.context.effort.passes+' pass'+(t.context.effort.passes>1?'es':'')+' · '+t.context.effort.tokens+' tokens':(t.source=='access gate'?'Reflex · '+t.reflex.kind+' / no shared content':'Sleep gate closed'));
