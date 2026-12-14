@@ -1,0 +1,9 @@
+{"op":"say","text":"The copper barometer stood beside the library window."}
+{"op":"say","text":"Who designed the copper barometer?"}
+{"op":"self_report","aspect":"confidence"}
+{"op":"self_report","aspect":"curiosity"}
+{"op":"think"}
+{"op":"think"}
+{"op":"say","text":"Lena Wren designed the copper barometer."}
+{"op":"think"}
+{"op":"self_report","aspect":"gaps"}

@@ -8,7 +8,7 @@ use super::{
 use crate::{Memory, clip, self_model::Domain};
 use std::collections::BTreeSet;
 
-fn statements<'a>(
+pub(super) fn statements<'a>(
     memory: &'a Memory,
     speaker: &'a str,
 ) -> impl Iterator<Item = (u64, &'a str, Origin)> {
@@ -51,7 +51,7 @@ fn relevant(q: &BTreeSet<String>, text: &str) -> bool {
     n >= 2 && n * 2 >= q.len()
 }
 
-fn eligible(text: &str, question: &str, terms: Option<&BTreeSet<String>>) -> bool {
+pub(super) fn eligible(text: &str, question: &str, terms: Option<&BTreeSet<String>>) -> bool {
     if !valid_text(text, if terms.is_some() { 800 } else { 4096 })
         || text.contains('?')
         || text.eq_ignore_ascii_case(question.trim())
@@ -72,7 +72,7 @@ impl Notebook {
     /// and before a lookup, drop cues whose original texts are gone.
     pub(crate) fn refresh_observations(&mut self, memory: &Memory, new: Option<u64>) {
         for g in &mut self.gaps {
-            if !g.asked || g.checks != 0 || (new.is_none() && g.observation.is_none()) {
+            if !g.awaiting_observation() || (new.is_none() && g.observation.is_none()) {
                 continue;
             }
             let previous = g.observation.take();

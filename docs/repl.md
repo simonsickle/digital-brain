@@ -65,6 +65,8 @@ Replay changes no live clock, evidence, weights or history. It repeats already d
 
 ## What can learn
 
+The `familiarity` signal measures the strength of a partial recollection at the time of a failed attempt. Try the [copper barometer experiment](research/familiarity.md), then inspect `:signals` and `:link familiarity reflect 0.2`. A link can affect the next decision. It cannot supply the missing name or certify the answer.
+
 This is a sparse linear projection into the simulator's limbic action scores. It starts empty with learning off. Its state persists in `--state` and follows the same brain into `chat`, `live`, `stream`, `run` and the lab. The separate `--plastic` flag still controls the Qwen action adapter. A grade updates answer reliability. A preference reward or measured autonomous outcome can train eligible circuit links.
 
 - Each link joins one normalized signal to one action. A positive weight raises the score, a negative weight lowers it. Each weight and the sum of contributions to one action are limited to [−1, 1]. `internal` and `external` indicate a thought or an incoming observation.

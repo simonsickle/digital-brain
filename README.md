@@ -132,6 +132,19 @@ Use a private state file. It retains visual prototypes, duplicate fingerprints, 
 
 ## Ask the brain about itself
 
+Try an experiment with [partial recall](docs/research/familiarity.md). Run `target/release/brain repl` with a fresh state and enter these lines.
+
+```text
+The copper barometer stood beside the library window.
+Who designed the copper barometer?
+/self confidence
+/self curiosity
+/think
+/think
+```
+
+The agent can recognize “copper” and “barometer” without knowing the designer. The first thought rechecks its memory. The second can ask for a clue. Repeat the experiment with a brass clock in the first statement and compare what catches its attention.
+
 Try “Why did you do that?”, “How confident are you?”, “What have you learned?” and “What would change your mind?” in chat or the REPL. These read recorded state and preserve the current grade. The brain can compare its previous decision with the same scores after removing neural-link contributions. To inspect the forecast for a question before making an attempt, use `/know Where is Lima?`. A weak record in the relevant area can increase the thinking budget.
 
 ```jsonl

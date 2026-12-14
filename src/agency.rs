@@ -275,20 +275,24 @@ impl Brain {
             )
         } else if decision.preferred == Action::Reflect
             && self.wiring.limbic.curiosity_gain > 0.
-            && let Some((reply, clarify)) = self.notebook.ask_once(self.body.minute)
+            && let Some((reply, kind)) = self.notebook.ask_once(self.body.minute)
         {
             context.allowed = vec![Action::Reflect];
             context.input = "Request information about an unresolved question.".into();
-            let (route, reason) = if clarify {
-                (
+            use crate::research::RequestKind;
+            let (route, reason) = match kind {
+                RequestKind::Detail => (
                     "clarification",
                     "Asked which interpretation was intended. No evidence was added.",
-                )
-            } else {
-                (
+                ),
+                RequestKind::Clue => (
+                    "clue",
+                    "Earlier observations felt familiar. No answer was recalled.",
+                ),
+                RequestKind::Evidence => (
                     "curiosity",
                     "Asked once. The original answer is still awaiting evidence.",
-                )
+                ),
             };
             (
                 Proposal {
@@ -379,6 +383,8 @@ impl Brain {
                 self.attention.reflections += 1;
                 if audit.route == "clarification" {
                     "Asked what the speaker meant".into()
+                } else if audit.route == "clue" {
+                    "Asked for another clue".into()
                 } else {
                     "Requested evidence for a tentative answer".into()
                 }

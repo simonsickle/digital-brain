@@ -57,6 +57,16 @@ pub(super) fn outcome(
             && let Some(j) = brain.assessment()
         {
             writeln!(text, "  {}", j.describe())?;
+            if let Some(level) = brain.clarification_interest() {
+                writeln!(
+                    text,
+                    "  Interest in clarifying the question · {:.0}%",
+                    level * 100.
+                )?;
+            }
+            if let Some(f) = brain.familiarity() {
+                writeln!(text, "  {}", f.describe())?;
+            }
         }
         if let Some(audit) = &t.audit {
             if let Some(f) = &audit.finding {

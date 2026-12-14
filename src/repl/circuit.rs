@@ -39,6 +39,7 @@ pub enum Signal {
     Confidence,
     Curiosity,
     Ambiguity,
+    Familiarity,
     Internal,
     External,
 }
@@ -95,6 +96,12 @@ impl Signal {
                 focus
                     .and_then(|g| g.ambiguity)
                     .map_or(0., |v| v.probability),
+            ),
+            (
+                Familiarity,
+                focus
+                    .and_then(|g| g.familiarity)
+                    .map_or(0., |v| v.intensity()),
             ),
             (Internal, f64::from(internal)),
             (External, f64::from(!internal)),

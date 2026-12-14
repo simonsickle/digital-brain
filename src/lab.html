@@ -738,7 +738,7 @@ function showFeelings(report){
  }
  panel.hidden=false;axis.onchange=render;render();
 }
-function paintResearch({brain:b,resources:r,outcome:o,assessment,focus_question,focus_interest,clarification_interest,search_history:h},cmd){
+function paintResearch({brain:b,resources:r,outcome:o,assessment,focus_question,focus_interest,clarification_interest,familiarity,search_history:h},cmd){
  const n=b.notebook,m=b.self_model,found=n.findings.at(-1);
  const count=r.library===1?'1 offline article · ':r.library?r.library.toLocaleString()+' offline articles · ':'';
  put('research-summary',n.sources.length+' saved · '+n.goals.length+' queued · '+count+(r.web?'Web enabled':'Local only'));
@@ -758,6 +758,7 @@ function paintResearch({brain:b,resources:r,outcome:o,assessment,focus_question,
         const focused=gap.question===focus_question;
         node(item,'p',(focused?'In focus · ':'')+j.level+(j.score==null?'':' · confidence '+percentage(j.score))+' · '+(focused?'interest '+percentage(focus_interest??j.curiosity):'answer curiosity '+percentage(j.curiosity)));
         if(gap.ambiguity)node(item,'p','Chance of multiple interpretations · '+percentage(gap.ambiguity.probability));
+        if(gap.familiarity)node(item,'p','Familiar cues · '+gap.familiarity.matched+' of '+gap.familiarity.cues);
         if(gap.question===focus_question&&h)node(item,'p','Similar lookups · found support in '+h.supported+' of '+h.attempted+(h.attempted===1?' check':' checks'));
         if(gap.asked && !gap.checks && !gap.triggered_by && gap.observation==null)node(item,'p',gap.detail_requested!=null?'Asked for clarification':'Asked for a source');
     }
@@ -811,6 +812,7 @@ function paintResearch({brain:b,resources:r,outcome:o,assessment,focus_question,
         judgments[1][0]='Answer curiosity';
         judgments.push(['Clarifying',clarification_interest]);
     }
+    if(familiarity)judgments[1][0]='Answer curiosity';
     for(const [label,value]of judgments){
         const row=node($('judgment-scale'),'div','','row');
         node(row,'span',label);
@@ -820,6 +822,9 @@ function paintResearch({brain:b,resources:r,outcome:o,assessment,focus_question,
             meter.setAttribute('aria-label',label);
         }
         node(row,'strong',value==null?'No candidate':probability(value));
+    }
+    if(familiarity){
+       node($('judgment-scale'),'div','This feels familiar. An earlier statement matched '+familiarity.matched+' of '+familiarity.cues+' cues. I still have no answer.','note');
     }
     if(m.latest?.ambiguity){
        const a=m.latest.ambiguity;

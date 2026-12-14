@@ -4,6 +4,8 @@ Ask a question, then try `How sure are you?`, `What are you curious about?` and 
 
 One source of uncertainty is the [meaning of the question](intent.md). When several interpretations seem plausible, even a blank answer can prompt a specific request for clarification. The answer's own score stays separate.
 
+Another is [partial recall](familiarity.md). When familiar cues bring other details to mind but leave the answer inaccessible, the brain can try the observation again and ask for a clue.
+
 With the fast model server and reader installed, try the following from a fresh session.
 
 ```sh

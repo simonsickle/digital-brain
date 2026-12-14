@@ -6,6 +6,8 @@ The research question is which changes let this agent use information more accur
 
 [Confidence and curiosity](confidence.md) tests how an uncertain answer or a surprising correction can drive the next question.
 
+[A familiar blank](familiarity.md) compares two agents who lack an answer. Only one remembers related details, which can prompt a reread and a request for a clue.
+
 [What did the speaker mean?](intent.md) measures uncertainty about a question separately from uncertainty about its answer. It tests a wording model and a neural reader on 2,002 reserved questions.
 
 [Which guess should I check first?](checking.md) compares four ways to spend a fixed number of searches and measures how often the agent obtains a correct answer that it previously missed.

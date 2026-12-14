@@ -17,9 +17,12 @@ mod category;
 mod chain;
 mod clarify;
 mod collection;
+mod familiarity;
 pub use chain::Chain;
+pub use familiarity::Familiarity;
 mod notebook;
 mod observations;
+pub(crate) use agenda::RequestKind;
 pub use agenda::{Gap, Reason};
 mod web;
 use crate::{

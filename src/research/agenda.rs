@@ -20,6 +20,13 @@ pub enum Reason {
     Unverified,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RequestKind {
+    Detail,
+    Evidence,
+    Clue,
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Gap {
     pub question: String,
@@ -32,6 +39,8 @@ pub struct Gap {
     pub assessment: Option<Confidence>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ambiguity: Option<super::intent::Estimate>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub familiarity: Option<super::Familiarity>,
     /// A request for help can be voiced once, without consuming a check.
     #[serde(default)]
     pub asked: bool,
@@ -79,9 +88,29 @@ impl Gap {
         let value = self.assessment.map_or(0.14, |a| a.curiosity);
         if self.needs_detail() {
             value.max(self.ambiguity.map_or(0., |a| a.probability))
+        } else if !self.asked
+            && self.checks <= 1
+            && !self.ready()
+            && let Some(f) = self.familiarity
+        {
+            value.max(f.intensity())
         } else {
             value
         }
+    }
+    pub fn wants_clue(&self) -> bool {
+        !self.asked
+            && self.checks <= 1
+            && !self.ready()
+            && !self.needs_detail()
+            && self
+                .familiarity
+                .is_some_and(|f| f.accessibility >= 0.5 && f.intensity() >= 0.7)
+    }
+    pub(super) fn awaiting_observation(&self) -> bool {
+        // A familiar blank can have one preliminary reread before a clue.
+        // Only a subsequent utterance may cause a second check.
+        self.asked && (self.checks == 0 || self.checks == 1 && self.familiarity.is_some())
     }
     /// Curiosity about the answer and the cost of retrying are separate.
     pub fn priority(&self) -> f64 {
@@ -94,7 +123,7 @@ impl Gap {
         (interest + correction) / (1. + 0.45 * f64::from(self.checks))
     }
     fn can_ask(&self) -> bool {
-        if self.needs_detail() {
+        if self.needs_detail() || self.wants_clue() {
             return true;
         }
         !self.asked
@@ -119,6 +148,11 @@ impl Gap {
             && let Some(risk) = self.ambiguity
         {
             return format!("{} {}", risk.describe(), super::intent::ask(&self.question));
+        }
+        if self.wants_clue()
+            && let Some(f) = self.familiarity
+        {
+            return f.clue(&self.question);
         }
         let mut text = if let Some(title) = &self.triggered_by {
             format!(
@@ -300,23 +334,27 @@ impl Notebook {
         }
         self.best(Gap::can_ask)
     }
-    pub(crate) fn ask_once(&mut self, minute: u64) -> Option<(String, bool)> {
+    pub(crate) fn ask_once(&mut self, minute: u64) -> Option<(String, RequestKind)> {
         let g = self.question_to_ask()?;
         let detail = g.needs_detail();
         let q = g.question.clone();
         let clarify = detail && self.follow_up(&q).is_none();
+        let clue = g.wants_clue().then(|| g.describe());
         let g = self.gaps.iter_mut().find(|g| g.question == q)?;
         g.asked = true;
         if clarify {
             g.detail_requested = Some(minute);
-            return Some((super::intent::ask(&q), true));
+            return Some((super::intent::ask(&q), RequestKind::Detail));
+        }
+        if let Some(reply) = clue {
+            return Some((reply, RequestKind::Clue));
         }
         let q = self.follow_up(&q).unwrap_or(&q);
         Some((
             format!(
                 "I’m still unsure about “{q}” What source or observation could I use to check it?"
             ),
-            false,
+            RequestKind::Evidence,
         ))
     }
     pub fn focus(&self) -> Option<&Gap> {
@@ -375,6 +413,7 @@ impl Notebook {
                 g.reason = reason;
                 g.assessment = assessment;
                 g.ambiguity = ambiguity;
+                g.familiarity = None;
             }
             return;
         }
@@ -391,6 +430,7 @@ impl Notebook {
             checked_library: None,
             assessment,
             ambiguity,
+            familiarity: None,
             asked: false,
             detail_requested: None,
             triggered_by: None,
@@ -465,6 +505,29 @@ impl Notebook {
             }
             Verdict::Missing => Reason::NoAnswer,
         };
+        // The preliminary reread can find the familiar statement but no
+        // answer. Keep the experience long enough to request a clue once.
+        if f.background.is_some()
+            && f.collection.is_none()
+            && f.public_topic.is_none()
+            && f.verdict == Verdict::Related
+            && f.chain.is_none()
+            && !f.citations.is_empty()
+            && f.citations
+                .iter()
+                .all(|c| matches!(c.origin, Origin::Observation | Origin::Gist))
+            && let Some(g) = self
+                .gaps
+                .iter_mut()
+                .find(|g| g.question.eq_ignore_ascii_case(&f.question))
+            && g.checks == 1
+            && !g.asked
+            && g.familiarity.is_some()
+        {
+            g.reason = reason;
+            g.assessment = Some(Confidence::finding(f));
+            return;
+        }
         self.unresolved(
             &f.question,
             f.minute,
@@ -479,9 +542,20 @@ impl Notebook {
                 validate_question(&g.question).is_ok()
                     && g.assessment.is_none_or(Confidence::valid)
                     && g.ambiguity.is_none_or(|a| a.valid(&g.question))
+                    && g.familiarity.is_none_or(|f| {
+                        f.valid(&g.question)
+                            && g.assessment.is_some_and(|a| {
+                                matches!(
+                                    a.basis,
+                                    crate::confidence::Basis::NoAnswer
+                                        | crate::confidence::Basis::Lead
+                                )
+                            })
+                            && matches!(g.reason, Reason::NoAnswer | Reason::Unverified)
+                    })
                     && g.detail_requested.is_none_or(|t| g.asked && t >= g.opened)
                     && g.observation
-                        .is_none_or(|t| g.asked && g.checks == 0 && t > g.opened)
+                        .is_none_or(|t| g.awaiting_observation() && t > g.opened)
                     && g.triggered_by.as_ref().is_none_or(|name| {
                         self.sources.iter().any(|s| {
                             s.origin == Origin::Reference

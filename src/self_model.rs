@@ -489,6 +489,24 @@ impl Brain {
         }
         self.self_model.latest.as_ref()?.current()
     }
+    /// Related details that were accessible on this particular blank.
+    /// A new attempt, an answer, dismissal or a grade retires this report.
+    pub fn familiarity(&self) -> Option<crate::research::Familiarity> {
+        let a = self.self_model.latest.as_ref()?;
+        if a.graded.is_some()
+            || !matches!(
+                self.assessment()?.basis,
+                crate::confidence::Basis::NoAnswer | crate::confidence::Basis::Lead
+            )
+        {
+            return None;
+        }
+        self.notebook
+            .gaps()
+            .iter()
+            .find(|g| g.opened == a.minute && g.question.eq_ignore_ascii_case(a.question.trim()))?
+            .familiarity
+    }
     /// Additional interest in clarifying the last question. The original
     /// answer, its assessment and the grade target stay untouched.
     pub fn clarification_interest(&self) -> Option<f64> {
@@ -648,6 +666,10 @@ impl Brain {
             let mut s = String::new();
             if let Some(j) = self.assessment() {
                 s.push_str(&j.describe());
+                s.push(' ');
+            }
+            if let Some(f) = self.familiarity() {
+                s.push_str(&f.describe());
                 s.push(' ');
             }
             if let Some(risk) = a.ambiguity {

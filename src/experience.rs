@@ -129,6 +129,7 @@ impl Brain {
             return;
         }
         let Some(j) = a.assessment else { return };
+        self.notebook.notice_familiarity(a, &self.memory);
         // A picture can leave the same feeling of unresolved information
         // as a verbal question. Its remedy is a label, never a text search.
         let open_view = a.forecast.domain == crate::self_model::Domain::Vision

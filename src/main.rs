@@ -278,6 +278,7 @@ impl Session {
             "focus_question":visible.then(|| self.brain.notebook.focus().map(|g| &g.question)).flatten(),
             "focus_interest":visible.then(||self.brain.notebook.focus().map(|g|g.interest())).flatten(),
             "clarification_interest":visible.then(||self.brain.clarification_interest()).flatten(),
+            "familiarity":visible.then(||self.brain.familiarity()).flatten(),
             "search_history":visible.then(||self.brain.notebook.next_history()).flatten(),
             "resources":{"listener":self.brain.listener.is_some(),"reader":reader,"vision":self.brain.sight.encoder.is_some(),"web":web,"investigating":self.brain.notebook.pending(),"library":self.brain.notebook.library().map(|lib|lib.stats().entries)},
             "backend":self.cortex.name(),"plastic":self.brain.agency.plastic,
@@ -435,6 +436,9 @@ impl Session {
                 && let Some(j) = self.brain.assessment()
             {
                 println!("  {}", j.describe());
+                if let Some(f) = self.brain.familiarity() {
+                    println!("  {}", f.describe());
+                }
                 if let Some(risk) = self
                     .brain
                     .self_model
