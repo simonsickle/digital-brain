@@ -60,6 +60,9 @@ pub struct Document {
 /// Private request. This is never included in the language prompt or checkpoint.
 #[derive(Clone, Debug)]
 pub struct Request {
+    /// The last user turn chose a specific citation, possibly one with
+    /// a bare title that is exactly the same as the original subject.
+    selected: bool,
     question: String,
     minute: u64,
     permission: Option<Permission>,

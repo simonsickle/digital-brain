@@ -44,7 +44,9 @@ The conversational route requires a recognizable subject in a single question. P
 
 ## Resolving a name
 
-In the lab, choose a title under **Self-awareness & research**. In chat, give the full title or a unique qualifier. A year also works if it picks out a single result. The 1972 and 1994 films called *The Getaway* lead to Sam Peckinpah and Roger Donaldson respectively. The agent evaluates a new, more specific question. Its memory retains the words you actually used. A choice authorizes no public search and gives no correctness feedback.
+In the lab, choose a title under **Self-awareness & research**. In chat, give the full title, its bracketed number such as `[2]`, or a unique qualifier. A year also works if it picks out a single result. The 1972 and 1994 films called *The Getaway* lead to Sam Peckinpah and Roger Donaldson respectively. The agent evaluates a more specific question and remembers the words you actually used.
+
+You can also choose an entry whose title has no qualifier. For example, if the choices are *Carson River* and *Carson River (Western Australia)*, reply `[1]` to choose the first. The reader keeps the competing interpretations in its confidence calculation and only reports on the chosen entry. With the reader disconnected, the agent can still quote the selected article. A choice authorizes no public search and gives no correctness feedback.
 
 The shortcut applies to the latest unresolved lookup in the same local collection. Make the choice as the next anonymous utterance within 30 simulated minutes. If the conversation moves on, ask the full question again. Stream clients can use the titles in `clarification_titles` with the latest finding's minute and question.
 

@@ -72,9 +72,8 @@ pub(super) fn versions(library: &Library, question: &str) -> Option<Vec<Citation
 
 fn replace_subject(q: &str, title: &str) -> Option<String> {
     let name = subject(q)?;
-    if title == name
-        || qualifier(name).is_some()
-        || qualifier(title).is_none()
+    if qualifier(name).is_some()
+        || (qualifier(title).is_none() && !title.eq_ignore_ascii_case(name))
         || title.contains(['?', ';', '\n', '\r'])
     {
         return None;
@@ -102,7 +101,12 @@ impl Finding {
             replace_subject(&self.question, &c.title)?;
             qualifier(&c.title)
         }) {
-            answer.push_str(&format!(" You can say “I meant the {example}.”"));
+            let article = if example.starts_with(char::is_uppercase) {
+                ""
+            } else {
+                "the "
+            };
+            answer.push_str(&format!(" You can say “I meant {article}{example}.”"));
         }
         answer
     }
@@ -120,14 +124,15 @@ impl Finding {
         if choice.is_empty() {
             return None;
         }
-        let mut options = self.citations.iter().filter_map(|c| {
-            let label = qualifier(&c.title)?.to_lowercase();
+        let mut options = self.citations.iter().enumerate().filter_map(|(i, c)| {
+            let label = qualifier(&c.title).map(str::to_lowercase);
             let full = c.title.to_lowercase();
             let matches = full == s
+                || choice == format!("[{}]", i + 1)
                 || full == choice
                 || full.strip_prefix("the ") == Some(choice)
-                || label == choice
-                || year(&label) == Some(choice);
+                || label.as_deref() == Some(choice)
+                || label.as_deref().and_then(year) == Some(choice);
             if !matches {
                 return None;
             }
@@ -165,6 +170,9 @@ impl Notebook {
     }
     pub(super) fn resolved_question(&self, question: &str) -> Option<String> {
         let f = self.unresolved_name()?;
+        if f.question.eq_ignore_ascii_case(question) {
+            return None;
+        }
         f.citations
             .iter()
             .any(|c| {
@@ -263,6 +271,7 @@ mod tests {
         let f = b.notebook.latest().unwrap();
         assert_eq!(f.citations.len(), 2);
         assert!(f.citations.iter().all(|c| c.title.ends_with("film)")));
+        assert!(b.notebook.question_to_ask().is_none());
         b.notebook.validate().unwrap();
         b
     }
@@ -272,7 +281,7 @@ mod tests {
         b.notebook
             .allow_once(Permission::new("River", Provider::Wikipedia).unwrap())
             .unwrap();
-        for s in ["I meant the 1994 film.", "River (1994 film)", "1994"] {
+        for s in ["I meant the 1994 film.", "River (1994 film)", "1994", "[1]"] {
             let mut copy = b.clone();
             let out = copy
                 .execute(Command::Say { text: s.into() }, &Titles)
@@ -280,6 +289,9 @@ mod tests {
             assert_eq!(out.turn.unwrap().source, "research");
             let f = copy.notebook.latest().unwrap();
             assert_eq!(f.question, NEXT);
+            assert_eq!(f.verdict, Verdict::Related);
+            assert_eq!(f.citations.len(), 1);
+            assert_eq!(f.citations[0].title, "River (1994 film)");
             assert!(f.public_topic.is_none());
             assert_eq!(copy.memory.working.last().unwrap().text, s);
             assert_eq!(copy.self_model.latest.as_ref().unwrap().question, NEXT);
@@ -292,6 +304,9 @@ mod tests {
     fn stale_replies_and_other_speakers_cannot_resolve_an_old_name() {
         let b = unresolved();
         for text in [
+            "[0]",
+            "[3]",
+            "[1] or [2]",
             "film",
             "1994 or 2020",
             "I meant 1995",

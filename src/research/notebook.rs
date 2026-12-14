@@ -310,6 +310,7 @@ impl Notebook {
             let question = g.question.clone();
             let id = self.reserve(&question, Work::ConsultLibrary);
             return Some(Request {
+                selected: false,
                 question,
                 minute,
                 permission: None,
@@ -371,6 +372,7 @@ impl Notebook {
     ) -> Request {
         self.scheduled(&question);
         Request {
+            selected: false,
             question,
             minute,
             docs,
@@ -500,6 +502,21 @@ impl Notebook {
                         && matches(&c.quote)
                 })
     }
+    /// A title selection reads only the selected entry. It carries no
+    /// earlier conversational observations or permission to search online.
+    pub(crate) fn selected_request(&mut self, question: &str, minute: u64) -> Request {
+        self.scheduled(question);
+        Request {
+            question: question.into(),
+            minute,
+            selected: true,
+            library: self.library.clone(),
+            permission: None,
+            docs: Vec::new(),
+            revision: self.revision,
+            background: None,
+        }
+    }
     pub(crate) fn request(
         &mut self,
         q: &str,
@@ -530,6 +547,7 @@ impl Notebook {
             docs.extend(super::observations::documents(memory, who, q, false));
         }
         Request {
+            selected: false,
             question: q.trim().to_owned(),
             minute,
             permission,

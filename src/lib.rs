@@ -999,14 +999,7 @@ impl Brain {
             let search = if clarification.is_some() {
                 // A selection only refines the local lookup. No new
                 // grant, model instruction, or prior statement is implied.
-                Some(self.notebook.request(
-                    question,
-                    self.body.minute,
-                    &self.memory,
-                    None,
-                    None,
-                    None,
-                ))
+                Some(self.notebook.selected_request(question, self.body.minute))
             } else if requested.is_some() || self.notebook.should_check(&s.text, forecast.domain) {
                 let grant = requested
                     .flatten()

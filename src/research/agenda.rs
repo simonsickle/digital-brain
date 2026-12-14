@@ -70,10 +70,16 @@ impl Gap {
             && !self.ready()
             && self.reason == Reason::Unverified
             && self.assessment.is_some_and(|j| {
-                matches!(
-                    j.level,
-                    ConfidenceLevel::Tentative | ConfidenceLevel::Likely | ConfidenceLevel::Partial
-                ) && j.curiosity >= 0.70
+                // The search just asked the user to choose a title.
+                // Don't follow it with an unrelated request for evidence.
+                j.basis != crate::confidence::Basis::Ambiguity
+                    && matches!(
+                        j.level,
+                        ConfidenceLevel::Tentative
+                            | ConfidenceLevel::Likely
+                            | ConfidenceLevel::Partial
+                    )
+                    && j.curiosity >= 0.70
             })
     }
     pub fn describe(&self) -> String {

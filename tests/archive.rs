@@ -179,6 +179,50 @@ fn the_installed_archive_can_answer_seek_clarification_and_reread_without_a_chat
         assert!(copy.notebook.gaps().iter().all(|g| g.question != question));
         copy.notebook.validate().unwrap();
     }
+    let river = "In what country is Carson River?";
+    let mut rivers = Brain::default();
+    rivers
+        .notebook
+        .attach_library(b.notebook.library().cloned());
+    let turn = rivers.execute(ask(river), &model).unwrap().turn.unwrap();
+    assert!(turn.reply.contains("I meant Western Australia."));
+    let titles = ["Carson River", "Carson River (Western Australia)"];
+    assert_eq!(rivers.clarification_titles(), titles);
+    let original = rivers.notebook.latest().unwrap();
+    for (i, text) in ["[1]", "I meant Western Australia.", "Carson River", "[2]"]
+        .iter()
+        .enumerate()
+    {
+        let mut copy = rivers.clone();
+        let reader = if i < 2 {
+            &model as &dyn brain::cortex::Cortex
+        } else {
+            &Reflex
+        };
+        let result = copy
+            .execute(
+                Command::Say {
+                    text: (*text).into(),
+                },
+                reader,
+            )
+            .unwrap()
+            .turn
+            .unwrap();
+        assert_eq!(result.source, "research");
+        let f = copy.notebook.latest().unwrap();
+        assert_ne!(f.verdict, Verdict::Ambiguous);
+        assert_eq!(f.citations[0].title, titles[i % 2]);
+        assert!(copy.clarification_titles().is_empty());
+        if i == 0 && f.verdict != Verdict::Mismatch {
+            assert_eq!(f.citations[0].exact, original.citations[0].exact);
+        }
+        if i >= 2 {
+            assert_eq!(f.verdict, Verdict::Related);
+            assert!(f.citations[0].answer.is_none());
+        }
+        copy.notebook.validate().unwrap();
+    }
     let q = "What is the capital of Connecticut?";
     for command in [ask(q), Command::Say { text: q.into() }] {
         let result = b.execute(command, &model).unwrap().turn.unwrap();

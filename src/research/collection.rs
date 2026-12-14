@@ -63,9 +63,22 @@ fn citation(readings: &[Reading], estimate: &Estimate, show: bool) -> Option<Cit
     })
 }
 
-fn select(question: &str, readings: &[Reading]) -> Option<(Verdict, Vec<Citation>)> {
+fn select(
+    question: &str,
+    readings: &[Reading],
+    selected: bool,
+) -> Option<(Verdict, Vec<Citation>)> {
     let ranked = answers::estimates(question, readings);
-    let first = ranked.first()?;
+    // Preserve the scores from the full set of candidates. Selecting
+    // a name gives us no new evidence that an extraction is correct.
+    let first = if selected {
+        let title = subject(question)?;
+        ranked
+            .iter()
+            .find(|r| readings[r.index].passage.article.title == title)?
+    } else {
+        ranked.first()?
+    };
     // A clarification can select a particular version or person. Never
     // substitute another namesake just because it has a higher margin.
     if subject(question).is_some_and(|name| name.ends_with(')') && name.contains(" ("))
@@ -74,7 +87,7 @@ fn select(question: &str, readings: &[Reading]) -> Option<(Verdict, Vec<Citation
         return None;
     }
     // A higher probability cannot settle which namesake the user meant.
-    if let Some(rival) = first.namesake {
+    if !selected && let Some(rival) = first.namesake {
         let second = ranked.iter().find(|r| r.index == rival)?;
         let a = citation(readings, first, false)?;
         let b = citation(readings, second, false)?;
@@ -98,10 +111,11 @@ fn archive(
     reader: &Extractor,
     mut result: Finding,
     source_notes: &[String],
+    selected: bool,
 ) -> Finding {
     let q = &result.question;
     result.collection = Some(library.stats().fingerprint);
-    if let Some(choices) = super::clarify::versions(library, q) {
+    if !selected && let Some(choices) = super::clarify::versions(library, q) {
         result.documents += choices.len();
         result.connections.clear();
         result.notes = source_notes.to_owned();
@@ -114,7 +128,7 @@ fn archive(
         Ok(readings) => {
             let n = readings.len();
             result.documents += n;
-            if let Some((verdict, citations)) = select(q, &readings)
+            if let Some((verdict, citations)) = select(q, &readings, selected)
                 && (verdict != Verdict::Related || result.verdict == Verdict::Missing)
             {
                 result.verdict = verdict;
@@ -135,6 +149,24 @@ fn archive(
         result.notes.push(note);
     }
     super::category::check(library, &mut result);
+    result
+}
+
+/// A checkpoint can be reopened without the reader. Even then, only
+/// quote the selected title, including when it had no distinguishing suffix.
+fn selected_quote(library: &Library, mut result: Finding) -> Finding {
+    result.collection = Some(library.stats().fingerprint);
+    if let Some(name) = subject(&result.question)
+        && let Ok(articles) = library.titles(name, 12)
+        && let Some(article) = articles.into_iter().find(|a| a.title == name)
+        && let Some(doc) = document(article, library.stats().source)
+    {
+        result.documents += 1;
+        result.verdict = Verdict::Related;
+        result.citations = vec![assess::assess(&result.question, &doc, 1., None)];
+        result.notes =
+            vec!["I can show the selected entry, but I couldn't verify an answer in it.".into()];
+    }
     result
 }
 
@@ -226,7 +258,17 @@ pub(super) fn read(
         && initial.chain.is_none()
         && subject(&req.question).is_some()
     {
-        return look_for_definition(library, archive(library, reader, initial, &notes), &notes);
+        let result = archive(library, reader, initial, &notes, req.selected);
+        return if !req.selected {
+            look_for_definition(library, result, &notes)
+        } else if result.verdict == Verdict::Missing {
+            selected_quote(library, result)
+        } else {
+            result
+        };
+    }
+    if req.selected {
+        return selected_quote(library, initial);
     }
     let id = library.stats().fingerprint;
     let (mut result, label) = match search(library, &req.question) {
