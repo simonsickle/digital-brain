@@ -1,0 +1,249 @@
+//! Select exact quotations and retain conflicting evidence. A retrieval
+//! score affects reading order only. It is never an accuracy estimate.
+use super::{
+    Citation, Document, Extractor, Finding, Request, Verdict,
+    index::{self, Index, Scoring},
+    support,
+};
+use crate::clip;
+use std::{collections::BTreeSet, sync::LazyLock};
+
+static LEXICAL: LazyLock<support::Coefficients> = LazyLock::new(|| {
+    let data: serde_json::Value =
+        serde_json::from_str(include_str!("../../calibration/support.json")).unwrap();
+    serde_json::from_value(data["model"].clone()).unwrap()
+});
+
+#[derive(serde::Deserialize)]
+struct Curve {
+    slope: f64,
+    offset: f64,
+}
+impl Curve {
+    fn predict(&self, margin: f32) -> f64 {
+        1. / (1. + (-self.offset - self.slope * f64::from(margin)).exp())
+    }
+}
+#[derive(serde::Deserialize)]
+struct Calibration {
+    answerable: Curve,
+    exact: Curve,
+}
+static CALIBRATION: LazyLock<Calibration> =
+    LazyLock::new(|| serde_json::from_str(include_str!("../../calibration/reader.json")).unwrap());
+
+fn quote(text: &str, start: usize, end: usize) -> String {
+    let left = &text[..start];
+    let right = &text[end..];
+    let a = left.char_indices().rev().nth(119).map_or(0, |(i, _)| i);
+    let b = right
+        .char_indices()
+        .nth(140)
+        .map_or(text.len(), |(i, _)| end + i);
+    text[a..b].trim().to_owned()
+}
+
+fn assess(q: &str, doc: &Document, coverage: f64, reader: Option<&Extractor>) -> Citation {
+    let text = &doc.text;
+    let lexical = support::evaluate(q, text);
+    let mut c = Citation {
+        origin: doc.origin,
+        title: doc.title.clone(),
+        url: doc.url.clone(),
+        coverage,
+        quote: clip(
+            if lexical.excerpt.trim().is_empty() {
+                text
+            } else {
+                lexical.excerpt.trim()
+            },
+            460,
+        ),
+        answer: None,
+        answerable: LEXICAL.estimate(&lexical.vector),
+        exact: None,
+        margin: None,
+        truncated: false,
+    };
+    if let Some(s) = reader.and_then(|m| m.read(q, text)) {
+        c.margin = Some(s.margin);
+        c.truncated = s.truncated;
+        let answer = &text[s.start..s.end];
+        let exact = CALIBRATION.exact.predict(s.margin);
+        c.exact = Some(exact);
+        c.answerable = CALIBRATION.answerable.predict(s.margin);
+        if exact >= 0.80 && !s.truncated && answer.chars().count() <= 200 {
+            c.quote = quote(text, s.start, s.end);
+            c.answer = Some(answer.to_owned());
+        }
+    }
+    c
+}
+
+fn numbers(text: &str) -> BTreeSet<String> {
+    index::words(text)
+        .filter(|w| w.bytes().all(|c| c.is_ascii_digit()))
+        .collect()
+}
+fn disagreement(q: &str, a: &Citation, b: &Citation) -> bool {
+    if a.quote.eq_ignore_ascii_case(&b.quote) {
+        return false;
+    }
+    // A page rejected by the reader cannot veto an accepted span merely
+    // because it contains a number (e.g. the release year of a song).
+    if (a.margin.is_some() || b.margin.is_some()) && (a.answer.is_none() || b.answer.is_none()) {
+        return false;
+    }
+    let lower = q.trim().to_lowercase();
+    let asks = |keys: &[&str]| keys.iter().any(|k| lower.starts_with(k));
+    if let (Some(x), Some(y)) = (&a.answer, &b.answer) {
+        let (x, y) = (x.to_lowercase(), y.to_lowercase());
+        if x == y || x.contains(&y) || y.contains(&x) {
+            return false;
+        }
+        if asks(&[
+            "who ",
+            "whose ",
+            "where ",
+            "when ",
+            "which city ",
+            "which country ",
+            "what year ",
+            "how many ",
+            "how much ",
+        ]) {
+            return true;
+        }
+    }
+    if asks(&[
+        "when ",
+        "what year ",
+        "in what year ",
+        "how many ",
+        "how much ",
+        "what date ",
+    ]) {
+        let query = numbers(q);
+        let nums = |c: &Citation| {
+            numbers(c.answer.as_deref().unwrap_or(&c.quote))
+                .difference(&query)
+                .cloned()
+                .collect::<Vec<_>>()
+        };
+        let (x, y) = (nums(a), nums(b));
+        if x.len() == 1 && y.len() == 1 && x != y {
+            return true;
+        }
+    }
+    let proposition = |c: &Citation| {
+        let mut terms = index::keywords(&c.quote);
+        let n = terms.len();
+        terms.retain(|v| !matches!(v.as_str(), "no" | "not" | "never"));
+        (n != terms.len(), terms)
+    };
+    let (na, x) = proposition(a);
+    let (nb, y) = proposition(b);
+    na != nb && x == y && x.len() > 1
+}
+
+pub(super) fn find(
+    req: &Request,
+    docs: &[Document],
+    reader: Option<&Extractor>,
+    mut notes: Vec<String>,
+) -> Finding {
+    let q = &req.question;
+    let mut index = Index::default();
+    for d in docs {
+        index.add(&d.title, &d.text);
+    }
+    let mut seen = BTreeSet::new();
+    let mut citations: Vec<_> = index
+        .search(q, Scoring::Bm25, 12)
+        .into_iter()
+        .filter(|h| h.coverage >= 0.10 || h.matched >= 2 || req.permission.is_some())
+        .filter(|h| seen.insert(docs[h.index].text.to_lowercase()))
+        .take(3)
+        .map(|h| assess(q, &docs[h.index], h.coverage, reader))
+        .collect();
+    // Prefer an actual extraction to a high-scoring keyword match.
+    citations.sort_by(|a, b| {
+        b.answer.is_some().cmp(&a.answer.is_some()).then_with(|| {
+            if a.answer.is_some() {
+                b.margin.unwrap().total_cmp(&a.margin.unwrap())
+            } else {
+                std::cmp::Ordering::Equal
+            }
+        })
+    });
+    let verdict = if let Some(first) = citations.first() {
+        if let Some(i) = (1..citations.len()).find(|&i| disagreement(q, first, &citations[i])) {
+            citations.swap(1, i);
+            notes.push(
+                "Possible conflict between sources. Check their dates, assumptions and units."
+                    .into(),
+            );
+            Verdict::Conflict
+        } else if first.answer.is_some() {
+            notes.push(
+                "Extracted from the cited text. A source can be wrong or out of date.".into(),
+            );
+            Verdict::Supported
+        } else {
+            notes.push(
+                if reader.is_some() {
+                    "No span passed the reading threshold."
+                } else {
+                    "Keyword search found a related passage. No neural reader is enabled."
+                }
+                .into(),
+            );
+            Verdict::Related
+        }
+    } else {
+        Verdict::Missing
+    };
+    if citations.iter().any(|c| c.truncated) {
+        notes.push("At least one input exceeded the reader window budget.".into())
+    }
+    Finding {
+        minute: req.minute,
+        question: q.to_owned(),
+        public_topic: req.public_topic().map(String::from),
+        documents: docs.len(),
+        verdict,
+        notes,
+        citations,
+        revision: req.revision,
+        background: req.background,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn a_rejected_passage_is_not_counterevidence() {
+        let make = |answer: Option<&str>, quote: &str| Citation {
+            origin: super::super::Origin::Wikipedia,
+            title: "Example".into(),
+            url: None,
+            quote: quote.into(),
+            answer: answer.map(String::from),
+            coverage: 1.,
+            answerable: 0.5,
+            exact: None,
+            margin: Some(if answer.is_some() { 14. } else { -5. }),
+            truncated: false,
+        };
+        let discovery = make(Some("1958"), "The discovery was in 1958.");
+        let song = make(None, "This song came out in 2026.");
+        let dispute = make(Some("1960"), "It was discovered in 1960.");
+        assert!(!disagreement("When was it discovered?", &discovery, &song));
+        assert!(disagreement(
+            "When was it discovered?",
+            &discovery,
+            &dispute
+        ));
+    }
+}

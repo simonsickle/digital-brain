@@ -8,6 +8,8 @@ use std::time::Duration;
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Context {
     pub input: String,
+    #[serde(skip)]
+    pub(crate) search: Option<Box<crate::research::Request>>,
     pub effort: crate::reason::Effort,
     pub autonomous: bool,
     pub adapter: Option<[f64; 13]>,
@@ -133,6 +135,7 @@ impl Context {
         }
         Self {
             input: s.text.clone(),
+            search: None,
             effort: crate::reason::Effort::allocate(b, s, preferred),
             autonomous: false,
             adapter: b.agency.plastic.then_some(b.agency.adapter.coefficients),
@@ -252,6 +255,10 @@ impl Proposal {
     }
 }
 pub trait Cortex: Send {
+    /// Availability of the optional reader and public providers.
+    fn resources(&self) -> (bool, bool) {
+        (false, false)
+    }
     fn name(&self) -> &str;
     fn source(&self, _: &Context) -> &str {
         self.name()
@@ -266,6 +273,14 @@ pub trait Cortex: Send {
         }
     }
     fn propose(&self, ctx: &Context) -> Result<Proposal>;
+    /// Lookup is dispatched separately from language inference. Returning
+    /// None reserves the request for the live research worker.
+    fn lookup(
+        &self,
+        request: &crate::research::Request,
+    ) -> Result<Option<crate::research::Finding>> {
+        Ok(Some(request.read(None, None)))
+    }
     fn infer(&self, ctx: &Context) -> Result<crate::Answer> {
         let proposal = self.propose(ctx)?;
         Ok(crate::Answer {

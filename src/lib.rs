@@ -82,6 +82,8 @@ pub struct Brain {
     #[serde(default)]
     pub self_model: SelfModel,
     #[serde(default)]
+    pub notebook: research::Notebook,
+    #[serde(default)]
     pub monitor: Monitor,
     #[serde(default)]
     pub embodiment: Embodiment,
@@ -122,6 +124,7 @@ impl Default for Brain {
             version: 1,
             circuit: Default::default(),
             self_model: Default::default(),
+            notebook: Default::default(),
             monitor: Monitor::default(),
             embodiment: Embodiment::default(),
             motor: Default::default(),
@@ -195,6 +198,28 @@ pub enum Command {
         observation: motor::Contact,
     },
     Report,
+    Read {
+        title: String,
+        text: String,
+    },
+    ForgetReference {
+        title: String,
+    },
+    ClearResearch,
+    Research {
+        question: String,
+        #[serde(default)]
+        public_topic: Option<String>,
+        #[serde(default)]
+        provider: research::Provider,
+    },
+    Pursue {
+        question: String,
+        #[serde(default)]
+        public_topic: Option<String>,
+        #[serde(default)]
+        provider: research::Provider,
+    },
     SelfReport {
         #[serde(default)]
         aspect: Aspect,
@@ -359,6 +384,40 @@ impl Brain {
                 }
             }
             Report => out.report = Some(self.introspect()),
+            Read { title, text } => {
+                ensure!(self.body.stage == Stage::Awake, "asleep");
+                self.notebook.read(&title, &text)?;
+            }
+            ForgetReference { title } => self.notebook.forget(&title)?,
+            ClearResearch => self.notebook.clear(),
+            Pursue {
+                question,
+                public_topic,
+                provider,
+            } => {
+                ensure!(self.body.stage == Stage::Awake, "asleep");
+                let permit = public_topic
+                    .as_deref()
+                    .map(|s| research::Permission::new(s, provider))
+                    .transpose()?;
+                self.notebook.pursue(&question, self.body.minute, permit)?;
+            }
+            Research {
+                question,
+                public_topic,
+                provider,
+            } => {
+                research::validate_question(&question)?;
+                let permit = public_topic
+                    .as_deref()
+                    .map(|s| research::Permission::new(s, provider))
+                    .transpose()?;
+                out.turn = Some(self.perceive_with_search(
+                    vec![Stimulus::parse(&question)],
+                    cortex,
+                    Some(permit),
+                )?);
+            }
             SelfReport { aspect } => out.self_report = Some(self.self_report(aspect, None)),
             Know { question } => {
                 ensure!(
@@ -602,10 +661,14 @@ impl Brain {
     pub fn perceive(&mut self, s: Stimulus, cortex: &dyn Cortex) -> Result<Turn> {
         self.perceive_scene(vec![s], cortex)
     }
-    pub fn perceive_scene(
+    pub fn perceive_scene(&mut self, scene: Vec<Stimulus>, cortex: &dyn Cortex) -> Result<Turn> {
+        self.perceive_with_search(scene, cortex, None)
+    }
+    fn perceive_with_search(
         &mut self,
         mut scene: Vec<Stimulus>,
         cortex: &dyn Cortex,
+        requested: Option<Option<research::Permission>>,
     ) -> Result<Turn> {
         let reflex = self.wiring.reflex.scene(&scene)?;
         if self.body.stage != Stage::Awake {
@@ -691,7 +754,7 @@ impl Brain {
         );
         let decision = self.wiring.limbic.decide(self, &s);
         let capacity = 2 + (self.control * 4. + self.chemistry.acetylcholine).floor() as usize;
-        let context = Context::new(
+        let mut context = Context::new(
             self,
             &s,
             decision.preferred,
@@ -700,6 +763,17 @@ impl Brain {
             salience,
         );
         let forecast = self.self_model.forecast(&s.text, false);
+        if decision.preferred != Action::Orient
+            && (requested.is_some() || self.notebook.should_check(&s.text, forecast.domain))
+        {
+            context.search = Some(Box::new(self.notebook.request(
+                &s.text,
+                self.body.minute,
+                &self.memory,
+                requested.flatten(),
+                None,
+            )));
+        }
         let (proposal, source, warning, audit) = if let Some(answer) = self
             .investigate(&context)
             .or_else(|| self.story_input(&context))
@@ -713,6 +787,7 @@ impl Brain {
         } else {
             resolve(cortex, &context)
         };
+        self.notebook.accept(&audit);
         let audit = self.monitor.record(audit);
         self.self_model
             .begin(self.body.minute, &s.text, forecast, &audit);
@@ -762,8 +837,16 @@ impl Brain {
     }
 }
 
+fn dispatch(cortex: &dyn Cortex, context: &Context) -> Result<Answer> {
+    if let Some(request) = &context.search {
+        research::investigate(cortex, request, context.preferred)
+    } else {
+        cortex.infer(context)
+    }
+}
+
 fn resolve(cortex: &dyn Cortex, context: &Context) -> (Proposal, String, Option<String>, Audit) {
-    match cortex.infer(context).and_then(|a| {
+    match dispatch(cortex, context).and_then(|a| {
         if a.audit.evidence == Evidence::Deferred {
             ensure!(
                 a.proposal.action == context.preferred && a.proposal.reply.is_empty(),
@@ -776,7 +859,11 @@ fn resolve(cortex: &dyn Cortex, context: &Context) -> (Proposal, String, Option<
     }) {
         Ok((p, audit)) => (
             p,
-            cortex.answered_by(context, &audit).to_owned(),
+            if audit.finding.is_some() {
+                "research".into()
+            } else {
+                cortex.answered_by(context, &audit).to_owned()
+            },
             None,
             audit,
         ),

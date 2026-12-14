@@ -1,0 +1,83 @@
+{
+  "always_abstain": {
+    "exact_count": 3908,
+    "exact_match": 0.4891113892365457,
+    "f1": 0.4891113892365457
+  },
+  "always_answer": {
+    "exact_count": 3359,
+    "exact_match": 0.4204005006257822,
+    "f1": 0.45972339168954185
+  },
+  "answerable": {
+    "auc": 0.9159309701277346,
+    "brier": 0.1148017707476353,
+    "count": 4082.0,
+    "cuts": [
+      {
+        "balanced_accuracy": 0.8390206498610622,
+        "coverage": 0.5316645807259074,
+        "emitted": 4248,
+        "positive": 3524,
+        "precision": 0.8295668549905838,
+        "threshold": 0.5
+      },
+      {
+        "balanced_accuracy": 0.7863329634007453,
+        "coverage": 0.3637046307884856,
+        "emitted": 2906,
+        "positive": 2628,
+        "precision": 0.9043358568479009,
+        "threshold": 0.8
+      },
+      {
+        "balanced_accuracy": 0.7006712947523566,
+        "coverage": 0.23216520650813516,
+        "emitted": 1855,
+        "positive": 1749,
+        "precision": 0.9428571428571428,
+        "threshold": 0.9
+      }
+    ]
+  },
+  "articles": 23,
+  "positive_margin": {
+    "exact_count": 6038,
+    "exact_match": 0.755694618272841,
+    "f1": 0.7908384101394239
+  },
+  "questions": 7990,
+  "span_correct": {
+    "auc": 0.8884054666350466,
+    "brier": 0.13390030675333486,
+    "count": 3359.0,
+    "cuts": [
+      {
+        "balanced_accuracy": 0.8074479820004836,
+        "coverage": 0.44831038798498124,
+        "emitted": 3582,
+        "positive": 2703,
+        "precision": 0.7546063651591289,
+        "threshold": 0.5
+      },
+      {
+        "balanced_accuracy": 0.6923534069461733,
+        "coverage": 0.20750938673341676,
+        "emitted": 1658,
+        "positive": 1446,
+        "precision": 0.8721351025331725,
+        "threshold": 0.8
+      },
+      {
+        "balanced_accuracy": 0.541848978585042,
+        "coverage": 0.04080100125156445,
+        "emitted": 326,
+        "positive": 300,
+        "precision": 0.9202453987730062,
+        "threshold": 0.9
+      }
+    ]
+  },
+  "truncated": 0,
+  "windows": 8065
+}

@@ -1,0 +1,10 @@
+{"op":"read","title":"Observatory log","text":"The telescope was built in Marseille in 1924."}
+{"op":"know","question":"Where was the telescope built?"}
+{"op":"research","question":"Where was the telescope built?"}
+{"op":"pursue","question":"When was the telescope built?"}
+{"op":"think"}
+{"op":"read","title":"Later catalogue","text":"The telescope was built in 1925."}
+{"op":"research","question":"When was the telescope built?"}
+{"op":"self_report","aspect":"gaps"}
+{"op":"forget_reference","title":"Later catalogue"}
+{"op":"research","question":"Who commissioned the telescope?"}

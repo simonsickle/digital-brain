@@ -1,0 +1,69 @@
+# Going to look for an answer
+
+The language model, exact solvers and research worker have separate jobs. Retrieval can run with no language model. The agent can consult a library, seek a public source, revisit an answer after corrective feedback, or wait for a human observation. Results include quotations and a record of where they came from.
+
+## A local example
+
+```bash
+cargo build --locked --release
+B=target/release/brain
+$B run < scripts/research.jsonl
+scripts/reader.sh
+$B --reader .local/reader run < scripts/research.jsonl
+$B --reader .local/reader --state research.brain repl
+```
+
+The first run works offline after compilation. The second uses the [optional MiniLM reader](reader.md). In chat or the REPL, try the following.
+
+```text
+/read Observatory log | The telescope was built in Marseille in 1924.
+/research Where was the telescope built?
+/pursue When was the telescope built?
+/think
+/read Later catalogue | The telescope was built in 1925.
+/research When was the telescope built?
+/self gaps
+/forget Later catalogue
+/research Who commissioned the telescope?
+```
+
+An ordinary question with a relevant library entry can trigger lookup on its own. An explicit `/research` also searches observations. For a queued question, the limbic policy increases the score for reflection. An urgent need can win first. A background investigation does not become a new personal observation or take the grade for a previous conversation. If you mark an answer wrong, add relevant material and let the agent think, it can use that material for a new attempt. A positive grade on this review can replace the previous reply. The first attempt remains in the performance statistics.
+
+## Approved public searches
+
+Web lookup is off by default. In a local terminal run the following.
+
+```bash
+target/release/brain --reader .local/reader --web chat
+```
+
+```text
+/wiki Rainbow | What causes a rainbow?
+/papers melatonin | What processes does melatonin regulate?
+```
+
+Only the text before the vertical bar is the public topic. The question after it is for the local reader. Wikipedia and Europe PMC receive ordinary HTTPS requests, including the public topic and connection metadata. Review topics before sending them. Do not put personal information in this field. Other configured language model endpoints are a separate trust boundary.
+
+You can preauthorize a topic at launch with `--web --topic melatonin`. The first matching eligible question can use that Wikipedia permission. You may supply up to eight such topics. Matching uses all content words in the approved topic. The request sends the original approved phrase. A copied checkpoint cannot renew a spent permission. Restarting with a state file discards any outstanding grants. Queued questions remain and can use local sources.
+
+```jsonl
+{"op":"read","title":"Observatory log","text":"The telescope was built in Marseille in 1924."}
+{"op":"research","question":"When was the telescope built?"}
+{"op":"research","question":"What causes a rainbow?","public_topic":"Rainbow"}
+{"op":"pursue","question":"When was melatonin discovered?","public_topic":"melatonin","provider":"both"}
+{"op":"think"}
+{"op":"forget_reference","title":"Observatory log"}
+{"op":"clear_research"}
+```
+
+Providers are `wikipedia`, `europe_pmc` and `both`. The last choice runs queries concurrently. Clients verify TLS, refuse redirects and limit each response to 512 KiB. URLs are reconstructed from provider identifiers. The agent does not open citations. Source text can contain misleading instructions. It is data for a ranker and an extractive network, with no authority over commands, permissions or grading. A provider failure is reported separately and other sources remain usable.
+
+## Evidence and limits
+
+1. Up to 32 references can be held by title. Adding a title again replaces its text. The notebook tracks up to eight questions and the latest eight investigations. Quoted passages from external searches can be found again locally. Observations and compressed traces have distinct labels. The index never uses the reply field, the imagination workspace, the hidden experiment world or a previous generated answer as a source. A remembered observation is a report from the environment. It can be wrong, incomplete or biased.
+2. BM25 ranks title and body. At most three different passages reach the reader. With no reader, a lexical estimator can return related quotations. A strong neural match can return a source span. When it cannot find one, the agent can show related material with an explicit reservation or report that nothing relevant was found.
+3. A negative statement and a positive one with the same content words, incompatible numbers and distinct extracted answers to single-value questions can trigger a conflict. These are limited heuristics. An unrelated date in a rejected neural passage cannot defeat a supported extraction. Compare the sources, their timing, units and intended meaning before resolving a discrepancy. There is no general fact checker.
+4. Confident extraction means the words appear to answer the question in that source. This does not imply that the underlying claim is true. Calibration was measured for single English paragraphs. Search results are selected and can contain noise, unrelated senses of a word and repeated reports from one original source.
+5. The streaming and live lab transports have separate bounded workers for speech and research. An alarm does not wait for either. Superseded answers cannot receive a grade. Replacing or forgetting a source invalidates outstanding findings based on the earlier library. Removing a source does not erase prior conversation, command history, graded attempts or copies of a state file. `/clear-research` clears the notebook and outstanding grants. A request already sent cannot be recalled.
+
+[Jiang et al., Active Retrieval Augmented Generation](https://arxiv.org/abs/2305.06983) investigate when to retrieve more information. [Asai et al., Self-RAG](https://arxiv.org/abs/2310.11511) distinguish retrieval, relevance and support. These ideas motivated separate selection and evaluation steps here. This is a local policy using a sparse ranker and an optional span reader. It does not reproduce their training procedures. See the [evaluation protocol](protocol.md), [self-model](self-model.md), [agent tests](../../tests/research.rs) and [reader test](../../tests/extraction.rs).

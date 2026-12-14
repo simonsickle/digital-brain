@@ -22,6 +22,15 @@ mod stream;
     about = "Run a simulated brain with an optional language cortex"
 )]
 struct Options {
+    /// Directory prepared by scripts/reader.sh for local extractive QA
+    #[arg(long, global = true)]
+    reader: Option<PathBuf>,
+    /// Permit fixed search providers for explicitly supplied public topics
+    #[arg(long, global = true)]
+    web: bool,
+    /// One-use Wikipedia topic for matching questions, up to eight
+    #[arg(long, global = true, requires = "web")]
+    topic: Vec<String>,
     /// Enable bounded updates of the local Qwen adapter
     #[arg(long, global = true)]
     plastic: bool,
@@ -110,6 +119,10 @@ fn load(path: &Path) -> Result<Brain> {
     b.reader.validate()?;
     b.circuit.validate()?;
     b.self_model.validate()?;
+    b.notebook.validate()?;
+    if let Some(f) = b.monitor.pending.as_ref().and_then(|v| v.finding.as_ref()) {
+        f.validate()?;
+    }
     b.science.validate()?;
     ensure!(
         b.body.minute < u64::MAX / 2
@@ -165,7 +178,8 @@ impl Session {
         Ok(out)
     }
     fn snapshot(&self, out: Outcome) -> Value {
-        json!({"brain":self.brain,"outcome":out,"backend":self.cortex.name(),"plastic":self.brain.agency.plastic,"tone":self.brain.experience.tone(),"blend":self.brain.experience.blend(),"adapter_actions":brain::PLASTIC_ACTIONS})
+        let (reader, web) = self.cortex.resources();
+        json!({"brain":self.brain,"outcome":out,"resources":{"reader":reader,"web":web,"investigating":self.brain.notebook.pending()},"backend":self.cortex.name(),"plastic":self.brain.agency.plastic,"tone":self.brain.experience.tone(),"blend":self.brain.experience.blend(),"adapter_actions":brain::PLASTIC_ACTIONS})
     }
     fn json(&mut self, cmd: Command) -> Result<Value> {
         let out = self.step(cmd)?;
@@ -259,6 +273,18 @@ impl Session {
                 if let Some(translation) = &a.translation {
                     println!("  {}", serde_json::to_string(translation)?);
                 }
+                if let Some(f) = &a.finding {
+                    for (i, s) in f.citations.iter().enumerate() {
+                        println!(
+                            "  [{}] {:?} · {} · {}",
+                            i + 1,
+                            s.origin,
+                            s.title,
+                            s.url.as_deref().unwrap_or("local")
+                        );
+                        println!("      “{}”", s.quote);
+                    }
+                }
                 for check in &a.checks {
                     println!("  {check}");
                 }
@@ -332,6 +358,43 @@ fn parse(line: &str) -> Result<Command> {
             stimulus: serde_json::from_str(arg)?,
         },
         "/report" => Command::Report,
+        "/read" => {
+            let (title, text) = arg.split_once('|').context("/read TITLE | TEXT")?;
+            Command::Read {
+                title: title.trim().into(),
+                text: text.trim().into(),
+            }
+        }
+        "/forget" => Command::ForgetReference { title: arg.into() },
+        "/clear-research" => Command::ClearResearch,
+        "/research" | "/pursue" | "/wiki" | "/papers" => {
+            let (public_topic, question) = if matches!(verb, "/wiki" | "/papers") {
+                let (topic, q) = arg
+                    .split_once('|')
+                    .context("use a public topic, | and the private question")?;
+                (Some(topic.trim().to_owned()), q.trim())
+            } else {
+                (None, arg.trim())
+            };
+            let provider = if verb == "/papers" {
+                brain::research::Provider::EuropePmc
+            } else {
+                brain::research::Provider::Wikipedia
+            };
+            if verb == "/pursue" {
+                Command::Pursue {
+                    question: question.into(),
+                    public_topic,
+                    provider,
+                }
+            } else {
+                Command::Research {
+                    question: question.into(),
+                    public_topic,
+                    provider,
+                }
+            }
+        }
         "/self" => Command::SelfReport {
             aspect: if arg.is_empty() {
                 brain::Aspect::Overview
@@ -455,7 +518,24 @@ fn main() -> Result<()> {
     } else {
         None
     };
-    let cortex = Arc::new(brain::reason::Router { fast, deep });
+    let reader = opts
+        .reader
+        .as_deref()
+        .map(brain::research::reader::Extractor::load)
+        .transpose()
+        .context("preparing local reader, run scripts/reader.sh first")?;
+    for t in &opts.topic {
+        brain.notebook.allow_once(brain::research::Permission::new(
+            t,
+            brain::research::Provider::Wikipedia,
+        )?)?;
+    }
+    let enabled = enabled || opts.web || reader.is_some();
+    let cortex = Arc::new(brain::research::Equipped {
+        inner: Box::new(brain::reason::Router { fast, deep }),
+        reader,
+        web: opts.web.then(brain::research::Web::default),
+    });
     let mut session = Session {
         brain,
         cortex,
@@ -520,7 +600,7 @@ fn main() -> Result<()> {
         }
         Mode::Chat => {
             println!(
-                "Cortex: {} · /time MIN · /light 0..1|auto · /goal TEXT · /grade correct|wrong · /reward -1..1 · /care eat|drink|soothe|rest · /sense JSON · /scene JSON · /attend CHANNEL|auto · /imagine TEXT · /plan JSON · /prove JSON · /vocab JSON · /teach JSON · /causal JSON · /study JSON · /result JSON · /end-study · /probe MASK · /source TEXT · /reach TARGET [JSON] · /predict TARGET · /contact JSON · /report · /self [choice|learning|confidence|gaps|intent] · /know QUESTION · /think · /rollback · /status · /inspect · /quit",
+                "Cortex: {} · /time MIN · /light 0..1|auto · /goal TEXT · /grade correct|wrong · /reward -1..1 · /care eat|drink|soothe|rest · /sense JSON · /scene JSON · /attend CHANNEL|auto · /imagine TEXT · /plan JSON · /prove JSON · /vocab JSON · /teach JSON · /causal JSON · /study JSON · /result JSON · /end-study · /probe MASK · /source TEXT · /reach TARGET [JSON] · /predict TARGET · /contact JSON · /report · /self [choice|learning|confidence|gaps|intent] · /know QUESTION · /read TITLE | TEXT · /research QUESTION · /pursue QUESTION · /wiki TOPIC | QUESTION · /papers TOPIC | QUESTION · /think · /rollback · /status · /inspect · /quit",
                 session.cortex.name()
             );
             session.show(Command::Status)?;

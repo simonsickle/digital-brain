@@ -3,3 +3,247 @@
 pub mod index;
 pub mod reader;
 pub mod support;
+
+mod assess;
+mod notebook;
+mod web;
+use crate::{
+    Action, Answer, Audit, Evidence, clip,
+    cortex::{Context, Cortex, Proposal},
+};
+use anyhow::{Result, ensure};
+pub use notebook::{Goal, Notebook, Permission, validate_question};
+use reader::Extractor;
+use serde::{Deserialize, Serialize};
+pub use web::Web;
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Provider {
+    #[default]
+    Wikipedia,
+    EuropePmc,
+    Both,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Origin {
+    Reference,
+    Observation,
+    Gist,
+    Wikipedia,
+    EuropePmc,
+}
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct Document {
+    pub origin: Origin,
+    pub title: String,
+    pub text: String,
+    pub url: Option<String>,
+}
+
+/// Private request. This is never included in the language prompt or checkpoint.
+#[derive(Clone, Debug)]
+pub struct Request {
+    question: String,
+    minute: u64,
+    permission: Option<Permission>,
+    docs: Vec<Document>,
+    revision: u64,
+    background: Option<u64>,
+}
+impl Request {
+    pub fn question(&self) -> &str {
+        &self.question
+    }
+    pub fn public_topic(&self) -> Option<&str> {
+        self.permission.as_ref().map(Permission::topic)
+    }
+    pub(crate) fn background(&self) -> Option<u64> {
+        self.background
+    }
+    pub fn read(&self, model: Option<&Extractor>, web: Option<&Web>) -> Finding {
+        let mut docs = self.docs.clone();
+        let mut notes = vec![];
+        if let Some(grant) = &self.permission {
+            if let Some(web) = web {
+                if grant.claim() {
+                    web.search(grant, &mut docs, &mut notes)
+                } else {
+                    notes.push("This public search permission has already been used.".into())
+                }
+            } else {
+                notes.push("Public lookup disabled. Use --web to enable approved topics.".into())
+            }
+        }
+        assess::find(self, &docs, model, notes)
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Verdict {
+    Supported,
+    Related,
+    Conflict,
+    Missing,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct Citation {
+    pub origin: Origin,
+    pub title: String,
+    pub url: Option<String>,
+    pub quote: String,
+    pub answer: Option<String>,
+    pub coverage: f64,
+    pub answerable: f64,
+    pub exact: Option<f64>,
+    pub margin: Option<f32>,
+    pub truncated: bool,
+}
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct Finding {
+    pub minute: u64,
+    pub question: String,
+    pub public_topic: Option<String>,
+    pub documents: usize,
+    pub verdict: Verdict,
+    pub notes: Vec<String>,
+    pub citations: Vec<Citation>,
+    #[serde(skip)]
+    pub(crate) revision: u64,
+    #[serde(skip)]
+    pub(crate) background: Option<u64>,
+}
+impl Finding {
+    pub fn validate(&self) -> Result<()> {
+        use notebook::valid_text;
+        validate_question(&self.question)?;
+        ensure!(
+            self.citations.len() <= 3
+                && self.notes.len() <= 8
+                && self.notes.iter().all(|s| valid_text(s, 240)),
+            "invalid research report"
+        );
+        if let Some(t) = &self.public_topic {
+            Permission::new(t, Provider::Wikipedia)?;
+        }
+        for s in &self.citations {
+            ensure!(
+                valid_text(&s.title, 160)
+                    && valid_text(&s.quote, 480)
+                    && web::valid_url(s.origin, s.url.as_deref())
+                    && s.answer
+                        .as_ref()
+                        .is_none_or(|v| valid_text(v, 200) && s.quote.contains(v))
+                    && [s.coverage, s.answerable, s.exact.unwrap_or(0.)]
+                        .iter()
+                        .all(|v| (0.0..=1.).contains(v))
+                    && s.margin.is_none_or(f32::is_finite),
+                "invalid citation"
+            );
+        }
+        ensure!(
+            self.verdict != Verdict::Supported
+                || self.citations.first().is_some_and(|c| c.answer.is_some()),
+            "missing extract"
+        );
+        Ok(())
+    }
+    pub fn summary(&self) -> String {
+        let Some(first) = self.citations.first() else {
+            return "I couldn’t find evidence for that question. I need a relevant source or a more specific observation.".into();
+        };
+        let line = match self.verdict {
+            Verdict::Supported => format!(
+                "{} [1] — {}",
+                first.answer.as_deref().unwrap_or(""),
+                first.title
+            ),
+            Verdict::Related => format!(
+                "I found related material, but I’m unsure it answers the question. [1] {} — “{}”",
+                first.title, first.quote
+            ),
+            Verdict::Missing => "I need another source.".into(),
+            Verdict::Conflict => {
+                let mut s =
+                    "The sources appear to disagree. I need an independent check.".to_string();
+                for (i, c) in self.citations.iter().enumerate().take(2) {
+                    s.push_str(&format!(
+                        " [{}] {} — “{}”",
+                        i + 1,
+                        clip(&c.title, 72),
+                        clip(c.answer.as_deref().unwrap_or(&c.quote), 220)
+                    ));
+                }
+                s
+            }
+        };
+        line.replace(['\r', '\t'], " ")
+    }
+}
+
+pub(crate) fn investigate(
+    cortex: &dyn Cortex,
+    request: &Request,
+    action: Action,
+) -> Result<Answer> {
+    let Some(finding) = cortex.lookup(request)? else {
+        return Ok(Answer {
+            proposal: Proposal {
+                action,
+                reply: String::new(),
+            },
+            audit: Audit::new("pending", Evidence::Deferred, 0),
+        });
+    };
+    finding.validate()?;
+    let evidence = if finding.verdict == Verdict::Supported {
+        Evidence::Cited
+    } else {
+        Evidence::Insufficient
+    };
+    let mut audit = Audit::new("research", evidence, 0);
+    audit.checks = finding.notes.clone();
+    let reply = finding.summary();
+    audit.finding = Some(Box::new(finding));
+    Ok(Answer {
+        proposal: Proposal { action, reply },
+        audit,
+    })
+}
+
+/// Attach optional read-only resources to any language cortex. The
+/// network client receives a bounded public topic, never the chat context.
+pub struct Equipped {
+    pub inner: Box<dyn Cortex + Sync>,
+    pub reader: Option<Extractor>,
+    pub web: Option<Web>,
+}
+impl Cortex for Equipped {
+    fn resources(&self) -> (bool, bool) {
+        (self.reader.is_some(), self.web.is_some())
+    }
+    fn name(&self) -> &str {
+        self.inner.name()
+    }
+    fn source(&self, c: &Context) -> &str {
+        self.inner.source(c)
+    }
+    fn answered_by<'a>(&'a self, c: &Context, audit: &'a Audit) -> &'a str {
+        if audit.finding.is_some() {
+            "research"
+        } else {
+            self.inner.answered_by(c, audit)
+        }
+    }
+    fn propose(&self, c: &Context) -> Result<Proposal> {
+        self.inner.propose(c)
+    }
+    fn infer(&self, c: &Context) -> Result<Answer> {
+        self.inner.infer(c)
+    }
+    fn lookup(&self, request: &Request) -> Result<Option<Finding>> {
+        Ok(Some(request.read(self.reader.as_ref(), self.web.as_ref())))
+    }
+}

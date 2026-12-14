@@ -71,26 +71,45 @@ pub fn run(session: Session, llm: bool, idle_ms: Option<u64>) -> Result<()> {
         path,
     } = session;
     let (tx, rx) = mpsc::sync_channel::<(usize, Request)>(2);
-    let (results, completed) = mpsc::channel::<Speech>();
+    let (lookups, search) = mpsc::sync_channel::<(usize, Request)>(2);
+    let (results, completed) = mpsc::channel::<Result<Speech, Option<u64>>>();
     let mut live = Live::default();
-    let worker = thread::spawn(move || -> Result<()> {
-        for (id, request) in rx {
-            let event = match request.speak(&*cortex) {
-                Ok(speech) => {
-                    let mut event = serde_json::to_value(&speech)?;
-                    event["id"] = json!(id);
-                    event["phase"] = json!("speech");
-                    // Enqueue before publishing, so a grade sent immediately
-                    // on receipt of the line sees the completed answer.
-                    let _ = results.send(speech);
-                    event
-                }
-                Err(e) => json!({"id":id,"phase":"speech","error":format!("{e:#}")}),
-            };
-            emit(event)?;
-        }
-        Ok(())
+    let workers = [rx, search].map(|rx| {
+        let results = results.clone();
+        let cortex = cortex.clone();
+        thread::spawn(move || -> Result<()> {
+            for (id, request) in rx {
+                let project = request.project();
+                let event = match request.speak(&*cortex) {
+                    Ok(speech) => {
+                        let mut event = serde_json::to_value(&speech)?;
+                        event["id"] = json!(id);
+                        event["phase"] = json!("speech");
+                        // Enqueue before publishing, so a grade sent immediately
+                        // on receipt of the line sees the completed answer.
+                        let _ = results.send(Ok(speech));
+                        event
+                    }
+                    Err(e) => {
+                        let _ = results.send(Err(project));
+                        json!({"id":id,"phase":"speech","error":format!("{e:#}")})
+                    }
+                };
+                emit(event)?;
+            }
+            Ok(())
+        })
     });
+    let drain = |live: &mut Live, brain: &mut brain::Brain| {
+        for msg in completed.try_iter() {
+            match msg {
+                Ok(speech) => {
+                    live.receive(brain, speech);
+                }
+                Err(project) => brain.notebook.cancel(project),
+            }
+        }
+    };
     for (index, line) in events(idle_ms).enumerate() {
         let line = line?;
         let id = index + 1;
@@ -118,9 +137,7 @@ pub fn run(session: Session, llm: bool, idle_ms: Option<u64>) -> Result<()> {
             let ns = start.elapsed().as_nanos() as u64;
             emit(json!({"id":id,"phase":"reflex","decision":decision,"elapsed_ns":ns}))?;
         }
-        for speech in completed.try_iter() {
-            live.receive(&mut brain, speech);
-        }
+        drain(&mut live, &mut brain);
         let (out, request) = match live.step(&mut brain, command, llm) {
             Ok(step) => step,
             Err(e) => {
@@ -133,10 +150,17 @@ pub fn run(session: Session, llm: bool, idle_ms: Option<u64>) -> Result<()> {
             emit(
                 json!({"id":id,"phase":"limbic","elapsed_ns":ns,"action":turn.action,"policy":turn.decision,"feeling":brain.affect.dominant(),"perspective":brain.experience.tone(),"autonomous":turn.context.as_ref().is_some_and(|c|c.autonomous),"stage":brain.body.stage,"reply":turn.reply,"audit":turn.audit}),
             )?;
-            if let Some(request) = request
-                && tx.try_send((id, request)).is_err()
-            {
-                emit(json!({"id":id,"phase":"speech","skipped":"model backlog"}))?;
+            if let Some(request) = request {
+                let (sender, reason) = if request.research() {
+                    (&lookups, "research backlog")
+                } else {
+                    (&tx, "model backlog")
+                };
+                let project = request.project();
+                if sender.try_send((id, request)).is_err() {
+                    brain.notebook.cancel(project);
+                    emit(json!({"id":id,"phase":"speech","skipped":reason}))?;
+                }
             }
         } else {
             emit(
@@ -145,12 +169,16 @@ pub fn run(session: Session, llm: bool, idle_ms: Option<u64>) -> Result<()> {
         }
     }
     drop(tx);
-    let finished = worker
-        .join()
-        .map_err(|_| anyhow::anyhow!("speech worker stopped"))?;
-    for speech in completed.try_iter() {
-        live.receive(&mut brain, speech);
+    drop(lookups);
+    let mut finished = Ok(());
+    for worker in workers {
+        let outcome = worker
+            .join()
+            .map_err(|_| anyhow::anyhow!("worker stopped"))
+            .and_then(|v| v);
+        finished = finished.and(outcome);
     }
+    drain(&mut live, &mut brain);
     if let Some(path) = path {
         save(&brain, &path)?;
     }

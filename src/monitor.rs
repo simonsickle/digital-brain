@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 #[serde(rename_all = "snake_case")]
 pub enum Evidence {
     Exact,
+    Cited,
     Translated,
     Agreement,
     Disagreement,
@@ -23,6 +24,8 @@ pub enum Evidence {
 pub struct Audit {
     pub route: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finding: Option<Box<crate::research::Finding>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub translation: Option<crate::planning::Problem>,
     pub evidence: Evidence,
     pub calls: u8,
@@ -34,6 +37,7 @@ impl Audit {
     pub fn new(route: &str, evidence: Evidence, calls: u8) -> Self {
         Self {
             route: route.to_owned(),
+            finding: None,
             translation: None,
             evidence,
             calls,
@@ -122,8 +126,9 @@ impl Monitor {
         let deferred = audit.evidence == Evidence::Deferred;
         let changed = !deferred && answer != previous;
         let verified = audit.evidence == Evidence::Exact;
-        let attempted =
-            verified || audit.calls > 0 || matches!(audit.route.as_str(), "rules" | "notes");
+        let attempted = verified
+            || audit.calls > 0
+            || matches!(audit.route.as_str(), "rules" | "notes" | "research");
         if !deferred {
             audit.checks.push(
                 if !attempted {

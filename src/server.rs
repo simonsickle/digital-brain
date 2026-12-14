@@ -15,7 +15,8 @@ struct Lab {
     enabled: bool,
     live: Live,
     jobs: mpsc::SyncSender<Utterance>,
-    done: mpsc::Receiver<(u64, Result<Speech>)>,
+    lookups: mpsc::SyncSender<Utterance>,
+    done: mpsc::Receiver<(u64, Option<u64>, Result<Speech>)>,
     waiting: usize,
     updates: VecDeque<Value>,
 }
@@ -23,16 +24,24 @@ impl Lab {
     fn new(session: Session, enabled: bool) -> Self {
         let (jobs, queue) = mpsc::sync_channel::<Utterance>(2);
         let (output, done) = mpsc::channel();
-        let model = session.cortex.clone();
-        thread::spawn(move || {
-            for req in queue {
-                let id = req.id();
-                if output.send((id, req.speak(&*model))).is_err() {
-                    break;
+        let (lookups, research) = mpsc::sync_channel::<Utterance>(2);
+        for queue in [queue, research] {
+            let output = output.clone();
+            let model = session.cortex.clone();
+            thread::spawn(move || {
+                for req in queue {
+                    let id = req.id();
+                    if output
+                        .send((id, req.project(), req.speak(&*model)))
+                        .is_err()
+                    {
+                        break;
+                    }
                 }
-            }
-        });
+            });
+        }
         Self {
+            lookups,
             session,
             enabled,
             live: Live::default(),
@@ -45,7 +54,7 @@ impl Lab {
     /// Merge on the main thread. A disconnected tab cannot stop an accepted
     /// answer from being checkpointed. A failed save does not change memory.
     fn harvest(&mut self) {
-        while let Ok((id, result)) = self.done.try_recv() {
+        while let Ok((id, project, result)) = self.done.try_recv() {
             self.waiting -= 1;
             let update = result
                 .and_then(|speech| {
@@ -57,7 +66,10 @@ impl Lab {
                     self.live = live;
                     Ok(event)
                 })
-                .unwrap_or_else(|e| json!({"id":id,"error":format!("{e:#}")}));
+                .unwrap_or_else(|e| {
+                    self.session.brain.notebook.cancel(project);
+                    json!({"id":id,"error":format!("{e:#}")})
+                });
             if self.updates.len() >= 16 {
                 self.updates.pop_front();
             }
@@ -84,10 +96,17 @@ impl Lab {
             self.live = live;
             if let Some(r) = request {
                 let id = r.id();
-                if self.jobs.try_send(r).is_ok() {
+                let sender = if r.research() {
+                    &self.lookups
+                } else {
+                    &self.jobs
+                };
+                let project = r.project();
+                if sender.try_send(r).is_ok() {
                     ticket = Some(id);
                     self.waiting += 1;
                 } else {
+                    self.session.brain.notebook.cancel(project);
                     skipped = true;
                 }
             }

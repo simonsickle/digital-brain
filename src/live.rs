@@ -11,6 +11,9 @@ use std::sync::Arc;
 
 struct Deferred;
 impl Cortex for Deferred {
+    fn lookup(&self, _: &crate::research::Request) -> Result<Option<crate::research::Finding>> {
+        Ok(None)
+    }
     fn name(&self) -> &str {
         "pending"
     }
@@ -70,8 +73,14 @@ impl Request {
     pub fn id(&self) -> u64 {
         self.id
     }
+    pub fn research(&self) -> bool {
+        self.context.search.is_some()
+    }
+    pub fn project(&self) -> Option<u64> {
+        self.context.search.as_ref().and_then(|r| r.background())
+    }
     pub fn speak(mut self, cortex: &dyn Cortex) -> Result<Speech> {
-        let answer = cortex.infer(&self.context)?;
+        let answer = crate::dispatch(cortex, &self.context)?;
         ensure!(
             answer.audit.evidence != Evidence::Deferred,
             "recursive speech request"
@@ -94,7 +103,11 @@ impl Request {
         Ok(Speech {
             id: self.id,
             session: self.session,
-            source: cortex.answered_by(&self.context, &audit).to_owned(),
+            source: if audit.finding.is_some() {
+                "research".into()
+            } else {
+                cortex.answered_by(&self.context, &audit).to_owned()
+            },
             reply: p.reply,
             audit,
             action: p.action,
@@ -196,7 +209,16 @@ impl Live {
         if !Arc::ptr_eq(&self.session, &speech.session) {
             return false;
         }
+        if speech
+            .audit
+            .finding
+            .as_ref()
+            .is_some_and(|f| !brain.notebook.fresh(f))
+        {
+            return false;
+        }
         if matches!(speech.recipient, Recipient::Intention) {
+            brain.notebook.accept(&speech.audit);
             if speech.action == Action::Create {
                 brain.express(Action::Create, &speech.reply);
             }
@@ -230,7 +252,10 @@ impl Live {
                     r.minute == *minute && r.question_minute == *question && r.answer.is_empty()
                 }) =>
             {
-                if speech.audit.calls > 0 || speech.audit.evidence == Evidence::Exact {
+                if speech.audit.calls > 0
+                    || speech.audit.evidence == Evidence::Exact
+                    || speech.audit.finding.is_some()
+                {
                     brain.monitor.record(speech.audit.clone());
                 }
                 brain.monitor.unresolved = speech.audit.evidence != Evidence::Exact;
@@ -243,6 +268,7 @@ impl Live {
             }
             _ => return false,
         }
+        brain.notebook.accept(&speech.audit);
         brain.self_model.delivered(&speech.audit);
         brain.monitor.pending.is_some()
     }

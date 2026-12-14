@@ -171,6 +171,15 @@ impl Brain {
             } else {
                 None
             };
+        let project = if decision.preferred == Action::Reflect
+            && question.is_none()
+            && inquiry.is_none()
+            && difference.is_none()
+        {
+            self.notebook.next_goal(self.body.minute, &self.memory)
+        } else {
+            None
+        };
         let experiment = if decision.preferred == Action::Explore {
             self.science.try_study()
         } else {
@@ -194,6 +203,15 @@ impl Brain {
             context.signals["reconsider"] = serde_json::json!(true);
             context.recent.clear();
             context.recalled.clear();
+            if self.notebook.should_check(&q.text, forecast.domain) {
+                context.search = Some(Box::new(self.notebook.request(
+                    &q.text,
+                    self.body.minute,
+                    &self.memory,
+                    None,
+                    None,
+                )));
+            }
             let (p, source, warning, audit) = if let Some(a) = self.investigate(&context) {
                 (a.proposal, a.audit.route.clone(), None, a.audit)
             } else {
@@ -205,6 +223,12 @@ impl Brain {
             self.self_model
                 .begin(self.body.minute, &q.text, forecast, &audit);
             (p, source, warning, audit)
+        } else if let Some(request) = project {
+            context.input = request.question().to_owned();
+            context.allowed = vec![Action::Reflect];
+            context.search = Some(Box::new(request));
+            context.recalled.clear();
+            crate::resolve(cortex, &context)
         } else if let Some(request) = &inquiry {
             context.allowed = vec![Action::Reflect];
             context.input = "Check the origin of an uncertain impression.".into();
@@ -257,6 +281,12 @@ impl Brain {
         } else {
             crate::resolve(cortex, &context)
         };
+        self.notebook.accept(&audit);
+        if audit.evidence == crate::Evidence::Fallback
+            && let Some(req) = &context.search
+        {
+            self.notebook.cancel(req.background());
+        }
         let before = self.body.clone();
         let distress = self.affect.fear + self.affect.anger + self.affect.sadness;
         let old_works = self.experience.works.last().cloned();
@@ -297,6 +327,10 @@ impl Brain {
             Action::Reflect if question.is_some() => {
                 self.attention.reflections += 1;
                 "Revisited a disputed answer".into()
+            }
+            Action::Reflect if context.search.is_some() => {
+                self.attention.reflections += 1;
+                "Investigated an open question".into()
             }
             Action::Reflect if difference.is_some() => {
                 self.attention.reflections += 1;

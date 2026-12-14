@@ -412,6 +412,9 @@ impl Brain {
                 a.question
             ));
         }
+        if let Some(gap) = self.notebook.gap() {
+            r.gaps.push(gap)
+        }
         if let Some(item) = self.inquiry() {
             r.gaps.push(format!(
                 "I need another observation to check the source of “{}”.",

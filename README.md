@@ -2,7 +2,7 @@
 
 A Rust 2024 cognitive simulator and local LLM harness. The agent can sense, remember, predict the consequences of its actions, sleep, create and make decisions without a prompt. Its body, reflexes, affect, learning and symbolic reasoning work offline. Two optional Qwen models handle conversation and harder questions.
 
-[Research and measurements](docs/research/README.md) · [Architecture](docs/design.md) · [Rust REPL](docs/repl.md) · [Interactive lab](#start) · [Rust examples](examples)
+[Research and measurements](docs/research/README.md) · [Architecture](docs/design.md) · [Rust REPL](docs/repl.md) · [Research tools](docs/research/seeking.md) · [Interactive lab](#start) · [Rust examples](examples)
 
 The first-person reports describe a simulated internal state. This project measures behavior and information flow. It makes no claim of subjective suffering, biological fidelity, human-level intelligence or phenomenal consciousness. The body, social interactions and descendants are simulated.
 
@@ -46,6 +46,18 @@ For a first run without model downloads, use `scripts/lab.sh offline`. A termina
 With a model connected, **Live reactions** is on by default. The local policy commits each action before a worker generates the words. Try sending a question and pressing **Alarm** while the response is pending. You can still act, inspect signals and use the exact solvers. Older replies appear with their original inputs. Only the latest eligible answer can be graded. Turn off **Live reactions** after the queue drains to let the model choose from the allowed actions. That mode waits for each response.
 
 The browser measures a different path from a reflex. It includes HTTP, a forecast, layout and drawing. For latency-sensitive input use the newline-delimited stream interface.
+
+## Let it look for evidence
+
+```bash
+scripts/reader.sh
+target/release/brain --reader .local/reader run < scripts/research.jsonl
+target/release/brain --reader .local/reader --state research.brain chat
+```
+
+Use `/read Observatory log | The telescope was built in Marseille in 1924.` and `/pursue Where was the telescope built?`. Then use `/think` to let the agent decide when to investigate. For an immediate query try `/research When was the telescope built?`. The optional 133 MB reader extracts text and can abstain. Without it the brain can still rank related passages.
+
+Public search requires `--web` and an approved topic. Try `/wiki Rainbow | What causes a rainbow?` or `/papers sleep | What changes during sleep?`. Only the approved topic is sent to the search provider. See [search, citations, privacy and limits](docs/research/seeking.md).
 
 ## Ask the brain about itself
 
@@ -100,6 +112,7 @@ $B run < scripts/proof.jsonl
 $B run < scripts/notes.jsonl
 $B run < scripts/discovery.jsonl
 $B run < scripts/self.jsonl
+$B run < scripts/research.jsonl
 $B wiring > wiring.json
 $B --wiring wiring.json bench --samples 100000
 ```

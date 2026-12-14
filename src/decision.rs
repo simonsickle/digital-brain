@@ -304,6 +304,7 @@ impl LimbicModel {
                         }
                         Reflect
                             if brain.to_review().is_some()
+                                || brain.notebook.has_goal()
                                 || brain.inquiry().is_some()
                                 || brain.story.discrepancy().is_some() =>
                         {

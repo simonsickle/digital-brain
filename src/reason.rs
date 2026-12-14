@@ -70,6 +70,12 @@ impl Router {
     }
 }
 impl Cortex for Router {
+    fn lookup(
+        &self,
+        request: &crate::research::Request,
+    ) -> Result<Option<crate::research::Finding>> {
+        self.fast.lookup(request)
+    }
     fn name(&self) -> &str {
         if self.deep.is_some() {
             "dual"
