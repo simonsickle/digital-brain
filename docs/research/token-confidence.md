@@ -71,17 +71,35 @@ On the held-out questions the secondary curve improved the Brier score by 0.0002
 
 ## Does a shorter factual answer help?
 
-A small model sometimes answers a simple question with the wrong name and an elaborate biography. Compare two instructions to the local Qwen3 4B server on the same **development** questions. Use `scripts/model.sh deep` for this comparison. Run one collection at a time on a small CPU.
+A small model sometimes answers a simple question with the wrong name and an elaborate biography. Compare four instructions to the local Qwen3 4B server on the same **development** questions. Use `scripts/model.sh deep` for this comparison. Run one collection at a time on a small CPU.
 
 ```sh
 $P collect .local/popqa/popQA.tsv 0 96 --profile detailed > .local/popqa/detailed.jsonl
-$P collect .local/popqa/popQA.tsv 0 96 --profile direct > .local/popqa/direct.jsonl
-$P compare .local/popqa/detailed.jsonl .local/popqa/direct.jsonl
+for style in direct quiz examples
+do
+  $P collect .local/popqa/popQA.tsv 0 96 --profile "$style" > ".local/popqa/$style.jsonl"
+  $P compare .local/popqa/detailed.jsonl ".local/popqa/$style.jsonl"
+done
 ```
 
-Both arms preserve the full brain context, action constraints, token budget and temperature. The [direct prompt](../../src/cortex/facts.rs) asks for the requested fact or an explicit abstention. A conservative question filter excludes requests such as definitions, explanations or personal recall. Ineligible questions retain the ordinary instructions in both arms.
+All four runs preserve the full brain context, action constraints, token budget and temperature. The [direct prompt](../../src/cortex/facts.rs) asks for the requested fact or an explicit abstention. The quiz prompt asks for the most likely candidate if available. The examples prompt illustrates the requested format with fictional names. A conservative question filter excludes requests such as definitions, explanations or personal recall. Ineligible questions retain the ordinary instructions in every run.
 
 The [paired comparison](../../examples/popqa/comparison.rs) requires matching subjects, sample positions and echo flags. It removes echoes, then keeps abstentions and malformed outputs in the denominator. It reports both the number of responses containing an alias and the number that consist entirely of an alias. The mean word count of replies without a match and the number reaching twelve words measure how much unverified material a user would have to check. A miss can be a paraphrase. A longer response may be perfectly accurate.
+
+### Pilot on the first 96 development questions
+
+Three questions already contained an accepted answer. These counts cover the other 93.
+
+| 4B style | Mentioned answer | Exact alias | Abstained | Invalid | Unmatched | Unmatched ≥12 words | Mean words per valid reply |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Detailed | 23 | 0 | 0 | 4 | 66 | 61 | 47.65 |
+| Direct | 19 | 10 | 33 | 0 | 41 | 14 | 10.74 |
+| Quiz | 21 | 13 | 25 | 0 | 47 | 11 | 8.73 |
+| Examples | 14 | 13 | 65 | 0 | 14 | 2 | 4.98 |
+
+The quiz prompt retained the most matches among the three short forms. Two questions matched only in quiz mode and four only in detailed mode. This is a small, exploratory sample. It motivated selecting quiz for calibration. It does not show an improvement in factual accuracy. The examples prompt declined roughly seven questions in ten. A system that answers only its easiest questions can have high precision while supplying few useful answers.
+
+The last two pilot runs used the same Rust request and scoring code with just the leading system instruction substituted before the call. The example now exposes these instructions as named profiles. Each trial records the profile, indices, lexical outcomes, response length and summary log probabilities. The model never receives the grading aliases.
 
 ## Changing the subject
 

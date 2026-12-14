@@ -54,8 +54,11 @@ pub fn compare(detailed: &[Trial], direct: &[Trial]) -> Result<Value> {
         detailed.len() == direct.len()
             && direct[0].dataset == detailed[0].dataset
             && detailed[0].profile == Profile::Detailed
-            && direct[0].profile == Profile::Direct,
-        "expected paired detailed and direct trials"
+            && matches!(
+                direct[0].profile,
+                Profile::Direct | Profile::Quiz | Profile::Examples
+            ),
+        "expected paired detailed and short-answer trials"
     );
     let mut a = Vec::new();
     let mut b = Vec::new();
@@ -76,9 +79,11 @@ pub fn compare(detailed: &[Trial], direct: &[Trial]) -> Result<Value> {
         lost += usize::from(matched(x) && !matched(y));
     }
     ensure!(!a.is_empty(), "no cases after echo exclusion");
+    let profile = serde_json::to_value(direct[0].profile)?;
+    let name = profile.as_str().expect("profile names are strings");
     Ok(json!({
         "start":detailed[0].index, "pairs":detailed.len(), "echoes":detailed.len()-a.len(),
-        "detailed":summary(&a), "direct":summary(&b), "only_direct_matched":gained,"only_detailed_matched":lost
+        "detailed":summary(&a), (name):summary(&b), (format!("only_{name}_matched")):gained,"only_detailed_matched":lost
     }))
 }
 
@@ -114,6 +119,15 @@ fn the_two_profiles_must_be_paired_and_declined_answers_stay_in_the_denominator(
     assert_eq!(result["direct"]["match_rate"], 0.25);
     assert_eq!(result["direct"]["invalid"], 1);
     assert_eq!(result["direct"]["exact_alias"], 1);
+    for row in &mut b {
+        row.profile = Profile::Quiz;
+    }
+    let quiz = compare(&a, &b).unwrap();
+    assert_eq!(quiz["quiz"], result["direct"]);
+    assert_eq!(quiz["only_quiz_matched"], result["only_direct_matched"]);
+    for row in &mut b {
+        row.profile = Profile::Direct;
+    }
     a[0].subject = 18;
     assert!(compare(&a, &b).is_err());
     a[0].subject = 0;

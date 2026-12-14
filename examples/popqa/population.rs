@@ -92,14 +92,7 @@ pub fn population(tsv: &str) -> Result<Vec<Case>> {
     Ok(candidates)
 }
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, clap::ValueEnum)]
-#[serde(rename_all = "snake_case")]
-pub enum Profile {
-    #[default]
-    Fast,
-    Detailed,
-    Direct,
-}
+pub use brain::cortex::FactProfile as Profile;
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

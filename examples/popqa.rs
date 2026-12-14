@@ -37,7 +37,7 @@ enum Task {
         #[arg(long,value_enum,default_value_t=Profile::Fast)]
         profile: Profile,
     },
-    /// Compare the two 4B answer styles on identical questions.
+    /// Compare a short 4B answer style against detailed answers on identical questions.
     Compare { detailed: PathBuf, direct: PathBuf },
     /// Fit the predictors on a completed development sample.
     Fit { development: PathBuf },
@@ -69,7 +69,7 @@ fn collect(cases: &[population::Case], start: usize, count: usize, profile: Prof
             true,
         )?;
         chat.detailed = true;
-        chat.enable_fact_study(profile == Profile::Direct)?;
+        chat.study_facts(profile)?;
         chat
     };
     let mut out = io::stdout().lock();
