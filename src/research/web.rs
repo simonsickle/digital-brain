@@ -12,7 +12,7 @@ impl Default for Web {
     fn default() -> Self {
         let mut config = ureq::Agent::config_builder()
             .max_redirects(0)
-            .timeout_global(Some(Duration::from_secs(12)))
+            .timeout_global(Some(Duration::from_secs(28)))
             .user_agent("DigitalBrain/0.2 (https://github.com/simonsickle/digital-brain)");
         // Debian/Ubuntu installations may have additional managed CAs.
         // Other platforms retain the verified WebPKI root set.

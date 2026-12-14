@@ -125,6 +125,34 @@ footer{padding:20px 0 30px;color:var(--muted);font-size:12px}
 #speech-control input{margin:0;accent-color:var(--green);width:16px;height:16px}
 #speech-state{font-size:12px;color:var(--green)}
 #log .waiting{color:var(--muted);font-style:italic}
+#seeker{margin:0 0 16px;border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
+#seeker>summary{display:flex;align-items:center;list-style:none;flex-wrap:wrap;gap:6px 12px;font:normal 22px Georgia,serif;color:var(--ink);letter-spacing:-.45px;padding:12px 17px}
+#seeker>summary:after{margin-left:auto;content:'+';color:var(--green)}
+#seeker[open]>summary:after{content:'−'}
+#seeker .desk{border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr) minmax(0,1.22fr)}
+.desk>div{padding:16px;min-width:0;overflow-wrap:anywhere}
+.desk>div+div{border-left:1px solid var(--line)}
+.desk>div:nth-child(2){background:#f8faf6}
+.desk h3{font-size:14px;margin:0 0 10px}
+.desk .controls,.desk form{gap:6px;margin:9px 0}
+.desk input,.desk textarea,.desk select{width:100%;min-width:0;max-width:100%;flex-basis:100%;font:14px/1.4 system-ui}
+.desk textarea{display:block;resize:vertical;min-height:65px;padding:8px 10px;border:1px solid #bfcec4;border-radius:7px;font:14px/1.4 system-ui;background:#fff;color:inherit}
+.desk button{padding:7px 10px}
+.desk .prompt{font-size:14px;line-height:1.5;margin:12px 0}
+.desk details summary{padding:7px 0}
+.desk label{display:block;width:100%;font:600 12px system-ui}
+.desk .shelf{max-height:220px;overflow:auto}
+.desk a{color:var(--green);font-weight:600}
+.desk blockquote{margin:8px 0;font:16px/1.45 Georgia,serif;border-left:3px solid #98c0ad;padding-left:11px}
+.desk .reading{margin-top:7px;padding:9px 0;border-top:1px solid var(--line);font-size:13px}
+.desk .verdict{font:600 12px system-ui;border-radius:6px;padding:4px 8px;color:var(--green);background:#e7f2ec}
+.desk .verdict[data-state=conflict],.desk .verdict[data-state=missing]{background:#fcf0e9;color:#9b3f25}
+.desk .shelf button{padding:4px 8px}
+.desk .shelf .row{display:grid;grid-template-columns:minmax(0,1fr) auto}
+.desk mark{color:var(--ink);background:#d3edb2}
+@media(max-width:940px){#seeker .desk{grid-template-columns:repeat(2,minmax(0,1fr))}.desk>div:nth-child(3){grid-column:1/-1;border-left:0;border-top:1px solid var(--line)}}
+@media(max-width:620px){#seeker .desk{grid-template-columns:minmax(0,1fr)}.desk>div+div{border-left:0;border-top:1px solid var(--line)}#seeker>summary small{order:3;width:100%}}
+.desk [hidden]{display:none!important}
 </style>
 <header><div><h1><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true" fill="none" stroke="#a7e3c9" stroke-width="1.7"><circle cx="18" cy="18" r="16"/><path d="M2 18h7l4-7 5 15 5-20 3 12h8"/></svg>Brain lab</h1><span id="backend" class="tag">Connecting</span></div></header>
 <main>
@@ -144,6 +172,54 @@ footer{padding:20px 0 30px;color:var(--muted);font-size:12px}
 </div>
 <div id="paired" aria-live="polite"><p class="note">Run to compare target selections, verbal reports and average attention boost.</p></div>
 </section></details>
+<details id="seeker"><summary>Self-awareness &amp; research <small id="research-summary">Local sources</small></summary>
+<div class="desk">
+<div>
+<h3>Ask for a self-report</h3>
+<div class="controls">
+<button data-aspect="overview">Overview</button><button data-aspect="choice">Why that choice?</button>
+<button data-aspect="confidence">Confidence</button><button data-aspect="learning">Lessons</button>
+<button data-aspect="gaps">Open questions</button><button data-aspect="intent">Next move</button>
+</div>
+<p id="self-voice" class="prompt" role="status">Ask about the last decision, a prediction or an error. Reading a report preserves the current grade.</p>
+<small>Prior performance</small>
+<div id="skills" class="note">No answers graded yet.</div>
+<p id="pre-answer" class="note"></p>
+</div>
+<div>
+<h3>Look for an answer</h3>
+<form id="research">
+<label for="research-q">Question for the local reader</label>
+<textarea id="research-q" required maxlength="512" rows="2" placeholder="Where was the telescope built?"></textarea>
+<label for="lookup-source">Search in</label>
+<select id="lookup-source"><option value="">Local notes &amp; memory</option><option value="wikipedia">Wikipedia</option><option value="europe_pmc">Europe PMC</option><option value="both">Both public providers</option></select>
+<label for="public-topic" id="topic-label" hidden>Only this topic will be sent publicly</label>
+<input id="public-topic" maxlength="96" placeholder="Public topic" autocomplete="off" hidden>
+<div class="controls">
+<button type="submit" class="primary">Search now</button>
+<button id="queue-question" type="button">Queue for later</button>
+<button id="predict-skill" type="button">Estimate skill</button>
+</div>
+</form>
+<p id="research-mode" class="note"></p>
+<div class="row"><small id="agenda"></small><button type="button" id="work-on-next">Think</button></div>
+<div id="waiting-goals" class="note"></div>
+<details id="reference-library">
+<summary>Reference library</summary>
+<form id="add-reference">
+<input id="reference-title" required maxlength="120" aria-label="Reference title" placeholder="Source title">
+<textarea id="reference-body" required rows="3" maxlength="4000" aria-label="Reference passage" placeholder="Paste a passage to read…"></textarea>
+<button>Save source</button><button type="button" id="fill-example">Fill example</button>
+</form>
+<div id="shelf" class="shelf"></div>
+</details>
+</div>
+<div>
+<div class="row"><h3>Evidence</h3><span id="finding-state" class="verdict">No search yet</span></div>
+<div id="paper-trail" aria-live="polite"><p class="note">Save a source in the reference library. Search now, or queue a question for the next time the brain chooses to reflect.</p></div>
+</div>
+</div>
+</details>
 <div class="grid">
 <div class="stack">
 <section>
@@ -463,6 +539,104 @@ function renderStory(story){
 $('view-item').onchange=()=>renderStory(state.brain.story);
 for(const b of document.querySelectorAll('[data-witness]'))b.onclick=()=>send({op:'say',text:'Story: Mara entered the studio. Leon entered the studio. The key is in the bowl. '+(b.dataset.witness==='no'?'Mara left the studio. ':'')+'Leon moved the key to the desk.'});
 function dataPending(o){return o.turn?.source==='pending'}
+function setProvider(){
+ const remote=!!$('lookup-source').value;
+ $('public-topic').hidden=$('topic-label').hidden=!remote;
+ $('public-topic').required=remote;
+}
+$('lookup-source').onchange=setProvider;
+function researchCommand(op){
+ if(!$('research-q').reportValidity())return;
+ const cmd={op,question:$('research-q').value.trim()};
+ if(op!=='know'&&$('lookup-source').value){
+   if(!$('public-topic').reportValidity())return;
+   cmd.provider=$('lookup-source').value;
+   cmd.public_topic=$('public-topic').value.trim();
+   $('lookup-source').value='';$('public-topic').value='';setProvider();
+ }
+ return send(cmd);
+}
+$('research').onsubmit=e=>{e.preventDefault();researchCommand('research')};
+$('queue-question').onclick=()=>researchCommand('pursue');
+$('predict-skill').onclick=()=>researchCommand('know');
+$('work-on-next').onclick=()=>send({op:'think'});
+for(const b of document.querySelectorAll('[data-aspect]'))b.onclick=()=>send({op:'self_report',aspect:b.dataset.aspect});
+$('add-reference').onsubmit=async e=>{
+ e.preventDefault();
+ const title=$('reference-title').value.trim(),text=$('reference-body').value.trim();
+ await send({op:'read',title,text});
+ if(!$('alert').textContent)$('add-reference').reset();
+};
+$('fill-example').onclick=()=>{
+ $('reference-title').value='Observatory log';
+ $('reference-body').value='The telescope was built in Marseille in 1924.';
+ $('research-q').value='Where was the telescope built?';
+};
+const labelOrigin={europe_pmc:'Europe PMC',wikipedia:'Wikipedia',reference:'Library',observation:'Observation',gist:'Compressed memory'};
+function showEvidence(box,f){
+ node(box,'p',f.question,'prompt');
+ node(box,'p',f.documents+(f.documents===1?' source considered · ':' sources considered · ')+f.citations.length+' quoted'+(f.public_topic?' · topic “'+f.public_topic+'”':''),'note');
+ for(const msg of f.notes)node(box,'p',msg,'note');
+ for(const [i,c] of f.citations.entries()){
+    const el=node(box,'div','','reading');
+    node(el,'small','['+(i+1)+'] '+labelOrigin[c.origin]+' · ');
+    if(c.url&&/^https:\/\/(en\.wikipedia\.org|europepmc\.org)\//.test(c.url)){
+       const a=node(el,'a',c.title);a.href=c.url;a.rel='noreferrer noopener';a.target='_blank';
+    }else node(el,'strong',c.title);
+    const quote=node(el,'blockquote','');
+    const p=c.answer?c.quote.indexOf(c.answer):-1;
+    if(p>=0){
+       quote.append(c.quote.slice(0,p));
+       node(quote,'mark',c.answer);quote.append(c.quote.slice(p+c.answer.length));
+    }else quote.textContent=c.quote;
+    const mode=c.exact==null?'Lexical estimate':'Reader estimate';
+    node(el,'div',mode+' · '+percentage(c.answerable)+' answerable'+(c.exact==null?'':' · '+percentage(c.exact)+' exact match')+(c.truncated?' · incomplete window':''),'note');
+ }
+ if(f.citations.length)node(box,'p','Estimates describe passage reading on a benchmark. Check the source before trusting a claim.','note');
+}
+function paintResearch({brain:b,resources:r,outcome:o},cmd){
+ const n=b.notebook,m=b.self_model,found=n.findings.at(-1);
+ put('research-summary',n.sources.length+' saved · '+n.goals.length+' queued · '+(r.web?'Web enabled':'Local only'));
+ put('research-mode',(r.reader?'Neural reader on. ':'Quotation search only. ')+(r.web?'Select a provider to send one public topic.':'Public search is off. Start with --web to enable it.'));
+ for(const x of $('lookup-source').options)x.disabled=!!x.value&&!r.web;
+ put('agenda',r.investigating?'Investigating…':n.goals.length+' queued');
+ put('waiting-goals',n.goals.map(v=>v.question).join(' · '));
+ put('shelf',n.sources.length?'':'No saved passages.');
+ for(const d of n.sources){
+    const line=node($('shelf'),'div','','row note');
+    node(line,'span',d.title);
+    const del=node(line,'button','Forget');
+    del.setAttribute('aria-label','Forget '+d.title);
+    del.onclick=()=>send({op:'forget_reference',title:d.title});
+ }
+ const report=o.self_report;
+ if(report){
+    put('self-voice',report.description);log('Self-report',report.description);
+    put('context',JSON.stringify(report,null,2));
+ }
+ if(b.body.stage!=='Awake'||!b.wiring.access.report)put('self-voice','Self-report is unavailable.');
+ else if(!report&&$('self-voice').textContent==='Self-report is unavailable.')put('self-voice','Awake again. Ask for a current report.');
+ const skills=Object.entries(m.initial);
+ put('skills',skills.length?'':'No first answers graded yet.');
+ for(const [name,h]of skills)node($('skills'),'p',name+' · '+h.correct+' of '+h.graded+' correct · '+percentage((h.correct+1)/(h.graded+2))+' next estimate');
+ const s=m.latest?.forecast;
+ put('pre-answer',s?.examples?'Before the last '+(s.review?'review':'answer')+' · '+s.domain+' · '+percentage(s.probability)+' from '+s.examples+(s.examples===1?' grade.':' grades.'):'');
+ put('finding-state',found?({supported:'Extracted',conflict:'Possible conflict',missing:'No evidence',related:'Related only'})[found.verdict]:'No search yet');
+ $('finding-state').dataset.state=found?.verdict||'';
+ const trail=$('paper-trail');
+ trail.replaceChildren();
+ if(!found){
+    node(trail,'p','Save a source in the reference library. Search now, or queue a question for the next time the brain chooses to reflect.','note');
+ }else{
+    showEvidence(trail,found);
+    for(const f of n.findings.slice(0,-1).reverse()){
+        const d=node(trail,'details','');
+        node(d,'summary',f.question);showEvidence(d,f);
+    }
+ }
+ if(cmd.op==='pursue')log('Research queue','Queued “'+cmd.question+'”','note');
+ if(cmd.op==='read')log('Library','Saved “'+cmd.title+'”','note');
+}
 function renderAudit({brain:b,outcome:o},cmd){
  const m=b.monitor;
  const problem=b.investigation;
@@ -471,13 +645,13 @@ function renderAudit({brain:b,outcome:o},cmd){
  const a=m.pending||o.turn?.audit;
  if(!a && (dataPending(o)||cmd.op==='updates')){
     put('evidence',dataPending(o)?'Pending':'No grade');
-    put('method',dataPending(o)?'The language model is working.':'No completed answer is eligible for a grade.');
+    put('method',dataPending(o)?'The worker is preparing a response.':'No completed answer is eligible for a grade.');
     put('checks','');put('confidence','');
  }
  if(a){
     put('evidence',a.evidence.replaceAll('_',' '));
     $('evidence').classList.toggle('gradeoffer',['insufficient','disagreement','fallback'].includes(a.evidence));
-    put('method',(m.review?'Recheck · ':'')+a.route+' · '+a.calls+' model call'+(a.calls===1?'':'s')+(a.observations?' · '+percentage(a.confidence)+' estimated correct from '+a.observations+' prior grades':' · no prior grades'));
+    put('method',(m.review?'Recheck · ':'')+a.route+' · '+a.calls+' model call'+(a.calls===1?'':'s')+(a.observations?' · '+percentage(a.confidence)+' estimated correct from '+a.observations+(a.observations===1?' prior grade':' prior grades'):' · no prior grades'));
     put('checks','');
     for(let c of a.checks)node($('checks'),'li',c);
     if(a.translation)node($('checks'),'pre',JSON.stringify(a.translation,null,2));
@@ -537,6 +711,7 @@ function paint(data,command){
  const d=b.body,m=b.memory,a=b.affect;
  renderAccess(data);
  renderAudit(data,command);
+ paintResearch(data,command);
  renderStory(b.story);
  renderExperiment(b);
  if(o.causal){
@@ -572,7 +747,7 @@ function paint(data,command){
        const line=log('Local action · '+t.action,'Forming a response…','item waiting');
        waiting.set(data.ticket,line);
     }else if(data.skipped){
-       log('Local action · '+t.action,'The language queue is full. This response was skipped.');
+       log('Local action · '+t.action,'The response queue is full. This response was skipped.');
     }else{
        log(t.source+' · '+t.action,t.reply||(t.source=='access gate'?'Input below the access threshold.':'Asleep. Input filtered.'));
     }
@@ -613,6 +788,7 @@ function unlock(){
  $('true-switch').disabled=!!study;
  $('end-study').disabled=!study;
  $('run-trial').disabled=!study||study.completed===study.budget||!!study.pending||study.last?.learned_bits===null||state?.brain.body.stage!=='Awake';
+ for(const button of document.querySelectorAll('#research button,#work-on-next,#add-reference button'))button.disabled=state?.brain.body.stage!=='Awake';
  $('rain').disabled=state?.brain.body.stage!=='Awake';
  $('revert').disabled=!state?.brain.agency.adapter.previous;
  put('backend',state?'Cortex · '+state.backend:'Disconnected');

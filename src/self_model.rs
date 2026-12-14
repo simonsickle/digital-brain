@@ -404,15 +404,19 @@ impl Brain {
                 100. * p.maximum
             ));
         }
+        let research_gap = self.notebook.gap();
         if self.monitor.unresolved
             && let Some(a) = &m.latest
+            && !research_gap
+                .as_ref()
+                .is_some_and(|g| g.contains(&a.question))
         {
             r.gaps.push(format!(
                 "I still need to check my answer to “{}”",
                 a.question
             ));
         }
-        if let Some(gap) = self.notebook.gap() {
+        if let Some(gap) = research_gap {
             r.gaps.push(gap)
         }
         if let Some(item) = self.inquiry() {

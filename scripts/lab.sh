@@ -30,6 +30,11 @@ start_model() {
   done
 }
 args=()
+if [[ ${BRAIN_READER:-$mode} != offline && ${BRAIN_READER:-1} != 0 ]]; then
+  scripts/reader.sh
+  args+=(--reader .local/reader)
+fi
+if [[ ${BRAIN_WEB:-0} == 1 ]]; then args+=(--web); fi
 if [[ $mode != offline ]]; then
   start_model fast 8099 qwen
   args+=(--llm --plastic)

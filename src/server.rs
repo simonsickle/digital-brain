@@ -333,6 +333,47 @@ mod tests {
         );
     }
     #[test]
+    fn research_does_not_wait_for_a_blocked_language_worker() {
+        let (mut lab, started, release) = test_lab();
+        lab.step(
+            Command::Read {
+                title: "Almanac".into(),
+                text: "The river freezes each January.".into(),
+            },
+            true,
+        )
+        .unwrap();
+        lab.step(say(), true).unwrap();
+        started.recv_timeout(Duration::from_secs(3)).unwrap();
+        let r = lab
+            .step(
+                Command::Research {
+                    question: "When does the river freeze?".into(),
+                    public_topic: None,
+                    provider: Default::default(),
+                },
+                true,
+            )
+            .unwrap();
+        assert_eq!(r["speech"]["waiting"], 2);
+        let deadline = std::time::Instant::now() + Duration::from_secs(2);
+        while lab.waiting == 2 {
+            assert!(std::time::Instant::now() < deadline);
+            lab.harvest();
+            thread::yield_now();
+        }
+        assert_eq!(lab.waiting, 1);
+        assert_eq!(
+            lab.updates[0]["audit"]["finding"]["citations"][0]["title"],
+            "Almanac"
+        );
+        assert_eq!(lab.updates[0]["gradable"], true);
+        release.send(()).unwrap();
+        drain(&mut lab);
+        assert_eq!(lab.updates[1]["gradable"], false);
+        assert_eq!(lab.session.brain.monitor.pending.unwrap().route, "research");
+    }
+    #[test]
     fn delayed_reply_is_checkpointed_before_the_next_request() {
         let (mut lab, started, release) = test_lab();
         let path =

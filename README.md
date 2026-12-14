@@ -14,13 +14,15 @@ On x86-64 Linux with Bash, curl, tar and sha256sum, run from this directory. The
 scripts/lab.sh
 ```
 
-Open **http://127.0.0.1:3030** on the machine running the lab. The first run downloads about 3 GB of checksum-pinned GGUF weights and a CPU build of llama.cpp. Each server caps its prompt cache at 256 MiB. Allow about 5 GB free disk for a binary install. The tested machine had 16 GiB RAM. Model logs go to `.local/fast.log` and `.local/deep.log`. Ctrl+C stops the services this launcher started. It reuses already running compatible servers.
+Open **http://127.0.0.1:3030** on the machine running the lab. The first run downloads about 3 GB of checksum-pinned GGUF weights, a 133 MB extractive reader and a CPU build of llama.cpp. Each server caps its prompt cache at 256 MiB. Allow about 5 GB free disk for a binary install. The tested machine had 16 GiB RAM. Model logs go to `.local/fast.log` and `.local/deep.log`. Ctrl+C stops the services this launcher started. It reuses already running compatible servers.
 
 | Command | What runs |
 | --- | --- |
 | `scripts/lab.sh` | Qwen2.5 0.5B for fast responses and Qwen3 4B Instruct 2507 for deeper work, with fast-model plasticity |
-| `scripts/lab.sh fast` | Only the 0.5B model, about 491 MB of weights |
-| `scripts/lab.sh offline` | Simulation, templates and arithmetic without an LLM |
+| `scripts/lab.sh fast` | The 0.5B language model and reader, about 625 MB of weights |
+| `scripts/lab.sh offline` | Simulation, templates, arithmetic and quotation search without model downloads |
+| `BRAIN_READER=0 scripts/lab.sh fast` | Only the fast language model |
+| `BRAIN_WEB=1 scripts/lab.sh` | Also allow Wikipedia and Europe PMC searches for approved topics |
 | `BRAIN_STATE=.local/second.brain LAB_PORT=3031 scripts/lab.sh` | A separate history and lab |
 
 The lab is single-user and loopback-only. Use a different state file for each independent process. State is local **plaintext** and includes user text, learned associations and works. There is no authentication on the local model ports. Do not expose them publicly. No external messages, accounts, files or processes are created by simulated actions. The launcher and explicit save commands perform local setup and persistence.
@@ -42,6 +44,7 @@ For a first run without model downloads, use `scripts/lab.sh offline`. A termina
 11. Under **Body & attention**, open **Reach with a virtual hand**. Compare **Shifted image** with **Late shifted image**. Try **Delayed movement**. To see adaptation, select **Short reach** and alternate **Flip** and **Reach** for eight trials, then switch to **Long reach**.
 12. In **Reasoning**, try **Find the missing evidence**. Check the claim, think again, then add the suggested premise. Compare the certificate before and after the new evidence.
 13. In **Teach a rule in your own words**, choose **Test on Iris**, teach the new expression, then retest on Iris. Inspect which property the reader now treats as the conclusion.
+14. In **Self-awareness & research**, open **Reference library**, choose **Fill example** and **Save source**. Compare **Estimate skill** with **Search now**. Ask **Why that choice?** and **Confidence**. Change the question to “When was the telescope built?”, choose **Queue for later** and click **Think**. The evidence panel highlights extracts. Add a second source with a different date and repeat the search.
 
 With a model connected, **Live reactions** is on by default. The local policy commits each action before a worker generates the words. Try sending a question and pressing **Alarm** while the response is pending. You can still act, inspect signals and use the exact solvers. Older replies appear with their original inputs. Only the latest eligible answer can be graded. Turn off **Live reactions** after the queue drains to let the model choose from the allowed actions. That mode waits for each response.
 
