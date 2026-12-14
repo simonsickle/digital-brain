@@ -137,6 +137,14 @@ fn load(path: &Path) -> Result<Brain> {
         trace.validate(b.body.minute)?;
     }
     b.notebook.validate()?;
+    ensure!(
+        b.monitor
+            .pending
+            .as_ref()
+            .and_then(|a| a.likelihood)
+            .is_none_or(brain::confidence::ReplyLikelihood::valid),
+        "invalid reply likelihood"
+    );
     if let Some(f) = b.monitor.pending.as_ref().and_then(|v| v.finding.as_ref()) {
         f.validate()?;
     }

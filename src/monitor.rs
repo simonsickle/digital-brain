@@ -29,6 +29,8 @@ pub struct Audit {
     pub finding: Option<Box<crate::research::Finding>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub translation: Option<crate::planning::Problem>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub likelihood: Option<crate::confidence::ReplyLikelihood>,
     pub evidence: Evidence,
     pub calls: u8,
     pub checks: Vec<String>,
@@ -42,6 +44,7 @@ impl Audit {
             selection: None,
             finding: None,
             translation: None,
+            likelihood: None,
             evidence,
             calls,
             checks: vec![],

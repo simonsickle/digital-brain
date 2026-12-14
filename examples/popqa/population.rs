@@ -1,0 +1,169 @@
+//! Use the published single-line PopQA TSV. Group duplicate questions,
+//! merge aliases and choose at most one question about each subject.
+use anyhow::{Context, Result, ensure};
+use brain::{
+    Action, Brain, Command, ConfidenceLevel,
+    confidence::ReplyLikelihood,
+    cortex::{Cortex, Reflex},
+    research::index::words,
+    self_model::Domain,
+};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+
+#[derive(Default)]
+pub struct Case {
+    pub question: String,
+    pub id: u64,
+    aliases: BTreeSet<String>,
+    ambiguous: bool,
+}
+
+fn key(s: &str) -> u64 {
+    s.bytes().fold(14695981039346656037, |h, b| {
+        (h ^ u64::from(b)).wrapping_mul(1099511628211)
+    })
+}
+
+fn decode(s: &str) -> String {
+    if let Some(v) = s.strip_prefix('"').and_then(|v| v.strip_suffix('"')) {
+        v.replace("\"\"", "\"")
+    } else {
+        s.to_owned()
+    }
+}
+
+fn eligible(q: &str) -> bool {
+    if Domain::of(q) != Domain::Knowledge {
+        return false;
+    }
+    let command = Command::Say { text: q.into() };
+    let Ok(out) = Brain::default().execute(command, &Reflex) else {
+        return false;
+    };
+    out.turn
+        .and_then(|t| t.context)
+        .is_some_and(|c| c.effort.passes == 1 && c.preferred != Action::Orient)
+}
+
+pub fn population(tsv: &str) -> Result<Vec<Case>> {
+    let mut rows = tsv.lines();
+    let header = rows
+        .next()
+        .context("missing TSV header")?
+        .split('\t')
+        .collect::<Vec<_>>();
+    ensure!(
+        header.len() == 17
+            && header[4] == "subj_id"
+            && header[15] == "question"
+            && header[16] == "possible_answers",
+        "expected PopQA TSV"
+    );
+    let mut grouped = BTreeMap::new();
+    for line in rows {
+        let fields = line.split('\t').collect::<Vec<_>>();
+        ensure!(fields.len() == 17, "expected exactly 17 fields");
+        let id = fields[4].parse()?;
+        let question = decode(fields[15]);
+        let possible: Vec<String> = serde_json::from_str(&decode(fields[16]))?;
+        let entry = grouped.entry(question.clone()).or_insert_with(|| Case {
+            question,
+            id,
+            ..Default::default()
+        });
+        entry.ambiguous |= entry.id != id;
+        entry.aliases.extend(
+            possible
+                .into_iter()
+                .map(|a| a.trim().to_owned())
+                .filter(|s| !s.is_empty()),
+        );
+    }
+    let mut candidates = grouped
+        .into_values()
+        .filter(|v| !v.ambiguous && !v.aliases.is_empty())
+        .collect::<Vec<_>>();
+    // The original question breaks FNV-1a ties via the stable sort.
+    candidates.sort_by_cached_key(|v| key(&v.question));
+    let mut ids = BTreeSet::new();
+    candidates.retain(|v| !ids.contains(&v.id) && eligible(&v.question) && ids.insert(v.id));
+    Ok(candidates)
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Trial {
+    pub index: usize,
+    pub subject: u64,
+    pub matched: bool,
+    pub echo: bool,
+    pub abstained: bool,
+    pub likelihood: Option<ReplyLikelihood>,
+}
+
+fn mentions(s: &str, aliases: &BTreeSet<String>) -> bool {
+    let text = words(s).collect::<Vec<_>>();
+    aliases.iter().any(|alias| {
+        let span = words(alias).collect::<Vec<_>>();
+        !span.is_empty() && text.windows(span.len()).any(|w| w == span)
+    })
+}
+impl Case {
+    pub fn trial(&self, index: usize, model: &dyn Cortex) -> Result<Trial> {
+        let mut agent = Brain::default();
+        let cmd = Command::Say {
+            text: self.question.clone(),
+        };
+        let turn = agent.execute(cmd, model)?.turn.context("expected a turn")?;
+        if let Some(warning) = &turn.warning {
+            ensure!(
+                !warning.contains("model unavailable"),
+                "local model unavailable at sample {index}"
+            );
+        }
+        let now = agent.assessment();
+        // Consult aliases only after the answer is final.
+        Ok(Trial {
+            index,
+            subject: self.id,
+            echo: mentions(&self.question, &self.aliases),
+            matched: turn.warning.is_none() && mentions(&turn.reply, &self.aliases),
+            abstained: now.is_none_or(|j| j.level == ConfidenceLevel::Unknown),
+            likelihood: turn.audit.and_then(|a| a.likelihood),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn match_whole_sequences_ignore_case_and_skip_empty_aliases() {
+        let aliases = BTreeSet::from(["Cape Town".to_string(), "art".into(), ".".into()]);
+        assert!(mentions("Born in CAPE Town.", &aliases));
+        assert!(!mentions("a cart in Cape Newtown.", &aliases));
+        assert_eq!(decode("\"a \"\"quote\"\"\""), "a \"quote\"");
+    }
+}
+
+#[test]
+fn only_the_grader_sees_aliases_and_ambiguous_subjects_are_filtered() {
+    let mut rows =
+        "x\tx\tx\tx\tsubj_id\tx\tx\tx\tx\tx\tx\tx\tx\tx\tx\tquestion\tpossible_answers\n"
+            .to_owned();
+    for (id, q, a) in [
+        (10, "Who owns it?", "Ava"),
+        (10, "Who owns it?", "Eva"),
+        (11, "Who bought it?", "Ben"),
+        (12, "Who bought it?", "Hugo"),
+    ] {
+        rows.push_str(&format!(
+            "x\tx\tx\tx\t{id}\tx\tx\tx\tx\tx\tx\tx\tx\tx\tx\t{q}\t[\"{a}\"]\n"
+        ));
+    }
+    let cases = population(&rows).unwrap();
+    assert_eq!(cases.len(), 1);
+    assert_eq!(cases[0].id, 10);
+    assert_eq!(cases[0].aliases.len(), 2);
+    assert!(!cases[0].question.contains("Ava"));
+}

@@ -146,6 +146,8 @@ pub struct Attempt {
     pub method: String,
     pub evidence: Evidence,
     pub post_answer: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub likelihood: Option<crate::confidence::ReplyLikelihood>,
     /// Frozen before any feedback. The issued answer stays in working memory.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub assessment: Option<Confidence>,
@@ -268,6 +270,7 @@ impl SelfModel {
             method: clip(&audit.route, 80),
             evidence: audit.evidence,
             post_answer: audit.confidence,
+            likelihood: audit.likelihood,
             selection: audit.selection.clone(),
             graded: None,
         });
@@ -279,6 +282,7 @@ impl SelfModel {
             a.method = clip(&audit.route, 80);
             a.evidence = audit.evidence;
             a.post_answer = audit.confidence;
+            a.likelihood = audit.likelihood;
             a.assessment = Confidence::assess(&a.forecast, audit, reply);
             a.selection = audit.selection.clone();
         }
@@ -321,6 +325,8 @@ impl SelfModel {
                     && a.method.chars().count() <= 80
                     && a.selection.as_ref().is_none_or(|s| s.valid())
                     && a.assessment.is_none_or(Confidence::valid)
+                    && a.likelihood
+                        .is_none_or(crate::confidence::ReplyLikelihood::valid)
                     && a.forecast.correct <= a.forecast.examples
                     && (0.0..=1.0).contains(&a.forecast.probability)
                     && a.post_answer.is_none_or(|v| (0.0..=1.0).contains(&v)),

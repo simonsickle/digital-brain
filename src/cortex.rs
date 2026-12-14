@@ -355,6 +355,20 @@ pub struct Chat {
     agent: ureq::Agent,
 }
 impl Chat {
+    fn measure_reply(&self, c: &Context) -> bool {
+        // This profile is specific to the bundled single-pass model.
+        self.strict
+            && !self.detailed
+            && self.model == "qwen"
+            && self.endpoint == "http://127.0.0.1:8099/v1/chat/completions"
+            && c.effort.passes == 1
+            && !c.autonomous
+            && c.preferred != Action::Orient
+            && c.adapter.is_none_or(|a| a.iter().all(|v| *v == 0.))
+            && crate::self_model::Domain::of(&c.input) == crate::self_model::Domain::Knowledge
+            && c.input.trim_end().ends_with('?')
+            && c.input.chars().count() <= 100
+    }
     fn is_local(endpoint: &str) -> bool {
         endpoint
             .strip_prefix("http://")
@@ -501,6 +515,10 @@ impl Chat {
             c.input
         );
         let mut request = json!({"model":self.model,"temperature":0.0,"max_tokens":c.effort.tokens,"messages":[{"role":"system","content":system},{"role":"user","content":input}]});
+        if self.measure_reply(c) {
+            request["logprobs"] = json!(true);
+            request["top_logprobs"] = json!(2);
+        }
         Self::apply_adapter(c, &mut request);
         if self.strict {
             request["response_format"] = json!({"type":"json_schema","json_schema":{"name":"response","strict":true,"schema":{"type":"object","additionalProperties":false,"properties":{"action":{"type":"string","enum":c.allowed},"reply":{"type":"string"}},"required":["action","reply"]}}});
@@ -552,18 +570,19 @@ impl Cortex for Chat {
             return result;
         }
         let reviewed = ctx.effort.passes > 1 && (!ctx.autonomous || ctx.reconsidering());
-        Ok(crate::Answer {
-            proposal: self.propose(ctx)?,
-            audit: crate::Audit::new(
-                if self.detailed { "detailed" } else { "fast" },
-                if reviewed {
-                    crate::Evidence::Reviewed
-                } else {
-                    crate::Evidence::Unchecked
-                },
-                1 + u8::from(reviewed),
-            ),
-        })
+        let mut calls = 0;
+        let (proposal, likelihood) = self.generate(ctx, &mut calls)?;
+        let mut audit = crate::Audit::new(
+            if self.detailed { "detailed" } else { "fast" },
+            if reviewed {
+                crate::Evidence::Reviewed
+            } else {
+                crate::Evidence::Unchecked
+            },
+            calls,
+        );
+        audit.likelihood = likelihood;
+        Ok(crate::Answer { proposal, audit })
     }
     fn propose(&self, ctx: &Context) -> Result<Proposal> {
         self.propose_counted(ctx, &mut 0)
@@ -572,6 +591,13 @@ impl Cortex for Chat {
 impl Chat {
     /// Count requests at the time of issue, including failed attempts.
     pub(crate) fn propose_counted(&self, ctx: &Context, calls: &mut u8) -> Result<Proposal> {
+        Ok(self.generate(ctx, calls)?.0)
+    }
+    fn generate(
+        &self,
+        ctx: &Context,
+        calls: &mut u8,
+    ) -> Result<(Proposal, Option<crate::confidence::ReplyLikelihood>)> {
         let mut req = self.request(ctx);
         if ctx.effort.passes > 1 && (!ctx.autonomous || ctx.reconsidering()) {
             let check = if ctx.reconsidering() {
@@ -588,7 +614,18 @@ impl Chat {
             ));
         }
         *calls += 1;
-        let content = self.complete(req)?;
-        serde_json::from_str(&content).context("invalid model JSON")
+        let measured = req.get("logprobs") == Some(&Value::Bool(true));
+        let response = self.response(req)?;
+        let choice = &response["choices"][0];
+        let content = choice["message"]["content"]
+            .as_str()
+            .context("missing model content")?;
+        let proposal: Proposal = serde_json::from_str(content).context("invalid model JSON")?;
+        let likelihood = if measured {
+            crate::confidence::ReplyLikelihood::measure(choice, &proposal.reply)
+        } else {
+            None
+        };
+        Ok((proposal, likelihood))
     }
 }

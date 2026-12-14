@@ -1,0 +1,250 @@
+//! Fit on development labels only. Brier score includes every rated
+//! prediction. AUROC counts ties as half a win.
+use super::population::Trial;
+use anyhow::{Result, ensure};
+use brain::confidence::ReplyLikelihood;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::collections::BTreeSet;
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Curve {
+    pub intercept: f64,
+    pub slope: f64,
+}
+impl Curve {
+    fn predict(&self, x: f64) -> f64 {
+        1. / (1. + (-self.intercept - self.slope * x).exp())
+    }
+
+    // Newton's method for a logistic intercept and one standardized
+    // predictor, with unit L2 regularization on the standardized slope.
+    fn fit(labels: &[(ReplyLikelihood, bool)], signal: fn(ReplyLikelihood) -> f64) -> Result<Self> {
+        let n = labels.len() as f64;
+        let hits = labels.iter().filter(|(_, ok)| *ok).count() as f64;
+        ensure!(hits > 0. && hits < n, "need positive and negative labels");
+        let center = labels.iter().map(|&(x, _)| signal(x)).sum::<f64>() / n;
+        let sd = (labels
+            .iter()
+            .map(|&(x, _)| (signal(x) - center).powi(2))
+            .sum::<f64>()
+            / n)
+            .sqrt();
+        ensure!(sd > 1e-9, "need variability in the input");
+        let mut c = Self {
+            intercept: (hits / (n - hits)).ln(),
+            slope: 0.,
+        };
+        for _ in 0..50 {
+            let (mut g0, mut g1) = (0., -c.slope);
+            let (mut a, mut b, mut d) = (0., 0., 1.);
+            for &(v, hit) in labels {
+                let x = (signal(v) - center) / sd;
+                let p = c.predict(x);
+                let w = p * (1. - p);
+                let residual = f64::from(hit) - p;
+                g0 += residual;
+                g1 += residual * x;
+                a += w;
+                b += w * x;
+                d += w * x * x;
+            }
+            let det = a * d - b * b;
+            ensure!(det > 1e-12, "singular fit");
+            let step0 = (g0 * d - g1 * b) / det;
+            let step1 = (g1 * a - g0 * b) / det;
+            c.intercept += step0;
+            c.slope += step1;
+            if step0.abs().max(step1.abs()) < 1e-10 {
+                let slope = c.slope / sd;
+                return Ok(Self {
+                    slope,
+                    intercept: c.intercept - center * slope,
+                });
+            }
+        }
+        anyhow::bail!("fit did not converge")
+    }
+}
+
+fn labels(rows: &[Trial]) -> Vec<(ReplyLikelihood, bool)> {
+    rows.iter()
+        .filter(|t| !t.echo && !t.abstained)
+        .filter_map(|t| Some((t.likelihood?, t.matched)))
+        .collect()
+}
+
+pub fn validate(rows: &[Trial], subjects: &mut BTreeSet<u64>) -> Result<()> {
+    ensure!(!rows.is_empty(), "empty run");
+    for (i, r) in rows.iter().enumerate() {
+        ensure!(
+            r.index.checked_sub(rows[0].index) == Some(i) && subjects.insert(r.subject),
+            "nonconsecutive rows or repeated subject"
+        );
+        ensure!(
+            r.likelihood.is_none_or(ReplyLikelihood::valid),
+            "invalid token statistics"
+        );
+    }
+    Ok(())
+}
+
+fn counts(rows: &[Trial]) -> Value {
+    let usable = labels(rows);
+    json!({
+        "start":rows[0].index,"trials":rows.len(),
+        "matches_before_exclusions":rows.iter().filter(|t|t.matched).count(),
+        "question_contains_alias":rows.iter().filter(|t|t.echo).count(),
+        "no_usable_likelihood":rows.iter().filter(|t|!t.echo && t.likelihood.is_none()).count(),
+        "recognized_abstentions":rows.iter().filter(|t|!t.echo && t.likelihood.is_some() && t.abstained).count(),
+        "rated":usable.len(),"matches":usable.iter().filter(|v|v.1).count()
+    })
+}
+
+#[derive(Serialize)]
+pub struct Fit {
+    pub development: Value,
+    pub baseline: f64,
+    pub minimum: Curve,
+    pub mean: Curve,
+}
+pub fn fit(rows: &[Trial]) -> Result<Fit> {
+    validate(rows, &mut BTreeSet::new())?;
+    let data = labels(rows);
+    let minimum = Curve::fit(&data, |v| v.minimum)?;
+    let mean = Curve::fit(&data, |v| v.mean)?;
+    let baseline = (1. + data.iter().filter(|x| x.1).count() as f64) / (2. + data.len() as f64);
+    Ok(Fit {
+        development: counts(rows),
+        minimum,
+        mean,
+        baseline,
+    })
+}
+
+fn auc(ranked: &[(f64, bool)]) -> Option<f64> {
+    let mut negatives = 0;
+    let mut positives = 0;
+    let mut wins = 0.;
+    let mut i = 0;
+    while i < ranked.len() {
+        let tie = ranked[i..].partition_point(|r| r.0 == ranked[i].0);
+        let good = ranked[i..i + tie].iter().filter(|r| r.1).count();
+        let bad = tie - good;
+        wins += good as f64 * (negatives as f64 + 0.5 * bad as f64);
+        negatives += bad;
+        positives += good;
+        i += tie;
+    }
+    (positives > 0 && negatives > 0).then(|| wins / (negatives as f64 * positives as f64))
+}
+fn summary(data: &[(f64, bool)]) -> Value {
+    let n = data.len();
+    if n == 0 {
+        return json!({"n":0});
+    }
+    let hits = data.iter().filter(|r| r.1).count();
+    let brier = data
+        .iter()
+        .map(|(p, hit)| (p - f64::from(*hit)).powi(2))
+        .sum::<f64>()
+        / n as f64;
+    let expected = data.iter().map(|v| v.0).sum::<f64>() / n as f64;
+    json!({"n":n,"matches":hits,"observed":hits as f64/n as f64,"average":expected,"brier":brier})
+}
+fn metrics(
+    data: &[(ReplyLikelihood, bool)],
+    predict: impl Fn(ReplyLikelihood) -> f64,
+    detailed: bool,
+) -> Value {
+    let mut scored = data
+        .iter()
+        .map(|&(x, y)| (predict(x), y))
+        .collect::<Vec<_>>();
+    let mut out = summary(&scored);
+    scored.sort_by(|a, b| a.0.total_cmp(&b.0));
+    out["auroc"] = json!(auc(&scored));
+    if detailed {
+        let mut start = 0;
+        for (name, end) in [
+            ("doubtful", 0.30),
+            ("tentative", 0.65),
+            ("likely", 0.85),
+            ("strong", 1.01),
+        ] {
+            let stop = scored.partition_point(|r| r.0 < end);
+            out[name] = summary(&scored[start..stop]);
+            start = stop;
+        }
+        let n = scored.len() / 5;
+        out["highest_fifth"] = summary(&scored[scored.len() - n..]);
+        out["lowest_fifth"] = summary(&scored[..n]);
+        scored.sort_by(|a, b| (a.0 - 0.5).abs().total_cmp(&(b.0 - 0.5).abs()));
+        out["most_curious_fifth"] = summary(&scored[..n]);
+    }
+    out
+}
+pub fn evaluate(dev: &[Trial], test: &[Trial]) -> Result<Value> {
+    let mut seen = BTreeSet::new();
+    validate(dev, &mut seen)?;
+    validate(test, &mut seen)?;
+    ensure!(
+        dev.last().unwrap().index < test[0].index,
+        "evaluation must follow calibration"
+    );
+    let model = fit(dev)?;
+    let data = labels(test);
+    ensure!(!data.is_empty(), "no scorable test cases");
+    Ok(json!({"fit":model,"evaluation":counts(test),
+        "neutral":metrics(&data,|_|0.5,false),
+        "base_rate":metrics(&data,|_|model.baseline,false),
+        "mean":metrics(&data,|x|model.mean.predict(x.mean),false),
+        "minimum":metrics(&data,|x|model.minimum.predict(x.minimum),true)
+    }))
+}
+
+#[test]
+fn rank_scores_include_ties_and_the_fit_respects_evidence() {
+    assert_eq!(auc(&[(0.4, false), (0.4, true), (0.6, true)]), Some(0.75));
+    assert_eq!(auc(&[(0.2, false)]), None);
+    let result = Curve::fit(
+        &[(-2.0, false), (-1.5, false), (-0.3, true), (-0.7, true)].map(|(logp, hit)| {
+            (
+                ReplyLikelihood {
+                    tokens: 1,
+                    minimum: logp,
+                    mean: logp,
+                },
+                hit,
+            )
+        }),
+        |x| x.minimum,
+    )
+    .unwrap();
+    assert!(result.predict(-0.5) > result.predict(-1.));
+}
+
+#[test]
+fn test_labels_cannot_change_the_fit_or_reuse_training_subjects() {
+    let run = |index: usize, subject: u64, correct: bool| Trial {
+        index,
+        subject,
+        matched: correct,
+        echo: false,
+        abstained: false,
+        likelihood: Some(ReplyLikelihood {
+            tokens: 2,
+            minimum: if correct { -0.2 } else { -1.3 },
+            mean: if correct { -0.1 } else { -0.8 },
+        }),
+    };
+    let dev = [run(0, 10, false), run(1, 11, true)];
+    let mut test = [run(2, 12, false), run(3, 13, true)];
+    let original = evaluate(&dev, &test).unwrap();
+    test[0].matched = true;
+    let changed = evaluate(&dev, &test).unwrap();
+    assert_eq!(original["fit"], changed["fit"]);
+    assert_ne!(original["minimum"]["brier"], changed["minimum"]["brier"]);
+    test[0].subject = 10;
+    assert!(evaluate(&dev, &test).is_err());
+}

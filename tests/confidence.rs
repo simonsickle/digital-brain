@@ -286,3 +286,41 @@ fn old_files_unknown_scores_and_invalid_checkpoints() {
     assert_eq!(old.notebook.gaps().len(), 1);
     assert!(old.assessment().is_none());
 }
+
+#[test]
+fn only_the_bundled_fast_single_pass_profile_requests_word_scores() {
+    use brain::cortex::Chat;
+    let profile = |endpoint: &str, model: &str, strict| {
+        Chat::new(endpoint.into(), model.into(), strict).unwrap()
+    };
+    let local = "http://127.0.0.1:8099/v1/chat/completions";
+    let fast = profile(local, "qwen", true);
+    let b = Brain::default();
+    let mut c = Context::new(
+        &b,
+        &Stimulus::parse("What is the capital of Italy?"),
+        Action::Respond,
+        vec![Action::Respond],
+        2,
+        0.,
+    );
+    assert_eq!(fast.request(&c)["logprobs"], true);
+    for other in [
+        profile("https://example.org/v1/chat/completions", "qwen", true),
+        profile(local, "other", true),
+        profile(local, "qwen", false),
+    ] {
+        assert!(other.request(&c).get("logprobs").is_none());
+    }
+    c.effort.passes = 2;
+    assert!(fast.request(&c).get("logprobs").is_none());
+    c.effort.passes = 1;
+    c.autonomous = true;
+    assert!(fast.request(&c).get("logprobs").is_none());
+    c.autonomous = false;
+    c.adapter = Some([0.2; 13]);
+    assert!(fast.request(&c).get("logprobs").is_none());
+    c.adapter = None;
+    c.input = "Write a poem".into();
+    assert!(fast.request(&c).get("logprobs").is_none());
+}

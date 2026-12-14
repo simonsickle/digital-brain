@@ -1,10 +1,12 @@
 //! Subjective confidence in a particular candidate. Keep this separate from
 //! the measured accuracy of the method, the answer itself and reward.
+mod likelihood;
 use crate::{
     Audit, Evidence,
     research::{Finding, Verdict},
     self_model::{Domain, Forecast},
 };
+pub use likelihood::ReplyLikelihood;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

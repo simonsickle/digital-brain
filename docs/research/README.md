@@ -2,6 +2,8 @@
 
 The research question is which changes let this agent use information more accurately, keep track of its own uncertainty and respond differently after different experiences. The model has a particular history, body and limited point of view. Its first-person descriptions are generated from those records. None of these experiments measures phenomenal consciousness or suffering.
 
+[Estimating the risk of a generated answer](token-confidence.md) measures word probabilities without an extra inference pass and separates prediction from accuracy.
+
 [Confidence and curiosity](confidence.md) tests how an uncertain answer or a surprising correction can drive the next question.
 
 [A question that creates its own follow-up](two-questions.md) follows a partial answer across sleep and verifies two separate passages.
