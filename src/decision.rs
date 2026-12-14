@@ -10,6 +10,7 @@ pub struct Wiring {
     pub reflex: ReflexModel,
     pub limbic: LimbicModel,
     pub access: crate::AccessModel,
+    pub motor: crate::motor::MotorPolicy,
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -128,6 +129,7 @@ impl Default for LimbicModel {
 impl Wiring {
     pub fn validate(&self) -> Result<()> {
         self.access.validate()?;
+        self.motor.validate()?;
         let r = &self.reflex;
         let l = &self.limbic;
         ensure!(

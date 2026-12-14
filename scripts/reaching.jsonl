@@ -1,0 +1,13 @@
+{"op":"reach","target":0.45,"rig":{"visual_shift":-0.12}}
+{"op":"reach","target":0.45,"rig":{"visual_shift":-0.12,"asynchrony_ms":460}}
+{"op":"reach","target":0.45,"rig":{"delay_ms":720}}
+{"op":"report"}
+{"op":"reach","target":-0.45,"rig":{"gain":0.65,"bias":0.08}}
+{"op":"reach","target":0.45,"rig":{"gain":0.65,"bias":0.08}}
+{"op":"reach","target":-0.45,"rig":{"gain":0.65,"bias":0.08}}
+{"op":"reach","target":0.45,"rig":{"gain":0.65,"bias":0.08}}
+{"op":"reach","target":-0.45,"rig":{"gain":1.35,"bias":-0.08}}
+{"op":"reach","target":0.45,"rig":{"gain":1.35,"bias":-0.08}}
+{"op":"reach","target":-0.45,"rig":{"gain":1.35,"bias":-0.08}}
+{"op":"reach","target":0.45,"rig":{"gain":1.35,"bias":-0.08}}
+{"op":"report"}

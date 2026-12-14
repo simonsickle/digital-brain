@@ -520,6 +520,13 @@ impl Brain {
                 0.23 + 0.44 * relevance,
             ));
         }
+        if let Some(m) = self.motor.recent(clock) {
+            pool.push(Candidate::inner(
+                Origin::Body,
+                crate::clip(&m.description(), 160),
+                0.22 + 0.58 * m.surprise(),
+            ));
+        }
         let before = Embodiment::needs(self);
         let (i, &need) = before
             .iter()
@@ -683,7 +690,7 @@ impl Brain {
             if self.workspace.last_masked {
                 uncertainty.push("No external item cleared the access threshold.".into());
             }
-            if focus.is_empty() {
+            if focus.is_empty() && self.motor.recent(self.body.minute).is_none() {
                 sentences.push("I have no current item to describe.".into());
             }
             if stage == Stage::Awake {
@@ -699,6 +706,22 @@ impl Brain {
                         p.action,
                         p.maximum * 100.
                     ));
+                }
+                if let Some(m) = self.motor.recent(self.body.minute) {
+                    let description = m.description();
+                    if !focus
+                        .iter()
+                        .any(|item| item.origin == Origin::Body && item.content == description)
+                    {
+                        sentences.push(description);
+                    }
+                    if self.motor.recent_change > 0.65 {
+                        uncertainty
+                            .push("My movements no longer seem to work the way I expected.".into());
+                    }
+                    if (m.goal_match - m.control).abs() > 0.6 {
+                        uncertainty.push("My success and my sense of control disagree.".into());
+                    }
                 }
                 if self.monitor.unresolved {
                     uncertainty.push("The last answer needs checking.".into());

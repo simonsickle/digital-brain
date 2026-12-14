@@ -98,6 +98,9 @@ impl Brain {
         if stage == Stage::Awake {
             b.sleep_minutes = 0;
         }
+        if stage != Stage::Awake {
+            self.motor.pending = None;
+        }
         if stage == Stage::Nrem {
             self.memory.consolidate(b.minute);
             if self.wiring.access.source_learning && self.wiring.access.source_monitor {
@@ -155,6 +158,13 @@ impl Brain {
         let b = &mut self.body;
         let c = &mut self.chemistry;
         b.minute += 1;
+        if self
+            .motor
+            .pending
+            .is_some_and(|r| b.minute.saturating_sub(r.minute) >= 3)
+        {
+            self.motor.pending = None;
+        }
         self.workspace
             .contents
             .retain(|item| b.minute.saturating_sub(item.minute) <= 20);

@@ -180,3 +180,35 @@ The generated test file had SHA-256 `1b859d75d67c7d714cede2e2eb196db00d441515ade
 There were 525 stories with at least one belief answer different from the current location. The witness model solved 403 completely and both controls solved zero. Across the full set the witness model matched all 1,243 individual belief answers that differed from the current location. That last statistic is conditional on the supplied labels. It does not cover mistaken predictions that somebody had missed a change.
 
 **Post-hoc label check.** We investigated the remaining discrepancies without changing the solver. The [separate analysis](../../examples/story_audit.rs) can see the labels. It first normalizes character, room and container names by role or first mention, removes preference sentences and preserves the order of events. Four of 510 groups have more than one six-answer vector. With uninvolved bystanders removed as well and statements of presence treated as entries, there are 24 groups, seven of which contain different answer vectors. Summing the frequency of the most common answer vector in each of those 24 groups gives 874. This is an upper bound for a predictor restricted to that grouping, not for one that uses the entire input. It depends on post-hoc assumptions about which differences matter. The raw test result still counts all errors. See [counts](story-audit.json) or run `cargo run --locked --example story_audit -- /path/to/trials/test.txt`.
+
+## What moved my hand?
+
+The agent makes three distinct judgments. Do the visible and felt positions seem to describe the same hand? Does the movement look self-caused? Did the agent reach its intended target? An external observer can vary these separately. The lab shows the predicted, felt, visible and inferred positions and the command chosen using prior experience. The agent receives observations without the rig parameters or true causes.
+
+The implementation in [motor.rs](../../src/motor.rs) takes inspiration from several distinct experiments and models.
+
+* [Uncertainty-based inference of a common cause for body ownership](https://doi.org/10.7554/eLife.77221) and [research on the timing of multisensory evidence](https://doi.org/10.1523/JNEUROSCI.0656-22.2022) motivated likelihoods based on sensory uncertainty and timing. A common source with noisy observations competes with an alternative with additional position and time variability. The model averages a precision-weighted position and a proprioceptive estimate using the resulting common-source probability.
+* [Schreiner et al. on goal achievement](https://doi.org/10.1016/j.isci.2025.112583) and [work on learning an internal model](https://doi.org/10.1038/s44271-025-00240-7) motivated separate outputs for goal match and estimated control. The former uses target error. The latter uses the prediction error, predictive variance and movement delay. Their configurable average influences felt agency in the simulation. The weight is a design choice. A good outcome can occur with very low estimated control.
+* [Heald, Lengyel & Wolpert on contextual inference](https://doi.org/10.1038/s41586-021-04129-3) prompted us to let explanations of a movement compete. [Adams & MacKay on online changepoint detection](https://arxiv.org/abs/0710.3742) supplied the idea of filtering possible change times. On each measurement a new affine mapping competes against the continuing ones. A passive displacement term can absorb outliers. A local, uncertainty-weighted regression updates each candidate according to its inferred responsibility. Only six candidates survive. Predictions use posterior means and covariance, including disagreement between mappings. This bounded approximation cannot retrieve an arbitrarily old discarded skill.
+
+A good or bad outcome relative to prior expectation also changes a simulated dopamine signal, mastery and valence. Unexpected movements can enter the workspace as body events. These state changes and descriptions are functional analogues. They provide no evidence that software experiences a sensation. The units, priors and timing widths are illustrative. Human psychophysical data were not fitted.
+
+```sh
+cargo run --locked --release --example reaching -- --original
+cargo run --locked --release --example reaching
+cargo run --locked --release -- run < scripts/reaching.jsonl
+```
+
+The [first experiment](reaching-initial.json) used 4,096 fresh agents. Common-source inference gave position mean absolute error **0.0578** versus 0.1361 for mandatory fusion and 0.0652 for ignoring sight. It classified common source correctly on 3,836/4,096, but rejected only 178/304 unrelated images within 80 ms of touch. Control classification was 3,671/4,096. Its Brier error of 0.0801 was slightly worse than 0.0796 without vision. In 217 cases goal match exceeded 0.7 despite control below 0.3. The reverse occurred 113 times.
+
+The original single mapping learner failed to recover reliably when the mapping changed halfway through 128 sessions of 48 trials. It initially reduced physical error from 0.0691 to 0.0255 but discounted large discrepancies. Across all trials its error of 0.0965 was worse than 0.0909 with learning off. The [follow-up](reaching-followup.json) uses a new seed, 256 sessions per condition and an unpredictable change time. Values below measure mean absolute target miss in physical positions. Smaller is better.
+
+| Controller | Stable | Changed | First 4 after change | Final 8 after change |
+|---|---:|---:|---:|---:|
+| Competing mappings | 0.0306 | 0.0454 | 0.1542 | 0.0256 |
+| Original single mapping | 0.0301 | 0.0939 | 0.2216 | 0.1131 |
+| Competing mappings, always combine | 0.0349 | 0.0534 | 0.1672 | 0.0346 |
+| Competing mappings, ignore sight | 0.0328 | 0.0478 | 0.1556 | 0.0275 |
+| Fixed initial mapping | 0.0898 | 0.0893 | 0.0893 | 0.0883 |
+
+Compared with the single mapping, session error decreased in all 256 changed sessions, with paired mean difference −0.04849 and standard error 0.00197. Error **increased** on stable sessions by 0.00047 with standard error 0.000046. A fixed controller still performed better in the first four trials just after a change. The new learner changes both the hypothesis set and the treatment of passive motion, so this comparison does not isolate one ingredient. See the [protocol](protocol.md#simulated-reaching-and-causal-inference) for the environment, controls and sampling unit.

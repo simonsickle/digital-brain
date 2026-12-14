@@ -447,9 +447,19 @@ impl crate::Brain {
                     } else {
                         (
                             format!(
-                                "Tracking {} people and {} objects in the story.",
+                                "The story now has {} {} and {} {}.",
                                 self.story.people.len(),
-                                self.story.objects.len()
+                                if self.story.people.len() == 1 {
+                                    "person"
+                                } else {
+                                    "people"
+                                },
+                                self.story.objects.len(),
+                                if self.story.objects.len() == 1 {
+                                    "object"
+                                } else {
+                                    "objects"
+                                }
                             ),
                             Audit::new("story", Evidence::Exact, 0).checked(
                                 "Recorded the supplied events separately from real observations.",

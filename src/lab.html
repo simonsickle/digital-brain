@@ -104,6 +104,20 @@ footer{padding:20px 0 30px;color:var(--muted);font-size:12px}
 #views .note{margin:10px 0}
 #views select{max-width:100%}
 #stances{font-size:14px}
+#hand{border-top:1px solid var(--line);margin-top:12px}
+#hand label,#hand output{font-size:13px;font-weight:600}
+#hand input{accent-color:var(--green);padding:0}
+#hand .controls{margin-top:10px}
+#hand select{max-width:100%;flex:1;min-width:105px}
+#hand-state{margin:14px 0 8px}
+#hand-chart{padding:9px 10px;background:var(--paper);border-radius:9px}
+.position{display:grid;grid-template-columns:62px auto 41px;gap:8px;align-items:center;margin:6px 0;font-size:12px}
+.position b{text-align:right;font:12px ui-monospace,monospace}
+.axis{position:relative;height:1px;background:#bdccc5}
+.axis:after{content:'';position:absolute;left:50%;top:-5px;height:10px;width:1px;background:#c4ccc4}
+.axis i{position:absolute;top:50%;transform:translate(-50%,-50%);width:10px;height:10px;background:var(--green);border:1px solid white;border-radius:50%;z-index:1}
+.position:last-child{font-weight:700;color:var(--green)}
+.position:last-child i{width:13px;height:13px}
 </style>
 <header><div><h1><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true" fill="none" stroke="#a7e3c9" stroke-width="1.7"><circle cx="18" cy="18" r="16"/><path d="M2 18h7l4-7 5 15 5-20 3 12h8"/></svg>Brain lab</h1><span id="backend" class="tag">Connecting</span></div></header>
 <main>
@@ -187,6 +201,22 @@ footer{padding:20px 0 30px;color:var(--muted);font-size:12px}
 <div class="metrics" id="vitals"></div><div id="needs"></div>
 <div class="controls" style="margin-top:17px"><button data-care="eat">Eat</button><button data-care="drink">Drink</button><button data-care="soothe">Soothe</button><button data-care="rest">Rest</button></div>
 <details id="body-model"><summary>Expected and observed effects</summary><p class="note" id="effects"></p><div id="effects-chart"></div></details>
+<details id="hand"><summary>Reach with a virtual hand</summary>
+<p class="note">Set a target from −1 to +1. Alternate left and right to learn the mapping. Switch hands and watch the predictions change.</p>
+<div class="controls"><label for="aim">Target</label><input type="range" id="aim" min="-1" max="1" step="0.05" value="0.45"><output id="target" for="aim">+0.45</output></div>
+<div class="controls">
+<select id="rig" aria-label="Virtual hand">
+<option value="standard">Normal reach</option><option value="short">Short reach</option><option value="long">Long reach</option><option value="near">Shifted image</option><option value="offset">Late shifted image</option><option value="other">Unrelated image</option><option value="delay">Delayed movement</option></select>
+<button id="mirror" title="Move the target to the opposite side">Flip</button>
+<button class="primary" id="reach">Reach</button></div>
+<p id="rig-info" class="note"></p>
+<div id="hand-state" aria-live="polite" hidden>
+<div class="row"><small id="movement"></small><small id="miss"></small></div>
+<div id="hand-chart"></div>
+<p class="note" id="mapping"></p>
+<div id="hand-beliefs"></div><p class="note" id="hand-info"></p>
+</div>
+</details>
 </section>
 <section>
 <div class="row"><h2>Sleep forecast</h2><small>Next 24 h</small></div>
@@ -292,6 +322,44 @@ function renderAccess(data){
     node(row,'div',k,'note');node(row,'div',percentage(p.expected[i])+' → '+percentage(p.observed[i]),'note');
  });
 }
+const signed=x=>(x>0?'+':'')+x.toFixed(2);
+const rigs={
+ standard:[{},'Command and hand position match.'],
+ short:[{gain:0.65,bias:0.08},'The hand travels 65% as far with a small rightward shift.'],
+ long:[{gain:1.35,bias:-0.08},'The hand travels 135% as far with a small leftward shift.'],
+ near:[{visual_shift:-0.12},'Sight is 0.12 to the left of touch. Both arrive together.'],
+ offset:[{visual_shift:-0.12,asynchrony_ms:460},'Same shift, but the image comes 460 ms late.'],
+ other:[{visual_shift:-1.15},'Sight is displaced far to the left of touch.'],
+ delay:[{delay_ms:720},'The hand moves 720 ms after the command.']
+};
+$('rig').onchange=()=>put('rig-info',rigs[$('rig').value][1]);
+$('rig').onchange();
+$('aim').oninput=()=>put('target',signed(+$('aim').value));
+$('mirror').onclick=()=>{$('aim').value=-$('aim').value;$('aim').oninput()};
+$('reach').onclick=()=>send({op:'reach',target:+$('aim').value,rig:rigs[$('rig').value][0]});
+function renderHand(motor){
+ const m=motor.last;
+ $('hand-state').hidden=!m;
+ if(!m)return;
+ const r=m.reach;
+ put('movement','Reach '+r.id+' · '+time(m.minute));
+ put('miss','Felt miss '+Math.abs(m.feedback.felt-r.target).toFixed(2));
+ put('hand-chart','');
+ for(const [name,n,c] of [
+   ['Target',r.target,'var(--ink)'],['Predicted',r.prediction,'var(--purple)'],
+   ['Felt',m.feedback.felt,'var(--accent)'],['Seen',m.feedback.seen,'var(--accent)'],
+   ['Estimate',m.estimate,'var(--green)']
+ ]){
+   const row=node($('hand-chart'),'div','','position');
+   node(row,'span',name);
+   const pin=node(node(row,'div','','axis'),'i','');
+   pin.style.left=(50+50*n)+'%';pin.style.background=c;
+   node(row,'b',signed(n));
+ }
+ put('mapping','Command '+signed(r.command)+' · Learned gain '+motor.gain.toFixed(2)+' · Bias '+signed(motor.bias));
+ gauges('hand-beliefs',{'Same hand':m.common_cause,'Control':m.control,'Goal match':m.goal_match,'Recent change':motor.recent_change},'var(--green)');
+ put('hand-info','Vision shifted the estimate by '+signed(m.drift)+'. '+(motor.recent_change>0.65?'The mapping may have changed.':m.control<0.3?'The movement seems unlikely to be self-caused.':m.goal_match<0.3?'The target may have been missed.':'The movement fits the current model.'));
+}
 function renderStory(story){
  const keys=Object.keys(story.objects),control=$('view-item');
  $('view-body').hidden=!keys.length;
@@ -374,6 +442,11 @@ async function send(command){
  renderAccess(data);
  renderAudit(data,command);
  renderStory(b.story);
+ renderHand(b.motor);
+ if(o.movement){
+    log('Virtual hand', $('movement').textContent+' · '+$('miss').textContent+'. '+$('hand-info').textContent);
+    put('context',JSON.stringify({movement:o.movement,mappings:b.motor.candidates},null,2));
+ }
  if(o.probe)renderProbe(o.probe,command);
  if(o.attribution){
     const x=o.attribution;
@@ -417,7 +490,7 @@ async function send(command){
  put('family',JSON.stringify(x.descendants,null,2));
  put('raw',JSON.stringify(b,null,2));forecast(data.forecast);
  }catch(e){put('alert',e.message);running=false;put('auto','▶ Run freely')}
- finally{busy=false;controls.forEach(n=>n.disabled=false);$('revert').disabled=!state?.brain.agency.adapter.previous;put('backend',state?'Cortex · '+state.backend:'Disconnected');document.querySelectorAll('[data-reward]').forEach(n=>n.disabled=!state?.brain.last_action);document.querySelectorAll('[data-care],#imagine,#compare,#shuffle,#puzzle').forEach(n=>n.disabled=state?.brain.body.stage!='Awake');document.querySelectorAll('[data-grade]').forEach(n=>n.disabled=!state?.brain.monitor.pending)}
+ finally{busy=false;controls.forEach(n=>n.disabled=false);$('revert').disabled=!state?.brain.agency.adapter.previous;put('backend',state?'Cortex · '+state.backend:'Disconnected');document.querySelectorAll('[data-reward]').forEach(n=>n.disabled=!state?.brain.last_action);document.querySelectorAll('[data-care],#imagine,#compare,#shuffle,#puzzle').forEach(n=>n.disabled=state?.brain.body.stage!='Awake');document.querySelectorAll('[data-grade]').forEach(n=>n.disabled=!state?.brain.monitor.pending);$('reach').disabled=!state||state.brain.body.stage!='Awake'||!!state.brain.motor.pending}
 }
 for(const [title,stimulus] of Object.entries({'Alarm':{text:'A loud bell startled me.',cue:'bell',threat:.92,senses:{sound:1}},'Bell alone':{text:'I hear the bell.',cue:'bell',senses:{sound:.35}},'Comfort':{text:'We are safe now. I am here with you.',social:1,speaker:'friend'},'Loss':{text:'I lost someone close to me.',loss:1},'Awkward':{text:'That joke landed badly. People winced.',embarrassment:.93,social:-.7},'Create':{text:'Compose a short poem about the sky.'},'Success':{text:'We solved the puzzle!',reward:1,cue:'puzzle'}}))node($('stimuli'),'button',title).onclick=()=>send({op:'sense',stimulus});
 for(let b of document.querySelectorAll('[data-time]'))b.onclick=()=>send({op:'advance',minutes:+b.dataset.time});

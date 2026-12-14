@@ -8,6 +8,7 @@ pub use access::*;
 pub mod belief;
 pub mod deduction;
 pub mod exact;
+pub mod motor;
 pub mod ordering;
 pub mod planning;
 pub mod probes;
@@ -71,6 +72,8 @@ pub struct Brain {
     #[serde(default)]
     pub embodiment: Embodiment,
     #[serde(default)]
+    pub motor: motor::MotorModel,
+    #[serde(default)]
     pub workspace: Workspace,
     #[serde(default)]
     pub perspective: Perspective,
@@ -99,6 +102,7 @@ impl Default for Brain {
             version: 1,
             monitor: Monitor::default(),
             embodiment: Embodiment::default(),
+            motor: Default::default(),
             workspace: Workspace::default(),
             perspective: Perspective::default(),
             story: Default::default(),
@@ -156,6 +160,14 @@ pub enum Command {
         text: String,
         #[serde(default = "full")]
         vividness: f64,
+    },
+    Reach {
+        target: f64,
+        #[serde(default)]
+        rig: Option<motor::Rig>,
+    },
+    Contact {
+        observation: motor::Contact,
     },
     Report,
     Source {
@@ -232,6 +244,8 @@ pub struct Outcome {
     pub turn: Option<Turn>,
     pub report: Option<Report>,
     pub attribution: Option<Attribution>,
+    pub reach: Option<motor::Reach>,
+    pub movement: Option<motor::Movement>,
     pub plan: Option<planning::Plan>,
     pub probe: Option<Vec<probes::Arm>>,
     pub transitions: Vec<Transition>,
@@ -264,6 +278,18 @@ impl Brain {
                 }
             }
             Report => out.report = Some(self.introspect()),
+            Reach { target, rig } => {
+                let (attempt, motion) = self.perform_reach(target, rig)?;
+                out.reach = Some(attempt);
+                out.movement = motion;
+                if motion.is_some() {
+                    out.transitions = self.advance(1);
+                }
+            }
+            Contact { observation } => {
+                out.movement = Some(self.contact(observation)?);
+                out.transitions = self.advance(1);
+            }
             Source { text } => out.attribution = Some(self.attribute(&text)?),
             Probe { mask, seed } => out.probe = Some(self.probe(mask, seed)?),
             Plan { problem } => {
@@ -461,6 +487,7 @@ impl Brain {
         }
         if reflex.interrupts {
             self.body.alarm = 1.;
+            self.motor.pending = None;
         }
         // Fast somatic effects of every input survive selection. No unselected
         // text, speaker or cue identifier crosses into semantic memory.

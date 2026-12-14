@@ -114,6 +114,9 @@ impl Context {
             signals["body_surprise"] =
                 json!({"after":last.action,"need":last.largest,"gap":pct(last.maximum)});
         }
+        if !orient && let Some(m) = b.motor.recent(body.minute) {
+            signals["movement"] = json!({"sight_touch_agreement":pct(m.common_cause),"control":pct(m.control),"goal_match":pct(m.goal_match),"position":pct(m.estimate),"target":pct(m.reach.target),"change_estimate":pct(b.motor.recent_change)});
+        }
         if b.monitor.unresolved {
             signals["previous_answer_unresolved"] = json!(true);
         }
@@ -350,6 +353,7 @@ impl Chat {
                         | "clarity"
                         | "previous_answer_unresolved"
                         | "source_uncertain"
+                        | "movement"
                         | "perspective"
                         | "sensation"
                         | "focus"
