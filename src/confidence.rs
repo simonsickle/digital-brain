@@ -275,7 +275,7 @@ impl Confidence {
             Basis::Lead => "I have a lead, but no supported answer yet.",
             Basis::Conflict => "The available answers disagree.",
             Basis::Ambiguity => {
-                "Two subjects share a name. A choice between them would help more than another guess."
+                "Several subjects share a name. Choosing one would help me check the answer."
             }
             Basis::Archive => {
                 "I estimated the chance of matching a reference answer after searching and reading up to three historical abstracts. The archive may be incomplete or out of date."

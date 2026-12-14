@@ -532,6 +532,11 @@ impl Notebook {
             return;
         }
         self.cancel(f.background);
+        if f.background.is_none()
+            && let Some(old) = self.resolved_question(&f.question)
+        {
+            self.dismiss(&old);
+        }
         // An unsuccessful independent lookup does not erase the initial
         // uncertainty. It may still be worth asking for a new source.
         let untouched = f.background.is_some()

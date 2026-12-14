@@ -43,7 +43,12 @@ pub(super) fn quote(text: &str, start: usize, end: usize) -> String {
     text[a..b].trim().to_owned()
 }
 
-fn assess(q: &str, doc: &Document, coverage: f64, reader: Option<&Extractor>) -> Citation {
+pub(super) fn assess(
+    q: &str,
+    doc: &Document,
+    coverage: f64,
+    reader: Option<&Extractor>,
+) -> Citation {
     let text = &doc.text;
     let lexical = support::evaluate(q, text);
     let mut c = Citation {

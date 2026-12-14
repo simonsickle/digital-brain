@@ -242,6 +242,13 @@ pub enum Command {
     Dismiss {
         question: String,
     },
+    /// Respond to one recent ambiguity. Require the displayed question,
+    /// time and title so a delayed click cannot select a new subject.
+    Clarify {
+        minute: u64,
+        question: String,
+        title: String,
+    },
     Research {
         question: String,
         #[serde(default)]
@@ -407,6 +414,32 @@ pub struct Outcome {
     pub transitions: Vec<Transition>,
 }
 impl Brain {
+    /// Titles that can still refine the last local question. Both the lab
+    /// and the command handler use the same expiration and access checks.
+    pub fn clarification_titles(&self) -> Vec<&str> {
+        if self.body.stage != Stage::Awake || !self.wiring.access.report {
+            return Vec::new();
+        }
+        let Some(f) = self
+            .notebook
+            .latest()
+            .filter(|f| f.verdict == research::Verdict::Ambiguous)
+        else {
+            return Vec::new();
+        };
+        f.citations
+            .iter()
+            .filter_map(|c| {
+                self.notebook
+                    .clarify(
+                        &format!("I meant {}", c.title),
+                        &self.memory,
+                        self.body.minute,
+                    )
+                    .map(|_| c.title.as_str())
+            })
+            .collect()
+    }
     pub fn advance(&mut self, minutes: u32) -> Vec<Transition> {
         let mut changes = vec![];
         for _ in 0..minutes {
@@ -468,6 +501,29 @@ impl Brain {
             ClearResearch => self.notebook.clear(),
             Dismiss { question } => {
                 ensure!(self.notebook.dismiss(&question), "unknown open question");
+            }
+            Clarify {
+                minute,
+                question,
+                title,
+            } => {
+                let text = format!("I meant {title}");
+                ensure!(
+                    self.notebook
+                        .latest()
+                        .is_some_and(|f| f.minute == minute && f.question == question)
+                        && self.clarification_titles().contains(&title.as_str()),
+                    "that clarification is no longer available"
+                );
+                // A work's title can contain a word like "fire". The
+                // button carries a name, not a report of a sensory event.
+                out.turn = Some(self.perceive(
+                    Stimulus {
+                        text,
+                        ..Stimulus::default()
+                    },
+                    cortex,
+                )?);
             }
             Pursue {
                 question,
@@ -916,39 +972,62 @@ impl Brain {
         {
             context.signals["tone_estimate"] = serde_json::json!(estimate);
         }
+        let clarification = if requested.is_none()
+            && recognition.is_none()
+            && s.speaker.is_empty()
+            && decision.preferred != Action::Orient
+            && self.wiring.access.report
+            && s.mask == 0.
+        {
+            self.notebook
+                .clarify(&s.text, &self.memory, self.body.minute)
+        } else {
+            None
+        };
+        let question = clarification.as_deref().unwrap_or(&s.text);
         let forecast = if recognition.is_some() {
             self.self_model.in_domain(self_model::Domain::Vision, false)
         } else {
-            self.self_model.forecast(&s.text, false)
+            self.self_model.forecast(question, false)
         };
-        let personal = if requested.is_none() && recognition.is_none() {
+        let personal = if requested.is_none() && recognition.is_none() && clarification.is_none() {
             self.remember_personal(&context)
         } else {
             None
         };
         if decision.preferred != Action::Orient && personal.is_none() && recognition.is_none() {
-            let search =
-                if requested.is_some() || self.notebook.should_check(&s.text, forecast.domain) {
-                    let grant = requested
-                        .flatten()
-                        .or_else(|| self.notebook.take_grant(&s.text));
-                    Some(self.notebook.request(
-                        &s.text,
-                        self.body.minute,
-                        &self.memory,
-                        Some(&s.speaker),
-                        grant,
-                        None,
-                    ))
-                } else {
-                    self.notebook.revisit_observations(
-                        &s.text,
-                        forecast.domain,
-                        self.body.minute,
-                        &self.memory,
-                        &s.speaker,
-                    )
-                };
+            let search = if clarification.is_some() {
+                // A selection only refines the local lookup. No new
+                // grant, model instruction, or prior statement is implied.
+                Some(self.notebook.request(
+                    question,
+                    self.body.minute,
+                    &self.memory,
+                    None,
+                    None,
+                    None,
+                ))
+            } else if requested.is_some() || self.notebook.should_check(&s.text, forecast.domain) {
+                let grant = requested
+                    .flatten()
+                    .or_else(|| self.notebook.take_grant(&s.text));
+                Some(self.notebook.request(
+                    &s.text,
+                    self.body.minute,
+                    &self.memory,
+                    Some(&s.speaker),
+                    grant,
+                    None,
+                ))
+            } else {
+                self.notebook.revisit_observations(
+                    &s.text,
+                    forecast.domain,
+                    self.body.minute,
+                    &self.memory,
+                    &s.speaker,
+                )
+            };
             context.search = search.map(Box::new);
         }
         let (proposal, source, warning, audit) = if let Some(seen) = &recognition {
@@ -983,8 +1062,13 @@ impl Brain {
         };
         self.notebook.accept(&audit);
         let audit = self.monitor.record(audit);
-        self.self_model
-            .begin(self.body.minute, &s.text, forecast, &audit, &proposal.reply);
+        self.self_model.begin(
+            self.body.minute,
+            question,
+            forecast,
+            &audit,
+            &proposal.reply,
+        );
         if let Some(a) = &mut self.self_model.latest {
             if let Some(seen) = &recognition {
                 a.assessment = Some(seen.confidence);

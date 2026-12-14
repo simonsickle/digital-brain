@@ -263,6 +263,7 @@ impl Session {
             "visual_memory":self.brain.sight.concepts.inventory(),
             "view":visible.then(||self.brain.sight.current()).flatten(),
             "assessment":visible.then(|| self.brain.assessment()).flatten(),
+            "clarification_titles":self.brain.clarification_titles(),
             "focus_question":visible.then(|| self.brain.notebook.focus().map(|g| &g.question)).flatten(),
             "resources":{"listener":self.brain.listener.is_some(),"reader":reader,"vision":self.brain.sight.encoder.is_some(),"web":web,"investigating":self.brain.notebook.pending(),"library":self.brain.notebook.library().map(|lib|lib.stats().entries)},
             "backend":self.cortex.name(),"plastic":self.brain.agency.plastic,

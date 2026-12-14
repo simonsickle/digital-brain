@@ -118,6 +118,67 @@ fn the_installed_archive_can_answer_seek_clarification_and_reread_without_a_chat
     assert_eq!(b.assessment().unwrap().basis, Basis::Ambiguity);
     assert!(b.assessment().unwrap().score.is_none());
     b.notebook.validate().unwrap();
+    let mut racing = b.clone();
+    racing
+        .execute(
+            Command::Say {
+                text: "the racing driver".into(),
+            },
+            &model,
+        )
+        .unwrap();
+    let f = racing.notebook.latest().unwrap();
+    assert_eq!(
+        f.question,
+        "In what city was Matt Hamilton (racing driver) born?"
+    );
+    assert_eq!(f.citations[0].title, "Matt Hamilton (racing driver)");
+    assert_eq!(f.citations[0].answer.as_deref(), Some("Hemel Hempstead"));
+    assert_eq!(
+        racing.memory.working.last().unwrap().text,
+        "the racing driver"
+    );
+    racing.notebook.validate().unwrap();
+
+    let mut films = Brain::default();
+    films.notebook.attach_library(b.notebook.library().cloned());
+    let question = "Who was the director of The Getaway?";
+    films.execute(ask(question), &model).unwrap();
+    let minute = films.notebook.latest().unwrap().minute;
+    assert_eq!(
+        films.clarification_titles(),
+        [
+            "The Getaway (1941 film)",
+            "The Getaway (1972 film)",
+            "The Getaway (1994 film)"
+        ]
+    );
+    assert!(films.assessment().unwrap().score.is_none());
+    for (year, director) in [(1972, "Sam Peckinpah"), (1994, "Roger Donaldson")] {
+        let mut copy = films.clone();
+        let title = format!("The Getaway ({year} film)");
+        let command = if year == 1994 {
+            Command::Clarify {
+                minute,
+                question: question.into(),
+                title: title.clone(),
+            }
+        } else {
+            Command::Say {
+                text: format!("{year}"),
+            }
+        };
+        let follow = copy.execute(command, &model).unwrap().turn.unwrap();
+        assert_eq!(follow.source, "research");
+        let found = copy.notebook.latest().unwrap();
+        assert_eq!(found.question, format!("Who was the director of {title}?"));
+        assert_eq!(found.citations[0].title, title);
+        assert_eq!(found.citations[0].answer.as_deref(), Some(director));
+        assert!(copy.assessment().unwrap().score.unwrap() >= THRESHOLD);
+        assert!(copy.clarification_titles().is_empty());
+        assert!(copy.notebook.gaps().iter().all(|g| g.question != question));
+        copy.notebook.validate().unwrap();
+    }
     let q = "What is the capital of Connecticut?";
     for command in [ask(q), Command::Say { text: q.into() }] {
         let result = b.execute(command, &model).unwrap().turn.unwrap();

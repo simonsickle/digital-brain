@@ -80,7 +80,7 @@ In the REPL, try `/research Where was the telescope built?`, then `/self confide
 
 With `scripts/library.sh` installed, compare `brain find .local/references/dbpedia.idx "Where was Marie Curie born?"` with the same command plus `--question`. The second form [combines article names with word matches](docs/research/passage-ranking.md). A document score controls reading order. It cannot establish a fact.
 
-To try [confidence after searching](docs/research/archive.md), run `target/release/brain --reader .local/reader --library .local/references/dbpedia.idx chat`. Ask `/research Who wrote Pride and Prejudice?`, then `/research In what city was Matt Hamilton born?`. The first gives a quoted answer. The second asks which person you mean. The reader can also keep a lead open for another check.
+To try [confidence after searching](docs/research/archive.md), run `target/release/brain --reader .local/reader --library .local/references/dbpedia.idx chat`. Ask `/research Who wrote Pride and Prejudice?`, then `/research In what city was Matt Hamilton born?`. The first gives a quoted answer. The second asks which person you mean. Reply `the racing driver` and try `/self confidence`. The reader has a lead, and still wants another source.
 
 ## Remember who said it
 

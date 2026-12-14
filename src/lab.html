@@ -653,7 +653,7 @@ $('fill-example').onclick=()=>{
  $('research-q').value='Where was the telescope built?';
 };
 const labelOrigin={europe_pmc:'Europe PMC',wikipedia:'Wikipedia',reference:'Saved reference',library:'Offline library',dbpedia:'DBpedia archive',observation:'Observation',gist:'Compressed memory'};
-function showEvidence(box,f){
+function showEvidence(box,f,choices=[]){
  node(box,'p',f.question,'prompt');
  if(f.chain){
     const k=f.chain.name_citation, n=k==null?null:f.citations[k].answer;
@@ -675,6 +675,11 @@ function showEvidence(box,f){
     if(c.url&&/^https:\/\/(en\.wikipedia\.org|europepmc\.org|dbpedia\.org)\//.test(c.url)){
        const a=node(el,'a',c.title);a.href=c.url;a.rel='noreferrer noopener';a.target='_blank';
     }else node(el,'strong',c.title);
+    if(choices.includes(c.title)){
+       const choose=node(el,'button','Choose '+c.title);
+       choose.type='button';
+       choose.onclick=()=>send({op:'clarify',minute:f.minute,question:f.question,title:c.title});
+    }
     const refs=(f.connections||[]).filter(x=>x.from===i);
     const hit=c.answer||refs.find(l=>c.quote.includes(l.mention))?.mention;
     excerpt(el,c.quote,hit);
@@ -683,6 +688,10 @@ function showEvidence(box,f){
        if(!c.quote.includes(link.mention))excerpt(el,link.quote,link.mention);
     }
     if(c.indirect){node(el,'div','Linked source · follow-up needed','note');continue;}
+    if(f.verdict==='ambiguous'){
+       node(el,'div',choices.includes(c.title)?'Choose a title to check the question':'Possible subject','note');
+       continue;
+    }
     if(c.recheck)node(el,'div','First estimate '+percentage(c.recheck.initial_estimate)+' · same span on “'+c.recheck.question+'”','note');
     if(c.origin==='dbpedia'&&c.exact!=null){
        node(el,'div','Archive estimate · '+percentage(c.exact)+' exact match after retrieval','note');
@@ -813,7 +822,7 @@ function paintResearch({brain:b,resources:r,outcome:o,assessment,focus_question}
  if(!found){
     node(trail,'p','Save a source in the reference library. Search now, or queue a question for the next time the brain chooses to reflect.','note');
  }else{
-    showEvidence(trail,found);
+    showEvidence(trail,found,state.clarification_titles);
     for(const f of n.findings.slice(0,-1).reverse()){
         const d=node(trail,'details','');
         node(d,'summary',f.question);showEvidence(d,f);

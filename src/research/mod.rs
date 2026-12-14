@@ -11,6 +11,7 @@ pub mod support;
 mod agenda;
 mod assess;
 mod chain;
+mod clarify;
 mod collection;
 pub use chain::Chain;
 mod notebook;
@@ -98,7 +99,7 @@ pub enum Verdict {
     Supported,
     /// One plausible reading remains below the threshold for an answer.
     Tentative,
-    /// Two subjects with the same name point to different answers.
+    /// Several subjects match the name and the answer can depend on which one was intended.
     Ambiguous,
     Related,
     Conflict,
@@ -206,8 +207,7 @@ impl Finding {
                 self.collection.is_some()
                     && self.chain.is_none()
                     && self.citations.iter().all(|c| c.origin == Origin::Dbpedia
-                        && c.exact.is_some()
-                        && c.margin.is_some()
+                        && c.exact.is_some() == c.margin.is_some()
                         && !c.indirect
                         && !c.truncated
                         && c.recheck.is_none()),
@@ -224,9 +224,13 @@ impl Finding {
                 );
             } else {
                 ensure!(
-                    self.citations.len() == 2
-                        && self.citations.iter().all(|c| c.answer.is_none())
-                        && self.citations[0].url != self.citations[1].url,
+                    (2..=3).contains(&self.citations.len())
+                        && self
+                            .citations
+                            .iter()
+                            .enumerate()
+                            .all(|(i, c)| c.answer.is_none()
+                                && self.citations[..i].iter().all(|seen| seen.url != c.url)),
                     "missing alternatives"
                 );
             }
@@ -253,13 +257,7 @@ impl Finding {
                 first.answer.as_deref().unwrap_or(""),
                 first.title
             ),
-            Verdict::Ambiguous => format!(
-                "Did you mean “{}” [1] or “{}” [2]? They lead to different answers.",
-                first.title,
-                self.citations
-                    .get(1)
-                    .map_or("another subject", |s| s.title.as_str())
-            ),
+            Verdict::Ambiguous => self.clarification(),
             Verdict::Related => format!(
                 "I found related material, but I’m unsure it answers the question. [1] {} — “{}”",
                 first.title, first.quote

@@ -14,9 +14,12 @@ target/release/brain --reader .local/reader --library .local/references/dbpedia.
 /research What is the capital of Connecticut?
 /self confidence
 /research In what city was Matt Hamilton born?
-/research Where was Matt Hamilton (racing driver) born?
+the racing driver
 /self confidence
 /self gaps
+/research Who was the director of The Getaway?
+I meant the 1994 film.
+/self confidence
 ```
 
 The archive gives a strong reading of Hartford. Two articles about Matt Hamilton lead to different places. After specifying the racing driver, the reader found a plausible lead in the biography. These examples require no language model or online search. Citations point to the historical text used at decision time. The current page at a linked site can differ.
@@ -36,6 +39,18 @@ If two name matches give different answers with reader margins above six, the hi
 | 80% and above | Answer with a quotation and a source |
 
 The conversational route requires a recognizable subject in a single question. Prior local sources can already have resolved a question or exposed a conflict. The archive curve is specific to the pinned collection. Other collections retain their own passage-reading estimates. Only an explicit grade scores an earlier response. Finding a later passage cannot silently turn an old guess into a correct grade.
+
+## Resolving a name
+
+In the lab, choose a title under **Self-awareness & research**. In chat, give the full title or a unique qualifier. A year also works if it picks out a single result. The 1972 and 1994 films called *The Getaway* lead to Sam Peckinpah and Roger Donaldson respectively. The agent evaluates a new, more specific question. Its memory retains the words you actually used. A choice authorizes no public search and gives no correctness feedback.
+
+The shortcut applies to the latest unresolved lookup in the same local collection. Make the choice as the next anonymous utterance within 30 simulated minutes. If the conversation moves on, ask the full question again. Stream clients can use the titles in `clarification_titles` with the latest finding's minute and question.
+
+```json
+{"op":"clarify","minute":421,"question":"Who was the director of The Getaway?","title":"The Getaway (1994 film)"}
+```
+
+After the experiment below we added a title check for dated editions of films, books and songs. It checks up to twelve title matches before limiting the reader to three passages. It offers up to three editions and will skip a qualified answer if the reader picked an article without a title match. The table measures the original reader and ambiguity rule. It does not count any gains from the extra check or the user's reply.
 
 ## Measurement
 

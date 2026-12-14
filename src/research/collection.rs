@@ -14,7 +14,7 @@ use super::{
 };
 use crate::clip;
 
-fn document(article: Article, source: Source) -> Option<Document> {
+pub(super) fn document(article: Article, source: Source) -> Option<Document> {
     if article.text.trim().is_empty() {
         return None;
     }
@@ -66,6 +66,13 @@ fn citation(readings: &[Reading], estimate: &Estimate, show: bool) -> Option<Cit
 fn select(question: &str, readings: &[Reading]) -> Option<(Verdict, Vec<Citation>)> {
     let ranked = answers::estimates(question, readings);
     let first = ranked.first()?;
+    // A clarification can select a particular version or person. Never
+    // substitute another namesake just because it has a higher margin.
+    if subject(question).is_some_and(|name| name.ends_with(')') && name.contains(" ("))
+        && readings[first.index].passage.name_rank == 0
+    {
+        return None;
+    }
     // A higher probability cannot settle which namesake the user meant.
     if let Some(rival) = first.namesake {
         let second = ranked.iter().find(|r| r.index == rival)?;
@@ -89,6 +96,13 @@ fn select(question: &str, readings: &[Reading]) -> Option<(Verdict, Vec<Citation
 fn archive(library: &Library, reader: &Extractor, mut result: Finding) -> Finding {
     let q = &result.question;
     result.collection = Some(library.stats().fingerprint);
+    if let Some(choices) = super::clarify::versions(library, q) {
+        result.documents += choices.len();
+        result.connections.clear();
+        result.citations = choices;
+        result.verdict = Verdict::Ambiguous;
+        return result;
+    }
     let note = match library.readings(q, reader) {
         Err(_) => "I couldn't read the local index. Check its integrity.".to_string(),
         Ok(readings) => {

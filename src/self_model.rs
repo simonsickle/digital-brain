@@ -501,6 +501,12 @@ impl Brain {
             );
         }
         if let Some(g) = self.notebook.focus() {
+            if let Some(f) = self.notebook.latest()
+                && f.verdict == crate::research::Verdict::Ambiguous
+                && g.question.eq_ignore_ascii_case(&f.question)
+            {
+                return f.summary();
+            }
             if let Some(q) = self.notebook.follow_up(&g.question) {
                 return format!("{} My next question is “{q}”", g.describe());
             }
