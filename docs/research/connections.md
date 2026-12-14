@@ -38,3 +38,22 @@ for offset in 0 100 200 300 400; do
 done
 cargo run --release --locked --example hops -- "$work"/validation-*.json
 ```
+
+## First 500 validation questions
+
+[Version 30e6a85](https://github.com/simonsickle/digital-brain/commit/30e6a85) found both required titles in the first three passages on **416 of 500 questions**. Independent ranking did so on 287. The difference of 25.8 percentage points includes 140 gains and 11 losses (paired two-sided exact binomial p = 1.22 × 10⁻²⁹). This is evidence selection on supplied passages. The test does not grade answers.
+
+| Selection rule | All by 2 | All by 3 | Individual titles by 2 /1,000 | Individual titles by 3 /1,000 |
+| --- | ---: | ---: | ---: | ---: |
+| Independent BM25 | 205 | 287 | 688 | 775 |
+| Pair coverage and titles | 256 | 329 | 745 | 825 |
+| Pair coverage, titles and links | 334 | 416 | 823 | 913 |
+
+The first two linked selections already covered both titles on 334 questions. Compared with independent ranking at two, that was 156 gains and 27 losses (p = 2.93 × 10⁻²³). Adding the cross-references to the coverage policy at three produced 100 gains and 13 losses overall (p = 8.47 × 10⁻¹⁸). Inspecting question types revealed an important tradeoff.
+
+| Questions | Independent | Coverage and titles | With links |
+| --- | ---: | ---: | ---: |
+| Find an intermediate fact, 404 questions | 228 | 238 | 334 |
+| Compare two subjects, 96 questions | 59 | 91 | 82 |
+
+Following mentions displaced useful sources on nine comparison questions that the coverage method handled correctly. Most of the gain came from choosing better combinations of direct matches. Just 11 of 1,496 selected passages were indirect leads. Ten of those were in the supporting set. Reversing passage order did not change any three-title set. All 500 questions had distinct IDs and both annotated titles available. Repeated topics and similar wordings can make the paired tests optimistic. See [full counts](hops-results.json) for paired changes by group.

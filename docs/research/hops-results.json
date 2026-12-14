@@ -1,0 +1,137 @@
+{
+  "all": {
+    "questions": 500,
+    "supporting_titles": 1000,
+    "unavailable_titles": 0,
+    "independent": {
+      "all_at_two": 205,
+      "all_at_three": 287,
+      "found_at_two": 688,
+      "found_at_three": 775,
+      "total_selected": 1495,
+      "indirect": 0,
+      "indirect_correct": 0
+    },
+    "coverage": {
+      "all_at_two": 256,
+      "all_at_three": 329,
+      "found_at_two": 745,
+      "found_at_three": 825,
+      "total_selected": 1495,
+      "indirect": 0,
+      "indirect_correct": 0
+    },
+    "linked": {
+      "all_at_two": 334,
+      "all_at_three": 416,
+      "found_at_two": 823,
+      "found_at_three": 913,
+      "total_selected": 1496,
+      "indirect": 11,
+      "indirect_correct": 10
+    },
+    "pair_vs_independent_at_two": {
+      "gains": 156,
+      "losses": 27
+    },
+    "pair_vs_independent_at_three": {
+      "gains": 140,
+      "losses": 11
+    },
+    "pair_vs_coverage_at_three": {
+      "gains": 100,
+      "losses": 13
+    },
+    "changed_three_on_reversal": 0
+  },
+  "bridge": {
+    "questions": 404,
+    "supporting_titles": 808,
+    "unavailable_titles": 0,
+    "independent": {
+      "all_at_two": 162,
+      "all_at_three": 228,
+      "found_at_two": 549,
+      "found_at_three": 620,
+      "total_selected": 1210,
+      "indirect": 0,
+      "indirect_correct": 0
+    },
+    "coverage": {
+      "all_at_two": 177,
+      "all_at_three": 238,
+      "found_at_two": 570,
+      "found_at_three": 638,
+      "total_selected": 1210,
+      "indirect": 0,
+      "indirect_correct": 0
+    },
+    "linked": {
+      "all_at_two": 275,
+      "all_at_three": 334,
+      "found_at_two": 668,
+      "found_at_three": 735,
+      "total_selected": 1211,
+      "indirect": 11,
+      "indirect_correct": 10
+    },
+    "pair_vs_independent_at_two": {
+      "gains": 134,
+      "losses": 21
+    },
+    "pair_vs_independent_at_three": {
+      "gains": 116,
+      "losses": 10
+    },
+    "pair_vs_coverage_at_three": {
+      "gains": 100,
+      "losses": 4
+    },
+    "changed_three_on_reversal": 0
+  },
+  "comparison": {
+    "questions": 96,
+    "supporting_titles": 192,
+    "unavailable_titles": 0,
+    "independent": {
+      "all_at_two": 43,
+      "all_at_three": 59,
+      "found_at_two": 139,
+      "found_at_three": 155,
+      "total_selected": 285,
+      "indirect": 0,
+      "indirect_correct": 0
+    },
+    "coverage": {
+      "all_at_two": 79,
+      "all_at_three": 91,
+      "found_at_two": 175,
+      "found_at_three": 187,
+      "total_selected": 285,
+      "indirect": 0,
+      "indirect_correct": 0
+    },
+    "linked": {
+      "all_at_two": 59,
+      "all_at_three": 82,
+      "found_at_two": 155,
+      "found_at_three": 178,
+      "total_selected": 285,
+      "indirect": 0,
+      "indirect_correct": 0
+    },
+    "pair_vs_independent_at_two": {
+      "gains": 22,
+      "losses": 6
+    },
+    "pair_vs_independent_at_three": {
+      "gains": 24,
+      "losses": 1
+    },
+    "pair_vs_coverage_at_three": {
+      "gains": 0,
+      "losses": 9
+    },
+    "changed_three_on_reversal": 0
+  }
+}
