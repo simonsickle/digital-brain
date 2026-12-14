@@ -296,6 +296,10 @@ cargo run --release --locked --example lexicon
 cargo test --locked --test semantics
 ```
 
+## Reading a causal problem
+
+On 2,735 reserved synthetic questions, the [controlled English reader](causal-reading.md) matched 2,589 keys using the text alone. A separate comparison supplying the full structural model matched 2,671. The [breakdown](causal-reading.md#results-on-seven-reserved-fictional-worlds) includes rejections and questions the reader could not resolve.
+
 ## Learning through intervention
 
 [The Rust solver](../../src/causal/mod.rs) implements small acyclic structural models using the intervention and unit-level counterfactual definitions in [Pearl, Causal inference in statistics, sections 3–5](https://doi.org/10.1214/09-SS057). [Jin et al.](https://arxiv.org/abs/2312.04350) distinguish associational, interventional and counterfactual questions. The simulation reports those results separately. It never fits a causal graph to raw correlation.

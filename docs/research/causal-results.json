@@ -1,0 +1,269 @@
+{
+  "model": {
+    "all": {
+      "correct": 2671,
+      "rejected": 27,
+      "renaming_changes": 0,
+      "total": 2735,
+      "undetermined": 0,
+      "wrong": 37
+    },
+    "by_method": {
+      "Graph": {
+        "correct": 440,
+        "rejected": 0,
+        "renaming_changes": 0,
+        "total": 440,
+        "undetermined": 0,
+        "wrong": 0
+      },
+      "Rejected": {
+        "correct": 0,
+        "rejected": 27,
+        "renaming_changes": 0,
+        "total": 27,
+        "undetermined": 0,
+        "wrong": 0
+      },
+      "StructuralModel": {
+        "correct": 2231,
+        "rejected": 0,
+        "renaming_changes": 0,
+        "total": 2268,
+        "undetermined": 0,
+        "wrong": 37
+      }
+    },
+    "by_type": {
+      "ate": {
+        "correct": 359,
+        "rejected": 20,
+        "renaming_changes": 0,
+        "total": 382,
+        "undetermined": 0,
+        "wrong": 3
+      },
+      "backadj": {
+        "correct": 406,
+        "rejected": 0,
+        "renaming_changes": 0,
+        "total": 406,
+        "undetermined": 0,
+        "wrong": 0
+      },
+      "collider_bias": {
+        "correct": 34,
+        "rejected": 0,
+        "renaming_changes": 0,
+        "total": 34,
+        "undetermined": 0,
+        "wrong": 0
+      },
+      "correlation": {
+        "correct": 378,
+        "rejected": 0,
+        "renaming_changes": 0,
+        "total": 382,
+        "undetermined": 0,
+        "wrong": 4
+      },
+      "det-counterfactual": {
+        "correct": 492,
+        "rejected": 0,
+        "renaming_changes": 0,
+        "total": 492,
+        "undetermined": 0,
+        "wrong": 0
+      },
+      "ett": {
+        "correct": 321,
+        "rejected": 7,
+        "renaming_changes": 0,
+        "total": 335,
+        "undetermined": 0,
+        "wrong": 7
+      },
+      "exp_away": {
+        "correct": 30,
+        "rejected": 0,
+        "renaming_changes": 0,
+        "total": 30,
+        "undetermined": 0,
+        "wrong": 0
+      },
+      "marginal": {
+        "correct": 399,
+        "rejected": 0,
+        "renaming_changes": 0,
+        "total": 405,
+        "undetermined": 0,
+        "wrong": 6
+      },
+      "nde": {
+        "correct": 53,
+        "rejected": 0,
+        "renaming_changes": 0,
+        "total": 54,
+        "undetermined": 0,
+        "wrong": 1
+      },
+      "nie": {
+        "correct": 199,
+        "rejected": 0,
+        "renaming_changes": 0,
+        "total": 215,
+        "undetermined": 0,
+        "wrong": 16
+      }
+    },
+    "errors": {
+      "unknown variable yu'detpt": 27
+    }
+  },
+  "split": "test",
+  "text": {
+    "all": {
+      "correct": 2589,
+      "rejected": 27,
+      "renaming_changes": 0,
+      "total": 2735,
+      "undetermined": 63,
+      "wrong": 56
+    },
+    "by_method": {
+      "DeterministicRules": {
+        "correct": 477,
+        "rejected": 0,
+        "renaming_changes": 0,
+        "total": 492,
+        "undetermined": 0,
+        "wrong": 15
+      },
+      "Graph": {
+        "correct": 440,
+        "rejected": 0,
+        "renaming_changes": 0,
+        "total": 440,
+        "undetermined": 0,
+        "wrong": 0
+      },
+      "Insufficient": {
+        "correct": 0,
+        "rejected": 0,
+        "renaming_changes": 0,
+        "total": 3,
+        "undetermined": 3,
+        "wrong": 0
+      },
+      "PartialIdentification": {
+        "correct": 45,
+        "rejected": 0,
+        "renaming_changes": 0,
+        "total": 105,
+        "undetermined": 60,
+        "wrong": 0
+      },
+      "Rejected": {
+        "correct": 0,
+        "rejected": 27,
+        "renaming_changes": 0,
+        "total": 27,
+        "undetermined": 0,
+        "wrong": 0
+      },
+      "ReportedRates": {
+        "correct": 1627,
+        "rejected": 0,
+        "renaming_changes": 0,
+        "total": 1668,
+        "undetermined": 0,
+        "wrong": 41
+      }
+    },
+    "by_type": {
+      "ate": {
+        "correct": 334,
+        "rejected": 20,
+        "renaming_changes": 0,
+        "total": 382,
+        "undetermined": 26,
+        "wrong": 2
+      },
+      "backadj": {
+        "correct": 406,
+        "rejected": 0,
+        "renaming_changes": 0,
+        "total": 406,
+        "undetermined": 0,
+        "wrong": 0
+      },
+      "collider_bias": {
+        "correct": 34,
+        "rejected": 0,
+        "renaming_changes": 0,
+        "total": 34,
+        "undetermined": 0,
+        "wrong": 0
+      },
+      "correlation": {
+        "correct": 359,
+        "rejected": 0,
+        "renaming_changes": 0,
+        "total": 382,
+        "undetermined": 3,
+        "wrong": 20
+      },
+      "det-counterfactual": {
+        "correct": 477,
+        "rejected": 0,
+        "renaming_changes": 0,
+        "total": 492,
+        "undetermined": 0,
+        "wrong": 15
+      },
+      "ett": {
+        "correct": 309,
+        "rejected": 7,
+        "renaming_changes": 0,
+        "total": 335,
+        "undetermined": 16,
+        "wrong": 3
+      },
+      "exp_away": {
+        "correct": 29,
+        "rejected": 0,
+        "renaming_changes": 0,
+        "total": 30,
+        "undetermined": 0,
+        "wrong": 1
+      },
+      "marginal": {
+        "correct": 397,
+        "rejected": 0,
+        "renaming_changes": 0,
+        "total": 405,
+        "undetermined": 0,
+        "wrong": 8
+      },
+      "nde": {
+        "correct": 48,
+        "rejected": 0,
+        "renaming_changes": 0,
+        "total": 54,
+        "undetermined": 6,
+        "wrong": 0
+      },
+      "nie": {
+        "correct": 196,
+        "rejected": 0,
+        "renaming_changes": 0,
+        "total": 215,
+        "undetermined": 12,
+        "wrong": 7
+      }
+    },
+    "errors": {
+      "unknown variable yu'detpt": 27
+    }
+  }
+}

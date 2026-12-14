@@ -44,3 +44,42 @@ Examples of information clauses include `The probability of X and Y is 30%.`, `F
 The [independent tests](../../tests/causal_reading.rs) include 512 mediation contrasts and 256 instrument contrasts generated from explicit complete worlds. The hidden-stratum calculation must cover each independently computed value and may abstain. Other tests exercise a reversal between treated and population effects, missing rates, impossible events, unsupported grammar, graph disagreement, sleep and grading. These are checks on the implemented assumptions. The system does not infer an arbitrary real-world causal graph from prose.
 
 The design draws on [Pearl's introduction to causal inference](https://doi.org/10.1214/09-SS057), [direct and indirect effects](https://arxiv.org/abs/1301.2300), and [Jin et al., CLadder](https://arxiv.org/abs/2312.04350). The [evaluation protocol](protocol.md#causal-reasoning-and-experimentation) specifies the split and controls.
+
+## Results on seven reserved fictional worlds
+
+The frozen reader and scorer at [revision 9f30ae5](https://github.com/simonsickle/digital-brain/commit/9f30ae5c91c4d0ca95e16f7a2c3cdb04235e4b67) ran on 2,735 CLadder questions from 1,652 models. The worlds use invented words. Development used three different worlds. No model parameters enter the text-only solver. Both columns use the same English question parser. The full-model comparison supplies numerical mechanisms for all variables, including hidden causes. It is a test with privileged information.
+
+| Question | Total | Text answered | Text correct | Full model answered | Full model correct |
+|---|---:|---:|---:|---:|---:|
+| Average effect | 382 | 336 | 334 (87.4%) | 362 | 359 (94.0%) |
+| Adjustment | 406 | 406 | 406 (100%) | 406 | 406 (100%) |
+| Collider bias | 34 | 34 | 34 (100%) | 34 | 34 (100%) |
+| Observed association | 382 | 379 | 359 (94.0%) | 382 | 378 (99.0%) |
+| Deterministic counterfactual | 492 | 492 | 477 (97.0%) | 492 | 492 (100%) |
+| Effect among treated | 335 | 312 | 309 (92.2%) | 328 | 321 (95.8%) |
+| Explaining away | 30 | 30 | 29 (96.7%) | 30 | 30 (100%) |
+| Marginal probability | 405 | 405 | 397 (98.0%) | 405 | 399 (98.5%) |
+| Natural direct effect | 54 | 48 | 48 (88.9%) | 54 | 53 (98.1%) |
+| Natural indirect effect | 215 | 203 | 196 (91.2%) | 215 | 199 (92.6%) |
+| **All** | **2,735** | **2,645** | **2,589 (94.7%)** | **2,708** | **2,671 (97.7%)** |
+
+Percentages use the full row total. The text-only condition gave 56 wrong answers, 63 undetermined responses and 27 rejections. The full-model condition gave 37 wrong answers and 27 rejections. In the 27 rejected cases, a negative variable name in the question data used a different spelling from the graph. The reader did not silently equate the names. Variable renaming produced zero recorded changes to decisions or endpoints. If both versions reject a question, the check counts that as unchanged.
+
+The text-only solver returned a nonzero-width interval on 105 questions. It could decide 45 of these, all matching the key. Sixty intervals left the sign unresolved. Three other questions lacked sufficient usable rates. Modeling assumptions, percentage rounding and wording matter. For example, one development question reports an exposure prevalence of 35% and outcome rates of 60% and 29%. Those printed numbers give 49.15% overall, while the key favors an answer above 50%. The scores retain disagreements with the key. Related questions share graphs and templates. These percentages measure a bounded task and cannot establish general intelligence.
+
+[Counts, rejections and renaming checks](causal-results.json) are the direct release output. The evaluation executable had SHA-256 `d87585bc1bbc3b926c1d47cfe59e02a2f9d32c69376ff191f1ae73e512330f48`. The saved output had SHA-256 `07273df3b6392d03bdda3eccbe0bc161137030af7b7f70dd55d117a756c58383`.
+
+## Reproduction
+
+Run these commands at the frozen revision with Rust, curl, sha256sum, unzip and jq installed. The scorer accepts the three development worlds with `dev` or the seven reserved worlds with `test`. The following selects the latter.
+
+```bash
+work=$(mktemp -d)
+curl -fL https://github.com/causalNLP/cladder/raw/main/data/cladder-v1.zip -o "$work/cladder.zip"
+echo "9fdae052b1ebe4ee6a19fdfb3e1eb88a381c7345df394cea524bcce97e2349b3  $work/cladder.zip" | sha256sum -c -
+unzip -p "$work/cladder.zip" cladder-v1-q-balanced.json |
+  jq 'map(select(.meta.story_id | test("^nonsense[3-9]$")))' > "$work/questions.json"
+unzip -p "$work/cladder.zip" cladder-v1-meta-models.json |
+  jq 'map(select(.story_id | test("^nonsense[3-9]$")))' > "$work/models.json"
+cargo run --locked --release --example causal_read -- test "$work/questions.json" "$work/models.json"
+```
