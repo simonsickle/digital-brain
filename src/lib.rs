@@ -7,6 +7,7 @@ mod access;
 pub use access::*;
 pub mod deduction;
 pub mod exact;
+pub mod ordering;
 pub mod planning;
 pub mod probes;
 pub mod reason;
@@ -23,6 +24,7 @@ pub mod monitor;
 pub use experience::*;
 pub use monitor::*;
 mod perception;
+mod perspective;
 pub use affect::*;
 use anyhow::{Result, ensure};
 pub use body::*;
@@ -30,6 +32,7 @@ use cortex::{Context, Cortex, Proposal};
 pub use decision::*;
 pub use memory::*;
 pub use perception::*;
+pub use perspective::*;
 use serde::{Deserialize, Serialize};
 
 fn full() -> f64 {
@@ -69,6 +72,8 @@ pub struct Brain {
     #[serde(default)]
     pub workspace: Workspace,
     #[serde(default)]
+    pub perspective: Perspective,
+    #[serde(default)]
     pub experience: Experience,
     #[serde(default)]
     pub agency: Agency,
@@ -92,6 +97,7 @@ impl Default for Brain {
             monitor: Monitor::default(),
             embodiment: Embodiment::default(),
             workspace: Workspace::default(),
+            perspective: Perspective::default(),
             experience: Experience::default(),
             agency: Agency::default(),
             body: Body::default(),
@@ -148,6 +154,9 @@ pub enum Command {
         vividness: f64,
     },
     Report,
+    Source {
+        text: String,
+    },
     Probe {
         mask: f64,
         #[serde(default)]
@@ -179,6 +188,26 @@ pub enum Command {
     Rollback,
 }
 impl Command {
+    pub fn source_question(text: &str) -> Option<&str> {
+        let line = text.trim().trim_end_matches('?');
+        for prefix in [
+            "did you imagine ",
+            "do you remember seeing ",
+            "what did you feel about ",
+            "did you perceive ",
+        ] {
+            if line
+                .get(..prefix.len())
+                .is_some_and(|p| p.eq_ignore_ascii_case(prefix))
+            {
+                let query = line[prefix.len()..].trim().trim_matches(['“', '”', '"']);
+                if !query.is_empty() && query.chars().count() <= 160 {
+                    return Some(query);
+                }
+            }
+        }
+        None
+    }
     pub fn asks_for_report(text: &str) -> bool {
         matches!(
             text.trim()
@@ -189,6 +218,7 @@ impl Command {
                 | "how do you feel"
                 | "what do you feel"
                 | "what are you experiencing"
+                | "what are you feeling"
                 | "what are you paying attention to"
         )
     }
@@ -197,6 +227,7 @@ impl Command {
 pub struct Outcome {
     pub turn: Option<Turn>,
     pub report: Option<Report>,
+    pub attribution: Option<Attribution>,
     pub plan: Option<planning::Plan>,
     pub probe: Option<Vec<probes::Arm>>,
     pub transitions: Vec<Transition>,
@@ -221,8 +252,15 @@ impl Brain {
         let mut out = Outcome::default();
         match command {
             Say { text } if Command::asks_for_report(&text) => out.report = Some(self.introspect()),
-            Say { text } => out.turn = Some(self.perceive(Stimulus::parse(&text), cortex)?),
+            Say { text } => {
+                if let Some(query) = Command::source_question(&text) {
+                    out.attribution = Some(self.attribute(query)?);
+                } else {
+                    out.turn = Some(self.perceive(Stimulus::parse(&text), cortex)?);
+                }
+            }
             Report => out.report = Some(self.introspect()),
+            Source { text } => out.attribution = Some(self.attribute(&text)?),
             Probe { mask, seed } => out.probe = Some(self.probe(mask, seed)?),
             Plan { problem } => {
                 ensure!(self.body.stage == Stage::Awake, "asleep");
@@ -238,7 +276,12 @@ impl Brain {
                         && (0.0..=1.0).contains(&vividness),
                     "expected 1–160 characters and vividness in [0,1]"
                 );
+                if self.wiring.access.source_monitor {
+                    let effort = 0.42 + 0.55 * self.control - 0.15 * self.body.sleep_drive;
+                    self.perspective.intend(&text, self.body.minute, effort);
+                }
                 self.integrate(None, Some((&text, vividness)));
+                self.register_impression(Origin::Imagination);
                 if self.workspace.has(Origin::Imagination) {
                     self.experience.creativity =
                         clamp(self.experience.creativity + 0.15 * vividness);
@@ -262,7 +305,17 @@ impl Brain {
                 ensure!(text.chars().count() <= 180, "goal too long");
                 self.goal = text;
             }
-            Grade { correct } => self.monitor.grade(correct)?,
+            Grade { correct } => {
+                self.monitor.grade(correct)?;
+                if correct
+                    && let Some(review) = &self.monitor.review
+                    && let Some(e) = self.memory.working.last_mut()
+                    && review.question_minute == e.minute
+                    && review.changed
+                {
+                    e.reply = review.answer.clone();
+                }
+            }
             Feedback { reward } => {
                 ensure!((-1.0..=1.0).contains(&reward), "invalid reward");
                 let action = self
@@ -459,6 +512,7 @@ impl Brain {
             self.appraise(&s) + 0.13 * self.attention.salience + 0.16 * self.attention.goal_match,
         );
         self.integrate(Some(&s), None);
+        self.register_impression(Origin::External);
         let salience = clamp(
             salience * (1. - 0.55 * s.mask)
                 + 0.13 * f64::from(self.workspace.has(Origin::Recall))
@@ -476,8 +530,14 @@ impl Brain {
         );
         let (proposal, source, warning, audit) = resolve(cortex, &context);
         let audit = Some(self.monitor.record(audit));
+        self.monitor.answered_at = Some(self.body.minute);
         let Proposal { action, reply } = proposal;
         self.remember_intention(action);
+        if let Some(row) = self.perspective.impressions.last_mut()
+            && row.minute == self.body.minute
+        {
+            row.action = Some(action);
+        }
         self.act(action);
         self.express(action, &reply);
         self.last_action = Some(action);
@@ -512,7 +572,12 @@ fn resolve(cortex: &dyn Cortex, context: &Context) -> (Proposal, String, Option<
         .infer(context)
         .and_then(|a| Ok((a.proposal.checked(context)?, a.audit)))
     {
-        Ok((p, audit)) => (p, cortex.source(context).to_owned(), None, audit),
+        Ok((p, audit)) => (
+            p,
+            cortex.answered_by(context, &audit).to_owned(),
+            None,
+            audit,
+        ),
         Err(e) => (
             Proposal::fallback(context),
             "reflex".into(),

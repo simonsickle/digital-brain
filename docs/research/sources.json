@@ -1,0 +1,190 @@
+{
+  "both_initial": {
+    "all": {
+      "abstained": 104,
+      "brier": 0.1226325407328308,
+      "forced_correct": 423,
+      "missed": 0,
+      "selective_answers": 408,
+      "selective_correct": 356,
+      "trials": 512
+    },
+    "external": {
+      "abstained": 42,
+      "brier": 0.08062426088611974,
+      "forced_correct": 128,
+      "missed": 0,
+      "selective_answers": 86,
+      "selective_correct": 86,
+      "trials": 128
+    },
+    "external_after_image": {
+      "abstained": 62,
+      "brier": 0.3907952770713604,
+      "forced_correct": 39,
+      "missed": 0,
+      "selective_answers": 66,
+      "selective_correct": 14,
+      "trials": 128
+    },
+    "imagined": {
+      "abstained": 0,
+      "brier": 0.009555312486921767,
+      "forced_correct": 256,
+      "missed": 0,
+      "selective_answers": 256,
+      "selective_correct": 256,
+      "trials": 256
+    },
+    "model": {
+      "graded": 0,
+      "squared_error": 0.0,
+      "weights": [
+        0.0,
+        5.0,
+        -4.7
+      ]
+    }
+  },
+  "both_trained": {
+    "all": {
+      "abstained": 53,
+      "brier": 0.06475436955570146,
+      "forced_correct": 466,
+      "missed": 0,
+      "selective_answers": 459,
+      "selective_correct": 441,
+      "trials": 512
+    },
+    "external": {
+      "abstained": 0,
+      "brier": 0.008967866318691035,
+      "forced_correct": 128,
+      "missed": 0,
+      "selective_answers": 128,
+      "selective_correct": 128,
+      "trials": 128
+    },
+    "external_after_image": {
+      "abstained": 53,
+      "brier": 0.2149062373024222,
+      "forced_correct": 82,
+      "missed": 0,
+      "selective_answers": 75,
+      "selective_correct": 57,
+      "trials": 128
+    },
+    "imagined": {
+      "abstained": 0,
+      "brier": 0.017571687300846402,
+      "forced_correct": 256,
+      "missed": 0,
+      "selective_answers": 256,
+      "selective_correct": 256,
+      "trials": 256
+    },
+    "model": {
+      "graded": 320,
+      "squared_error": 24.57902666848757,
+      "weights": [
+        1.4264371509974125,
+        4.938542946151056,
+        -5.9843963445704045
+      ]
+    }
+  },
+  "strength_initial": {
+    "all": {
+      "abstained": 99,
+      "brier": 0.35084483422054596,
+      "forced_correct": 256,
+      "missed": 0,
+      "selective_answers": 413,
+      "selective_correct": 193,
+      "trials": 512
+    },
+    "external": {
+      "abstained": 42,
+      "brier": 0.08062426088611974,
+      "forced_correct": 128,
+      "missed": 0,
+      "selective_answers": 86,
+      "selective_correct": 86,
+      "trials": 128
+    },
+    "external_after_image": {
+      "abstained": 21,
+      "brier": 0.0554157702509919,
+      "forced_correct": 128,
+      "missed": 0,
+      "selective_answers": 107,
+      "selective_correct": 107,
+      "trials": 128
+    },
+    "imagined": {
+      "abstained": 36,
+      "brier": 0.6336696528725356,
+      "forced_correct": 0,
+      "missed": 0,
+      "selective_answers": 220,
+      "selective_correct": 0,
+      "trials": 256
+    },
+    "model": {
+      "graded": 0,
+      "squared_error": 0.0,
+      "weights": [
+        0.0,
+        5.0,
+        -4.7
+      ]
+    }
+  },
+  "strength_trained": {
+    "all": {
+      "abstained": 351,
+      "brier": 0.2865629696333748,
+      "forced_correct": 238,
+      "missed": 0,
+      "selective_answers": 161,
+      "selective_correct": 69,
+      "trials": 512
+    },
+    "external": {
+      "abstained": 73,
+      "brier": 0.42793911817775704,
+      "forced_correct": 8,
+      "missed": 0,
+      "selective_answers": 55,
+      "selective_correct": 0,
+      "trials": 128
+    },
+    "external_after_image": {
+      "abstained": 91,
+      "brier": 0.3840146919628646,
+      "forced_correct": 16,
+      "missed": 0,
+      "selective_answers": 37,
+      "selective_correct": 0,
+      "trials": 128
+    },
+    "imagined": {
+      "abstained": 187,
+      "brier": 0.16714903419643865,
+      "forced_correct": 214,
+      "missed": 0,
+      "selective_answers": 69,
+      "selective_correct": 69,
+      "trials": 256
+    },
+    "model": {
+      "graded": 320,
+      "squared_error": 97.35729653414936,
+      "weights": [
+        -1.4515843039363734,
+        3.6353208954664296,
+        -4.7
+      ]
+    }
+  }
+}

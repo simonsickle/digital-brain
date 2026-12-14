@@ -293,6 +293,7 @@ impl LimbicModel {
                     match k {
                         Respond => -10.,
                         Explore => 0.34 / (1. + 0.015 * brain.agency.cycles as f64),
+                        Reflect if brain.to_review().is_some() || brain.inquiry().is_some() => 0.91,
                         Reflect if !brain.goal.is_empty() => 0.28,
                         Connect if brain.last_action == Some(Connect) => -0.55,
                         Connect => 0.22 * b.loneliness,

@@ -4,10 +4,11 @@ The research question is which changes let this agent use information more accur
 
 ## Run the experiments
 
-From the repository root, with a current stable Rust toolchain, run the following commands. The first five work without weights or a running model.
+From the repository root, with a current stable Rust toolchain, run the following commands. The first six work without weights or a running model.
 
 ```sh
 cargo run --locked --release --example access
+cargo run --locked --release --example sources
 cargo run --locked --release --example matched
 cargo run --locked --release --example matched -- --independent
 cargo run --locked --release -- run < scripts/reasoning.jsonl
@@ -66,8 +67,9 @@ Some channels remain unchanged in these trials, and the environmental dynamics a
 - `arithmetic` evaluates rational expressions and verifies linear solutions by substitution. Bounds limit expression size, exponent, depth, operations and intermediate width. A private expression interpreter accepts no filesystem, network or process primitives.
 - `order` computes the range of each ordinal position from a transitive closure. `logic` checks categorical statements by testing the claim and its negation for satisfiability. `all` alone implies no existence. `schedule` handles one same-day periodic service using elapsed 24-hour times and boarding at the departure minute. All three use restricted English grammars.
 - `plan` performs uniform-cost search over explicit Boolean facts with positive costs. A separate set-based replay checks preconditions, final facts and cost. The service limits the search to 16,384 discovered states and bounds the frontier. A cutoff gives an unresolved result. A proof of unreachability requires exhaustion. Search never carries out a plan. Tests compare 9,216 start/goal pairs across 256 weighted graphs with Floyd–Warshall.
-- With `--deep`, a request starting with `Plan puzzle:` asks the model to translate the stated rules. Inspect `turn.audit.translation`. Optimality applies to that translation. A missing or reversed rule can still spoil the answer.
-- In the deep quantitative route the model can propose a program with variables and a second calculator expression without seeing the first proposal. The arithmetic is executed in Rust. Disagreement, failure to parse or an insufficient answer can trigger one review. Agreement can still mean two copies of the same mistake. The same weights generate both proposals. The ordinary language route continues to use a short candidate followed by a check for harder requests.
+- The `route` grammar reads a directed list of moves with positive integer costs. For example, try “Plan puzzle: Start at the studio. The goal is the park. Walk from the studio to the plaza for 2, walk from the plaza to the park for 3, or ride from the studio to the park for 8. Which route is cheapest?” Each move requires and consumes the origin. This fixes a translation error where all prerequisites were empty and the final move could be taken from anywhere.
+- With `--deep`, other requests starting with `Plan puzzle:` ask the model to translate the stated rules. Translation assumes a removed fact must be present. The typed `plan` API supports optional deletions. Inspect `turn.audit.translation`. Optimality applies to that translation. A missing or reversed rule can still spoil the answer.
+- In the deep quantitative route the model can propose a program with variables and a second calculator expression without seeing the first proposal. The arithmetic is executed in Rust. Disagreement, failure to parse or an insufficient answer can trigger a separate draft and final answer. This check receives neither proposal. A very short calculation for a multi-stage story can also be challenged. Model failures, invalid JSON and missing translations are differentiated in the audit. Agreement can still mean two copies of the same mistake. The same weights generate both proposals. The ordinary language route continues to use a short candidate followed by a check for harder requests.
 - A correctness grade belongs to the most recent eligible answer and can be used once. The confidence estimate for that route and evidence type is `(correct + 1) / (graded + 2)`. No accuracy estimate is displayed before the first grade. The running Brier score uses the forecast from **before** each grade, starting at 0.5. It measures prediction error. Metacognitive efficiency requires a separate experiment. Selection bias and unreliable user grades can skew every estimate.
 
 ## Papers and design decisions
@@ -86,4 +88,64 @@ The entries below identify influences. The code uses simplified engineering mode
 | [Martín-Luengo et al.](https://doi.org/10.1002/hbm.70614) and [Fitousi, 2025](https://doi.org/10.3390/e27040353) | Distinguish source attribution, confidence and accuracy. Keep empirical correctness grades separate from reinforcement. |
 | [PAL](https://arxiv.org/abs/2211.10435), [Logic-LM](https://arxiv.org/abs/2305.12295), [LLM+P](https://arxiv.org/abs/2304.11477) | Separate natural-language interpretation from checkable computation and planning. Keep the interpreted problem available for audit. |
 | [Self-consistency](https://arxiv.org/abs/2203.11171), [Chain-of-Verification](https://arxiv.org/abs/2309.11495), [Huang et al.](https://arxiv.org/abs/2310.01798) and [Snell et al.](https://arxiv.org/abs/2408.03314) | Use distinct representations and a blind second derivation. Target review at disagreements and difficult tasks. Treat self-correction without independent evidence cautiously. |
+| [Program of Thoughts](https://arxiv.org/abs/2211.12588), [GSM-IC](https://arxiv.org/abs/2302.00093) and [GSM-Symbolic](https://arxiv.org/abs/2410.05229) | Evaluate generated calculations in a closed interpreter. Preserve the possibility of irrelevant quantities and test how well numerical answers transfer to new wording and values. |
+| [Suzgun et al.](https://arxiv.org/abs/2210.09261) | Use logical deduction from BIG-Bench Hard as a separate test of relational reasoning. |
 | [Cobbe et al.](https://arxiv.org/abs/2110.14168) | Evaluate exact final numbers from a fixed public sample using a separate scorer. |
+
+## Distinguishing a memory from an image
+
+The [source monitor](../../src/perspective.rs) makes an estimate before it gets software provenance for scoring. Its inputs are the intensity of the experience and a fading trace of the intention to imagine the same thing. A recent similar impression can increase intensity. The estimator receives neither a source label nor the text. The trace and matching code that supply these inputs are engineered and provide a useful cue. The model may be mistaken, especially if a real input follows a matching intention. An erroneous report has no authority to turn imagination into a fact in episodic memory.
+
+[Dijkstra and colleagues' review, abstract](https://doi.org/10.1016/j.neubiorev.2022.104557) describes how multiple sensory and cognitive cues might inform source monitoring. [Dijkstra & Fleming, 2023](https://doi.org/10.1038/s41467-023-37322-1) compared intention-based accounts with the mixing of imagined and perceived signals. Their experiment favored a mixed-strength threshold account. We use a strength-only ablation alongside a logistic observer with an intention cue. The simulator makes this cue particularly informative, so an advantage for it here does not override their human results.
+
+During NREM, delayed software labels update three bounded observer weights. The labels have no lookup keys. Earlier estimates remain fixed. The source query searches the most recent 48 impressions by normalized wording, reduces confidence with age and distinguishes conflict from absence of evidence. It can compare the agent's earliest and latest tone for that item. An ambiguous current impression can increase effort or cause a single request for another observation on a later autonomous turn.
+
+Run `cargo run --release --locked --example sources` for the [512-trial test](sources.json). Each trained model used 320 delayed examples across four simulated nights. Half the tests were imagined, 128 were observed alone and 128 were observed after matching imagery. Training and testing used different pseudorandom streams. The selective policy abstains when estimated external probability is strictly between 0.32 and 0.68.
+
+| Observer | Correct if forced / 512 | Brier error | Correct / selective answers | Abstentions |
+|---|---:|---:|---:|---:|
+| Strength only, initial | 256 | 0.351 | 193 / 413 | 99 |
+| Strength only, trained | 238 | 0.287 | 69 / 161 | 351 |
+| Both cues, initial | 423 | 0.123 | 356 / 408 | 104 |
+| Both cues, trained | 466 | 0.065 | 441 / 459 | 53 |
+
+The trained two-cue model correctly classified 82 of the 128 observed-after-imagery trials at the 0.5 threshold. The strength-only model had a worse binary accuracy after training, despite lower Brier error. These two measures answer different questions. There is no inference from these labels to a biological or phenomenal state.
+
+## Checking how the model reasons
+
+The baseline for the paired runs is the original 0.1.0 workspace executable, before the new solver and attention experiments. The [protocol](protocol.md) records its hash, model, selection rule, held-out sets and follow-up changes. Each question starts a fresh process with a new brain. The local Qwen3 4B Instruct 2507 server is shared. Training exposure to public problems is unknown. These measurements include process startup. CPU load, prompt caching and some concurrent compilation affect wall time. The files below omit prompts and drafts.
+
+### Arithmetic word problems
+
+The first candidate generated a program and a formula, then sometimes consulted a reviewer who saw both. It cut median time, but lost one correct answer overall and increased tail latency. All three regressions had conflicting answers and no usable review. Of 32 cases with matching calculations, 30 were correct. Shared mistakes included a trip that doubled back and a payment split with an implicit participant. A correct calculation alone cannot catch them.
+
+| GSM8K sample | Correct | Median | 95th percentile |
+|---|---:|---:|---:|
+| First 48, [baseline](gsm/baseline-gsm.jsonl) | 42/48 | 27.32 s | 42.68 s |
+| First 48, [first candidate](gsm/cg-revised.jsonl) | 41/48 | 11.53 s | 53.29 s |
+
+The [paired results](gsm/cg-scores.json) count two gains, three losses and four shared errors. The two-sided exact McNemar p-value was 1.0. Removing the one pair with an explicit connection warning gives 42/47 and 41/47. A warning-free answer could still hide a failed internal calculation or review in the first candidate. See `checks` in each row. These questions subsequently became development data.
+
+To rerun either candidate, supply the [public GSM8K test JSONL](https://github.com/openai/grade-school-math/tree/master/grade_school_math/data) and local binaries. Keep the two model servers running. A single binary emits one row per prompt. The two-binary command emits paired records in alternating order of execution. The scorer accepts two files in matching row order. The published rows can be rescored without a model or dataset.
+
+```sh
+cargo run --release --locked --example score -- docs/research/gsm/{baseline-gsm,cg-revised}.jsonl
+cargo run --release --locked --example paired -- --data test.jsonl --binary "$OLD" --against "$NEW" --start 48 --count 96 > pairs.jsonl
+jq -c .baseline pairs.jsonl > baseline.jsonl
+jq -c .revised pairs.jsonl > revised.jsonl
+cargo run --release --locked --example score -- baseline.jsonl revised.jsonl
+```
+
+### Relational reasoning
+
+The [ranking solver](../../src/ordering.rs) uses distinct positions. A nonempty set of admissible orders must support an answer unanimously for it to be necessary. The solver reports the number of orders supporting each choice, handles conflicting or incomplete evidence and rejects unsupported sentences. It can compare spatial order, prices, ages, heights and race ranks. Each problem needs a declared list of items and a single coherent axis. The lower-level API accepts fixed or forbidden positions, precedence, gaps and betweenness. A finite search budget bounds work. Tests compare 500 generated problems with a separate enumeration of assignments.
+
+The first eight rows of each of three BIG-Bench Hard logical deduction sets were available to develop the controlled language parser. The frozen offline evaluator processed every other row. It produced the correct option on **242/242** three-object, **242/242** five-object and **242/242** seven-object questions. Median in-process time for the 726 questions was 61 µs on this machine. The solver uses the regular language of these tasks. This score does not predict performance on arbitrary English or on other BIG-Bench Hard tasks.
+
+Download the three `logical_deduction_*_objects.json` files from the [specified revision](https://github.com/suzgunmirac/BIG-Bench-Hard/tree/9ee07bd481feebf959a6b59d61ea57bdcf30964d/bbh). Name them `bbh3.json`, `bbh5.json` and `bbh7.json` in a directory called `data`.
+
+```sh
+cargo build --release --locked --example ordering_eval --bin brain
+target/release/examples/ordering_eval --data data --all > orders.jsonl
+target/release/examples/ordering_eval --data data --binary target/release/brain > paired-orders.jsonl
+```

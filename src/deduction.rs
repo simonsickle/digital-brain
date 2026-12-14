@@ -349,6 +349,9 @@ fn schedule(text: &str) -> Option<Deduction> {
 }
 
 pub(crate) fn from_text(input: &str) -> Option<Deduction> {
+    if let Some(d) = crate::ordering::solve_text(input) {
+        return Some(d);
+    }
     let text = input.trim().to_ascii_lowercase();
     if text.contains("every ")
         && let Some(d) = schedule(&text)

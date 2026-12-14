@@ -73,13 +73,23 @@ impl Reliability {
         (self.graded > 0).then(|| self.squared_error / self.graded as f64)
     }
 }
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Review {
+    pub question_minute: u64,
+    pub minute: u64,
+    pub changed: bool,
+    pub answer: String,
+}
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[serde(default)]
 pub struct Monitor {
     pub history: BTreeMap<String, Reliability>,
     pub pending: Option<Audit>,
     pub recent_error: f64,
     pub unresolved: bool,
     pub last_grade: Option<bool>,
+    pub answered_at: Option<u64>,
+    pub review: Option<Review>,
 }
 impl Monitor {
     pub fn record(&mut self, mut audit: Audit) -> Audit {
@@ -88,6 +98,8 @@ impl Monitor {
             audit.observations = r.graded;
         }
         self.unresolved = audit.conflict();
+        self.review = None;
+        self.last_grade = None;
         self.pending = (!matches!(audit.evidence, Evidence::Fallback)).then(|| audit.clone());
         audit
     }
@@ -111,5 +123,20 @@ impl Monitor {
         self.last_grade = Some(correct);
         self.pending = None;
         Ok(())
+    }
+}
+
+impl crate::Brain {
+    // The original question must still be in working memory. Never feed its
+    // previous answer to the blind pass. At most one retry for that question.
+    pub(crate) fn to_review(&self) -> Option<&crate::Episode> {
+        if !self.monitor.unresolved || self.monitor.review.is_some() {
+            return None;
+        }
+        let e = self.memory.working.last()?;
+        (self.monitor.answered_at == Some(e.minute)
+            && self.body.minute.saturating_sub(e.minute) < 60
+            && !e.reply.is_empty())
+        .then_some(e)
     }
 }

@@ -26,8 +26,11 @@ fn parse(line: &str) -> Result<Command> {
     let cmd: Command = serde_json::from_str(line)?;
     Ok(match cmd {
         Command::Say { text } if Command::asks_for_report(&text) => Command::Report,
-        Command::Say { text } => Command::Sense {
-            stimulus: Stimulus::parse(&text),
+        Command::Say { text } => match Command::source_question(&text) {
+            Some(query) => Command::Source { text: query.into() },
+            None => Command::Sense {
+                stimulus: Stimulus::parse(&text),
+            },
         },
         Command::Advance { minutes } if minutes > 1440 => {
             anyhow::bail!("stream advances at most one day per command")
@@ -91,7 +94,7 @@ pub fn run(session: Session, llm: bool, idle_ms: Option<u64>) -> Result<()> {
                         audit = monitor.record(audit);
                         let _ = results.send((id, audit.clone()));
                     }
-                    json!({"id":id,"phase":"speech","source":cortex.source(&ctx),"reply":p.reply,"audit":audit})
+                    json!({"id":id,"phase":"speech","source":cortex.answered_by(&ctx, &audit),"reply":p.reply,"audit":audit})
                 }
                 Err(e) => json!({"id":id,"phase":"speech","error":format!("{e:#}")}),
             };
@@ -139,10 +142,9 @@ pub fn run(session: Session, llm: bool, idle_ms: Option<u64>) -> Result<()> {
             let ns = start.elapsed().as_nanos() as u64;
             let deferred = llm
                 && turn.context.is_some()
-                && !turn
-                    .audit
-                    .as_ref()
-                    .is_some_and(|a| a.evidence == Evidence::Exact);
+                && !turn.audit.as_ref().is_some_and(|a| {
+                    a.evidence == Evidence::Exact || a.route == "inquiry" || a.route == "recheck"
+                });
             if turn.context.as_ref().is_some_and(|c| !c.autonomous) {
                 latest = id;
                 if deferred {
@@ -169,7 +171,7 @@ pub fn run(session: Session, llm: bool, idle_ms: Option<u64>) -> Result<()> {
             }
         } else {
             emit(
-                json!({"id":id,"phase":"state","minute":brain.body.minute,"stage":brain.body.stage,"transitions":out.transitions,"report":out.report,"plan":out.plan,"probe":out.probe}),
+                json!({"id":id,"phase":"state","minute":brain.body.minute,"stage":brain.body.stage,"transitions":out.transitions,"report":out.report,"plan":out.plan,"probe":out.probe,"attribution":out.attribution}),
             )?;
         }
     }

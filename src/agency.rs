@@ -120,6 +120,7 @@ impl Brain {
         self.learning.active_features.clear();
         let s = Stimulus::default();
         self.integrate(None, None);
+        self.register_impression(crate::Origin::Imagination);
         let decision = self.wiring.limbic.autonomous(self);
         let mut context = Context::new(
             self,
@@ -154,7 +155,86 @@ impl Brain {
             context.recalled = self.memory.recall(&self.goal, self.affect.mood, 2);
         }
         context.recent.clear();
-        let (Proposal { action, reply }, source, warning, audit) = crate::resolve(cortex, &context);
+        let question = if decision.preferred == Action::Reflect {
+            self.to_review().cloned()
+        } else {
+            None
+        };
+        let inquiry = if decision.preferred == Action::Reflect && question.is_none() {
+            self.inquiry().cloned()
+        } else {
+            None
+        };
+        let (Proposal { action, reply }, source, warning, audit) = if let Some(q) = &question {
+            let previous = Stimulus {
+                text: q.text.clone(),
+                ..Stimulus::default()
+            };
+            context = Context::new(
+                self,
+                &previous,
+                Action::Reflect,
+                vec![Action::Reflect],
+                2,
+                q.salience,
+            );
+            context.autonomous = true;
+            context.signals["reconsider"] = serde_json::json!(true);
+            context.recent.clear();
+            context.recalled.clear();
+            let (p, source, warning, mut audit) = crate::resolve(cortex, &context);
+            let changed = p.reply != q.reply;
+            let verified = audit.evidence == crate::Evidence::Exact;
+            let attempted = audit.calls > 0 || verified;
+            audit.checks.push(
+                if !attempted {
+                    "No independent check available."
+                } else if changed {
+                    "Fresh answer differs. A change alone does not establish correctness."
+                } else {
+                    "A fresh check reached the same answer."
+                }
+                .into(),
+            );
+            let audit = if attempted {
+                self.monitor.record(audit)
+            } else {
+                audit.route = "recheck".into();
+                audit.evidence = crate::Evidence::Insufficient;
+                self.monitor.pending = None;
+                audit
+            };
+            self.monitor.unresolved = !verified;
+            self.monitor.review = Some(crate::Review {
+                question_minute: q.minute,
+                minute: self.body.minute,
+                changed,
+                answer: p.reply.clone(),
+            });
+            (p, source, warning, audit)
+        } else if let Some(request) = &inquiry {
+            context.allowed = vec![Action::Reflect];
+            context.input = "Check the origin of an uncertain impression.".into();
+            if let Some(open) = self.perspective.inquiry.as_mut() {
+                open.requested = true;
+            }
+            let reply = format!(
+                "I am unsure where “{}” came from. Can you show or describe it again?",
+                request.content.trim_end_matches(['.', '!', '?'])
+            );
+            (
+                Proposal {
+                    action: Action::Reflect,
+                    reply,
+                },
+                "source monitor".into(),
+                None,
+                crate::Audit::new("inquiry", crate::Evidence::Insufficient, 0)
+                    .checked("Awaiting another observation. No evidence was added."),
+            )
+        } else {
+            crate::resolve(cortex, &context)
+        };
         let before = self.body.clone();
         let distress = self.affect.fear + self.affect.anger + self.affect.sadness;
         let old_works = self.experience.works.last().cloned();
@@ -185,6 +265,14 @@ impl Brain {
                     self.affect.joy = clamp(self.affect.joy + 0.25 * value);
                 }
                 event
+            }
+            Action::Reflect if question.is_some() => {
+                self.attention.reflections += 1;
+                "Revisited a disputed answer".into()
+            }
+            Action::Reflect if inquiry.is_some() => {
+                self.attention.reflections += 1;
+                "Requested another observation".into()
             }
             Action::Reflect => {
                 if let Some(trace) = self

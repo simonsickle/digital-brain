@@ -14,6 +14,9 @@ pub struct AccessModel {
     pub schema: bool,
     pub attention_gain: f64,
     pub forward_model: bool,
+    pub source_monitor: bool,
+    pub source_learning: bool,
+    pub intention_cue: bool,
     pub report: bool,
 }
 impl Default for AccessModel {
@@ -26,6 +29,9 @@ impl Default for AccessModel {
             schema: true,
             attention_gain: 0.055,
             forward_model: true,
+            source_monitor: true,
+            source_learning: true,
+            intention_cue: true,
             report: true,
         }
     }
@@ -324,7 +330,11 @@ impl Workspace {
         if !b.wiring.access.broadcast {
             return 0.;
         }
-        let mut total = 0.;
+        let mut total = if action == Action::Reflect && b.source_uncertainty() > 0.65 {
+            0.21 * b.source_uncertainty()
+        } else {
+            0.
+        };
         for item in &self.contents {
             if item.minute != b.body.minute {
                 continue;
@@ -645,17 +655,29 @@ impl Brain {
                 if self.body.minute.saturating_sub(item.minute) > 20 {
                     continue;
                 }
-                let caveat = if item.clarity < 0.65 {
+                if item.clarity < 0.65 {
                     uncertainty.push("Signal was faint. Its identity may be unreliable.".into());
-                    "faintly "
+                }
+                let content = item.content.trim_end_matches(['.', '!', '?']);
+                if matches!(item.origin, Origin::External | Origin::Imagination) {
+                    let estimate = self
+                        .perspective
+                        .latest(item.minute)
+                        .filter(|v| v.content == item.content && self.wiring.access.source_monitor);
+                    if let Some(e) = estimate {
+                        sentences.push(format!("{} “{content}”.", e.judgment.phrase()));
+                        if e.judgment == crate::Judgment::Uncertain {
+                            uncertainty
+                                .push("The sensory and intention cues are ambiguous.".into());
+                        }
+                    } else {
+                        sentences.push(format!("In focus now is “{content}”."));
+                    }
+                } else if item.origin == Origin::Intention {
+                    sentences.push(format!("I had intended {content}."));
                 } else {
-                    ""
-                };
-                sentences.push(format!(
-                    "{} {caveat}“{}”.",
-                    item.origin.verb(),
-                    item.content
-                ));
+                    sentences.push(format!("{} “{content}”.", item.origin.verb()));
+                }
                 focus.push(item.clone());
             }
             if self.workspace.last_masked {

@@ -157,7 +157,12 @@ footer{padding:20px 0 30px;color:var(--muted);font-size:12px}
 <div class="controls"><select id="attend" aria-label="Focus target"><option value="">Automatic</option><option value="sound">Sound</option><option value="sight">Sight</option></select><button id="scene">Present scene</button></div>
 <p class="note" id="prediction"></p>
 </details>
-<details><summary>Source history</summary><div id="history"></div></details>
+<details id="sources"><summary>Memory and source judgments</summary>
+<p class="note">Type an item you saw or imagined. Use its original wording.</p>
+<form id="source-form"><input id="source-text" maxlength="160" required aria-label="Remembered item" placeholder="A faint melody"><button>Recall</button></form>
+<p id="source-result" class="note" aria-live="polite"></p>
+<p id="source-score" class="note"></p>
+<small>Recorded origins</small><div id="history"></div></details>
 <p class="note">The lines show activation over successive rounds. Green marks shared content. This is a simulated self-report.</p>
 </section>
 <section>
@@ -258,6 +263,10 @@ function renderAccess(data){
  put('prediction','Expected '+(s.expected||'unknown')+' · selected '+(s.actual||'none')+' · boost '+percentage(s.gain));
  put('history',w.history.length?'':'Nothing shared yet.');
  for(const v of [...w.history].reverse())node($('history'),'p',time(v.minute)+' · '+v.origin+' · '+v.content,'note');
+ const agent=b.perspective, model=agent.model;
+ const impression=agent.impressions.at(-1);
+ if(!b.wiring.access.source_monitor)put('source-score','Observer disabled.');
+ else put('source-score',(impression?'Latest estimate · '+percentage(impression.p_external)+' external signal. ':'')+(model.graded?'Sleep training · '+model.graded+' examples · Brier '+(model.squared_error/model.graded).toFixed(3)+'.':'No sleep training yet.'));
  const p=b.embodiment.last;
  put('effects-chart','');
  put('effects',p?p.action+' · expected → observed, with average error '+(100*p.mae).toFixed(1)+' percentage points.':'Take an action to see a forecast.');
@@ -272,7 +281,7 @@ function renderAudit({brain:b,outcome:o},cmd){
  if(a){
     put('evidence',a.evidence.replaceAll('_',' '));
     $('evidence').classList.toggle('gradeoffer',['insufficient','disagreement','fallback'].includes(a.evidence));
-    put('method',a.route+' · '+a.calls+' model call'+(a.calls===1?'':'s')+(a.observations?' · '+percentage(a.confidence)+' estimated correct from '+a.observations+' prior grades':' · no prior grades'));
+    put('method',(m.review?'Recheck · ':'')+a.route+' · '+a.calls+' model call'+(a.calls===1?'':'s')+(a.observations?' · '+percentage(a.confidence)+' estimated correct from '+a.observations+' prior grades':' · no prior grades'));
     put('checks','');
     for(let c of a.checks)node($('checks'),'li',c);
     if(a.translation)node($('checks'),'pre',JSON.stringify(a.translation,null,2));
@@ -289,6 +298,7 @@ function renderAudit({brain:b,outcome:o},cmd){
 }
 for(const b of document.querySelectorAll('[data-grade]')) b.onclick=()=>send({op:'grade',correct:b.dataset.grade==='true'});
 for(const b of document.querySelectorAll('[data-example]')) b.onclick=()=>send({op:'say',text:b.dataset.example});
+$('source-form').onsubmit=e=>{e.preventDefault();send({op:'source',text:$('source-text').value})};
 $('report').onclick=()=>send({op:'report'});
 $('attend').onchange=e=>send({op:'attend',channel:e.target.value||null});
 $('mask').onclick=()=>send({op:'sense',stimulus:{text:'Hidden shapes in a bright flash',mask:1,senses:{sight:1}}});
@@ -317,6 +327,11 @@ async function send(command){
  renderAccess(data);
  renderAudit(data,command);
  if(o.probe)renderProbe(o.probe,command);
+ if(o.attribution){
+    const x=o.attribution;
+    const description=x.description+' '+x.matches+' matching impression'+(x.matches===1?'':'s')+'.'+(x.p_external==null?'':' Estimated external likelihood '+percentage(x.p_external)+'.');
+    put('source-result',description);log('Estimated origin',description);
+ }
  if(o.report)log('Simulated report',[o.report.description,...o.report.uncertainty].join(' '));
  if(o.plan) {
     const p=o.plan;

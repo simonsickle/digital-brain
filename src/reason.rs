@@ -15,8 +15,15 @@ pub struct Router {
 }
 impl Router {
     fn formal(c: &Context) -> Option<Answer> {
-        if c.autonomous || c.preferred == Action::Orient {
+        if (c.autonomous && !c.reconsidering()) || c.preferred == Action::Orient {
             return None;
+        }
+        if c.input
+            .trim_start()
+            .get(..12)
+            .is_some_and(|s| s.eq_ignore_ascii_case("plan puzzle:"))
+        {
+            return crate::planning::route(c);
         }
         let (route, reply, check) = if let Some(n) = exact::direct(&c.input) {
             let check = if n.equation {
@@ -47,7 +54,7 @@ impl Router {
     }
     fn deliberate(&self, c: &Context) -> bool {
         self.deep.is_some()
-            && (!c.autonomous || c.preferred == Action::Create)
+            && (!c.autonomous || c.reconsidering() || c.preferred == Action::Create)
             && c.preferred != Action::Orient
             && c.effort.tokens > 80
             && (c.effort.passes == 2
@@ -75,6 +82,8 @@ impl Cortex for Router {
             match answer.audit.route.as_str() {
                 "schedule" => "schedule",
                 "order" => "order",
+                "ranking" => "ranking",
+                "route" => "route",
                 "logic" => "logic",
                 _ => "arithmetic",
             }
@@ -169,7 +178,8 @@ impl Effort {
                 + 0.23 * b.monitor.recent_error
                 + 0.12 * f64::from(b.monitor.unresolved)
                 + 0.13 * f64::from(b.workspace.has(crate::Origin::Conflict))
-                + 0.22 * s.mask,
+                + 0.22 * s.mask
+                + 0.17 * f64::from(b.source_uncertainty() > 0.65),
         );
         let resources = crate::clamp(
             0.68 * b.control + 0.22 * b.body.energy + 0.1 * b.experience.agency

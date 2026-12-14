@@ -144,8 +144,12 @@ impl Session {
     fn step(&mut self, cmd: Command) -> Result<Outcome> {
         let read_only = matches!(
             cmd,
-            Command::Probe { .. } | Command::Report | Command::Status | Command::Plan { .. }
-        ) || matches!(&cmd,Command::Say{text} if Command::asks_for_report(text));
+            Command::Probe { .. }
+                | Command::Source { .. }
+                | Command::Report
+                | Command::Status
+                | Command::Plan { .. }
+        ) || matches!(&cmd,Command::Say{text} if Command::asks_for_report(text) || Command::source_question(text).is_some());
         let mut next = self.brain.clone();
         let out = next.execute(cmd, &*self.cortex)?;
         if read_only {
@@ -183,6 +187,12 @@ impl Session {
         }
         if let Some(plan) = out.plan {
             println!("  {}", plan.summary());
+        }
+        if let Some(r) = out.attribution {
+            println!(
+                "  [estimated source · {} matches] {}",
+                r.matches, r.description
+            );
         }
         if let Some(r) = out.report {
             println!("  [simulated report] {}", r.description);
@@ -269,6 +279,7 @@ fn parse(line: &str) -> Result<Command> {
             stimulus: serde_json::from_str(arg)?,
         },
         "/report" => Command::Report,
+        "/source" => Command::Source { text: arg.into() },
         "/probe" => Command::Probe {
             mask: if arg.is_empty() { 0.20 } else { arg.parse()? },
             seed: 0,
@@ -403,7 +414,7 @@ fn main() -> Result<()> {
         }
         Mode::Chat => {
             println!(
-                "Cortex: {} · /time MIN · /light 0..1|auto · /goal TEXT · /grade correct|wrong · /reward -1..1 · /care eat|drink|soothe|rest · /sense JSON · /scene JSON · /attend CHANNEL|auto · /imagine TEXT · /plan JSON · /probe MASK · /report · /think · /rollback · /status · /inspect · /quit",
+                "Cortex: {} · /time MIN · /light 0..1|auto · /goal TEXT · /grade correct|wrong · /reward -1..1 · /care eat|drink|soothe|rest · /sense JSON · /scene JSON · /attend CHANNEL|auto · /imagine TEXT · /plan JSON · /probe MASK · /source TEXT · /report · /think · /rollback · /status · /inspect · /quit",
                 session.cortex.name()
             );
             session.show(Command::Status)?;

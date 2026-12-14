@@ -110,3 +110,30 @@ fn optimal_cost_matches_all_pairs_shortest_paths_on_256_graphs() {
         }
     }
 }
+
+#[test]
+fn direct_english_routes_dont_teleport_or_discard_conditions() {
+    use brain::{Stimulus, planning::route_problem, reason::Router};
+    let request = "Plan puzzle: Start at the library. The goal is the tower. The allowed actions are walk from the library to the plaza for 2, walk from the plaza to the tower for 3, or take the direct path from library to tower for 8. Each move leaves the previous place. Which route is cheapest?";
+    let agent = Router {
+        fast: Box::new(Reflex),
+        deep: None,
+    };
+    let t = Brain::default()
+        .perceive(Stimulus::parse(request), &agent)
+        .unwrap();
+    assert_eq!(t.source, "route");
+    let audit = t.audit.unwrap();
+    assert_eq!(audit.calls, 0);
+    assert!(t.reply.contains("Minimum cost 5"));
+    let p = audit.translation.unwrap();
+    assert!(p.verify(&[p.actions[1].name.clone()]).is_err());
+    let p = route_problem(
+        "Plan puzzle: Start at A, reach B. Routes: from B to A for 2; go from A to C for 3.",
+    )
+    .unwrap();
+    assert!(matches!(p.solve(8).unwrap(), Plan::Impossible { .. }));
+    assert!(route_problem(&request.replace("for 2", "for 2 if open")).is_none());
+    assert!(route_problem(&request.replace("for 2", "for 0")).is_none());
+    assert!(route_problem(&request.replace("cheapest", "shortest")).is_none());
+}

@@ -100,6 +100,9 @@ impl Brain {
         }
         if stage == Stage::Nrem {
             self.memory.consolidate(b.minute);
+            if self.wiring.access.source_learning && self.wiring.access.source_monitor {
+                self.perspective.consolidate();
+            }
         }
         if stage == Stage::Rem {
             self.memory.replay(b.minute);

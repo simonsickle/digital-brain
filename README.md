@@ -34,9 +34,10 @@ For a first run without model downloads, use `scripts/lab.sh offline`. A termina
 3. Use **Think** for a single autonomous decision. **Run freely** repeats deliberation with 15 simulated minutes per cycle while the page stays open. The world supplies food, water and three places with different reinforcement. Inspect the visit counts, reward and learned adapter values. The model can write a work and pass it and estimates to a virtual descendant. Descendants are bounded records with their own exploration policy.
 4. Advance to the shaded sleep period. Look for compaction, replay and suppression of ordinary input. After waking ask “What is my dog called?” Try the same sequence under bright light.
 5. Compare “Quick answer” with “Think carefully” on a multistep problem. The policy panel shows the allocated budget. A second model pass can take tens of seconds on CPU. **Inspect decision & model context** shows the full pre-routing view. The fast prompt filters low-salience signals.
-
 6. Open **Attention experiment** to compare six copies of the same agent under identical interference. **Direct attention** selects a modality in the live brain. **Masked flash** tests whether the reflex can fire without identifying the stimulus. **Imagine** uses up to 160 characters in the message box or a default image. **Ask for a report** reads the current state without advancing time.
 7. In **Reasoning**, try **Equation**, **Logic** or **Plan a route**. A correctness grade teaches reliability for that reasoning method. Reward and discouragement instead change action preferences. With `--deep`, begin a small, fully specified planning problem with `Plan puzzle:` to inspect the model's formalization and the solver's result. Plans are displayed only.
+8. Under **Memory and source judgments**, enter the same words you used with **Imagine**. Compare the source estimate with an actual sighting later. Uncertain impressions can prompt a request for another observation. During NREM, delayed feedback teaches the observer which cues have been useful.
+9. Tell the agent an answer was wrong and press **Think**. If the question is recent, still in working memory and no more urgent need intervenes, it can revisit it once. The new answer is kept separate until you grade it correct.
 
 The web lab serializes requests. For low latency under concurrent inference use the stream interface.
 
@@ -80,6 +81,9 @@ Keep stdin open and send newline-delimited JSON. Each quiet interval triggers an
 {"op":"scene","items":[{"text":"Light","channel":"sight"},{"text":"Soft bell","channel":"sound","mask":0.18}]}
 {"op":"report"}
 {"op":"imagine","text":"An orchard under snow","vividness":0.9}
+{"op":"source","text":"An orchard under snow"}
+{"op":"say","text":"Racers: Jan, Enzo, Kit. Jan finished after Enzo. Kit finished last. Who finished first?"}
+{"op":"say","text":"Plan puzzle: Start at A, reach C. Routes: from A to C for 9, from A to B for 2, from B to C for 3."}
 {"op":"probe","mask":0.2,"seed":5}
 {"op":"say","text":"Solve 2x + 7 = 25"}
 {"op":"grade","correct":true}
@@ -88,7 +92,7 @@ Keep stdin open and send newline-delimited JSON. Each quiet interval triggers an
 
 `say` uses a small English keyword heuristic. `sense` accepts explicit measurements, with omitted values neutral. Text is 1–1200 characters. `reward`, `social` and `pleasantness` range from −1 to 1. Use 0–1 for `threat`, `loss`, `embarrassment`, `obstacle`, `novelty`, `disgust`, `pain`, `urgency` and the seven senses `sight`, `sound`, `touch`, `smell`, `taste`, `imbalance`, `exertion`. Use `feedback` once per latest action. `{"op":"rollback"}` restores the previous adapter vector only. The CLI equivalents include `/think`, `/sense JSON`, `/observe FILE`, `/inspect`, `/time MIN`, `/light auto`, `/reward N` and `/rollback`.
 
-A `scene` holds one to eight items. The `mask` value ranges from 0 for clear to 1 for hidden. The channel is inferred from the strongest sense unless set to `language`, `sight`, `sound`, `touch`, `smell`, `taste`, `balance` or `exertion`. Use `/attend auto` to clear a target. Other commands include `/scene JSON`, `/imagine TEXT`, `/report`, `/probe 0.2`, `/plan JSON` and `/grade correct|wrong`.
+A `scene` holds one to eight items. The `mask` value ranges from 0 for clear to 1 for hidden. The channel is inferred from the strongest sense unless set to `language`, `sight`, `sound`, `touch`, `smell`, `taste`, `balance` or `exertion`. Use `/attend auto` to clear a target. Other commands include `/scene JSON`, `/imagine TEXT`, `/source TEXT`, `/report`, `/probe 0.2`, `/plan JSON` and `/grade correct|wrong`.
 
 The optional wiring file accepts a subset of keys. For example, `{"access":{"capacity":1,"recurrence":false}}` limits semantic access to a single item and disables recurrent amplification. See `brain wiring` for all switches. [Research notes](docs/research/README.md) describe how to interpret the effects.
 
@@ -102,6 +106,7 @@ See [research, code paths and measurements](docs/research/README.md), [mechanism
 scripts/check.sh
 cargo run --release --locked --example access
 cargo run --release --locked --example matched
+cargo run --release --locked --example sources
 cargo test --release --test runtime pipe_roundtrip -- --ignored --nocapture
 # With the two model servers started
 cargo test --release --test runtime live_ -- --ignored --test-threads=1 --nocapture
