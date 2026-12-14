@@ -134,6 +134,7 @@ fn archive(
     if result.notes.len() < 8 {
         result.notes.push(note);
     }
+    super::category::check(library, &mut result);
     result
 }
 
@@ -141,7 +142,10 @@ fn archive(
 /// Only the capital relation has enough examples here to promote a lead.
 fn look_for_definition(library: &Library, mut result: Finding, source_notes: &[String]) -> Finding {
     if result.chain.is_some()
-        || matches!(result.verdict, Verdict::Conflict | Verdict::Ambiguous)
+        || matches!(
+            result.verdict,
+            Verdict::Conflict | Verdict::Ambiguous | Verdict::Mismatch
+        )
         || (library.stats().source == Source::Dbpedia && !library.calibrated_ranking())
     {
         return result;

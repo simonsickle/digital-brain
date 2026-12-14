@@ -451,6 +451,7 @@ impl Notebook {
                             Verdict::Supported
                                 | Verdict::Conflict
                                 | Verdict::Ambiguous
+                                | Verdict::Mismatch
                                 | Verdict::Tentative
                         )
                 })
@@ -584,7 +585,7 @@ impl Notebook {
             return None;
         }
         match f.verdict {
-            Verdict::Ambiguous | Verdict::Tentative => Some(f.summary()),
+            Verdict::Ambiguous | Verdict::Tentative | Verdict::Mismatch => Some(f.summary()),
             Verdict::Missing => Some(format!(
                 "I could find no useful evidence for “{}”",
                 f.question

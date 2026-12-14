@@ -10,6 +10,7 @@ pub mod support;
 
 mod agenda;
 mod assess;
+mod category;
 mod chain;
 mod clarify;
 mod collection;
@@ -101,6 +102,8 @@ pub enum Verdict {
     Tentative,
     /// Several subjects match the name and the answer can depend on which one was intended.
     Ambiguous,
+    /// Another source describes the candidate as a different kind of place.
+    Mismatch,
     Related,
     Conflict,
     Missing,
@@ -202,6 +205,23 @@ impl Finding {
                 || self.citations.first().is_some_and(|c| c.answer.is_some()),
             "missing extract"
         );
+        if matches!(self.verdict, Verdict::Mismatch) {
+            ensure!(
+                self.collection.is_some()
+                    && self.chain.is_none()
+                    && self.connections.is_empty()
+                    && self.citations.iter().all(|c| c.origin == Origin::Dbpedia
+                        && c.url.is_some()
+                        && c.answer.is_none()
+                        && c.exact.is_none()
+                        && c.margin.is_none()
+                        && !c.indirect
+                        && !c.truncated
+                        && c.recheck.is_none())
+                    && category::explanation(self).is_some(),
+                "invalid category check"
+            );
+        }
         if matches!(self.verdict, Verdict::Tentative | Verdict::Ambiguous) {
             ensure!(
                 self.collection.is_some()
@@ -258,6 +278,8 @@ impl Finding {
                 first.title
             ),
             Verdict::Ambiguous => self.clarification(),
+            Verdict::Mismatch => category::explanation(self)
+                .unwrap_or_else(|| "I need another source for this kind of answer.".into()),
             Verdict::Related => format!(
                 "I found related material, but I’m unsure it answers the question. [1] {} — “{}”",
                 first.title, first.quote

@@ -54,6 +54,7 @@ pub enum Basis {
     Archive,
     Statement,
     Ambiguity,
+    Mismatch,
     Observation,
     TwoPassages,
     Record,
@@ -100,6 +101,7 @@ impl Confidence {
             Verdict::Missing => Self::unknown(),
             Verdict::Conflict => Self::conflicted(),
             Verdict::Ambiguous => Self::new(ConfidenceLevel::Partial, None, 0.95, Basis::Ambiguity),
+            Verdict::Mismatch => Self::new(ConfidenceLevel::Partial, None, 0.90, Basis::Mismatch),
             Verdict::Tentative => f
                 .citations
                 .first()
@@ -291,6 +293,9 @@ impl Confidence {
             Basis::Conflict => "The available answers disagree.",
             Basis::Ambiguity => {
                 "Several subjects share a name. Choosing one would help me check the answer."
+            }
+            Basis::Mismatch => {
+                "I withdrew my candidate after checking what kind of place it was. I still need an answer to the original question."
             }
             Basis::Archive => {
                 "I estimated the chance of matching a reference answer after searching and reading up to three historical abstracts. The archive may be incomplete or out of date."

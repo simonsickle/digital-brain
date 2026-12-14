@@ -68,7 +68,7 @@ fn skip_note(rest: &str) -> Option<&str> {
     }
     None
 }
-fn body<'a>(text: &'a str, title: &str) -> Option<(&'a str, &'a str)> {
+pub(crate) fn body<'a>(text: &'a str, title: &str) -> Option<(&'a str, &'a str)> {
     let name = unqualified(title);
     if name.is_empty() {
         return None;

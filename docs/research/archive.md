@@ -20,6 +20,8 @@ the racing driver
 /research Who was the director of The Getaway?
 I meant the 1994 film.
 /self confidence
+/research In what country is Port of Beaumont?
+/self confidence
 ```
 
 The archive gives a strong reading of Hartford. Two articles about Matt Hamilton lead to different places. After specifying the racing driver, the reader found a plausible lead in the biography. These examples require no language model or online search. Citations point to the historical text used at decision time. The current page at a linked site can differ.
@@ -51,6 +53,14 @@ The shortcut applies to the latest unresolved lookup in the same local collectio
 ```
 
 After the experiment below we added a title check for dated editions of films, books and songs. It checks up to twelve title matches before limiting the reader to three passages. It offers up to three editions and will skip a qualified answer if the reader picked an article without a title match. The table measures the original reader and ambiguity rule. It does not count any gains from the extra check or the user's reply.
+
+## Checking the kind of place
+
+The reader can find a real place in a relevant article and still answer the wrong question. In development it proposed “Texas” at 91% for the Port of Beaumont and “Pennsylvania” at 88% for Philadelphia. Both questions asked for a country.
+
+The agent now checks a proposed country or city against a second entry with that exact title. If the opening definition clearly describes another kind of place, the agent withdraws the candidate, quotes both passages and reports partial knowledge without a numeric answer score. It keeps the question open. A new lead does not inherit the confidence of the withdrawn answer.
+
+This [check](../../src/research/category.rs) recognizes a small set of English question forms and definitions. The word “state” alone is ambiguous. A U.S. state and a sovereign state have different meanings. The check skips unclear descriptions and does not resolve shared place names. The examples above are regression checks from development. The aggregate evaluation below predates this additional rule.
 
 ## Measurement
 

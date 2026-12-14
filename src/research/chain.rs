@@ -272,7 +272,10 @@ impl Chain {
                         Verdict::Supported => i == 1 && asserted(&step[0]),
                         Verdict::Conflict => i == 2,
                         Verdict::Related => i <= 1 && step.iter().all(|s| s.answer.is_none()),
-                        Verdict::Tentative | Verdict::Ambiguous | Verdict::Missing => false,
+                        Verdict::Tentative
+                        | Verdict::Ambiguous
+                        | Verdict::Missing
+                        | Verdict::Mismatch => false,
                     },
                     "invalid two-step verdict"
                 );

@@ -335,7 +335,9 @@ impl Notebook {
                 return;
             }
             Verdict::Conflict => Reason::Conflict,
-            Verdict::Related | Verdict::Tentative | Verdict::Ambiguous => Reason::Unverified,
+            Verdict::Related | Verdict::Tentative | Verdict::Ambiguous | Verdict::Mismatch => {
+                Reason::Unverified
+            }
             Verdict::Missing => Reason::NoAnswer,
         };
         self.unresolved(&f.question, f.minute, reason, Some(Confidence::finding(f)));

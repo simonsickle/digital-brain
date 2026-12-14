@@ -660,7 +660,7 @@ function showEvidence(box,f,choices=[]){
     node(box,'p','First · '+f.chain.first_question+(n?'  '+n+' ['+(k+1)+']':''),'note');
     if(f.chain.follow_up)node(box,'p','Follow-up · '+f.chain.follow_up+(f.verdict==='supported'?'  '+f.citations[0].answer+' [1]':''),'note');
  }
- node(box,'p',f.documents+(f.documents===1?' source considered · ':' sources considered · ')+f.citations.length+' quoted'+(f.public_topic?' · topic “'+f.public_topic+'”':''),'note');
+ node(box,'p',f.documents+(f.documents===1?' passage checked · ':' passages checked · ')+f.citations.length+' quoted'+(f.public_topic?' · topic “'+f.public_topic+'”':''),'note');
  for(const msg of f.notes)node(box,'p',msg,'note');
  function excerpt(el,quote,hit){
     const line=node(el,'blockquote',''),p=hit?quote.indexOf(hit):-1;
@@ -690,6 +690,10 @@ function showEvidence(box,f,choices=[]){
     if(c.indirect){node(el,'div','Linked source · follow-up needed','note');continue;}
     if(c.answer&&c.margin==null&&c.exact==null&&(c.origin==='library'||c.origin==='dbpedia')){
        node(el,'div','Direct statement · verify the source and date','note');
+       continue;
+    }
+    if(f.verdict==='mismatch'){
+       node(el,'div',i===0?'The proposed place came from this passage':'This description led me to withdraw it','note');
        continue;
     }
     if(f.verdict==='ambiguous'){
@@ -819,7 +823,7 @@ function paintResearch({brain:b,resources:r,outcome:o,assessment,focus_question}
  for(const [name,h]of skills)node($('skills'),'p',name+' · '+h.correct+' of '+h.graded+' correct · '+percentage((h.correct+1)/(h.graded+2))+' next estimate');
  const s=m.latest?.forecast;
  put('pre-answer',s?.examples?'Before the last '+(s.review?'review':'answer')+' · '+s.domain+' · '+percentage(s.probability)+' from '+s.examples+(s.examples===1?' grade.':' grades.'):'');
- put('finding-state',found?({supported:'Extracted',tentative:'Tentative lead',ambiguous:'Which subject?',conflict:'Possible conflict',missing:'No evidence',related:'Related only'})[found.verdict]:'No search yet');
+ put('finding-state',found?({supported:'Extracted',tentative:'Tentative lead',ambiguous:'Which subject?',mismatch:'Wrong kind of place',conflict:'Possible conflict',missing:'No evidence',related:'Related only'})[found.verdict]:'No search yet');
  $('finding-state').dataset.state=found?.verdict||'';
  const trail=$('paper-trail');
  trail.replaceChildren();

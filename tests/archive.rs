@@ -200,6 +200,40 @@ fn the_installed_archive_can_answer_seek_clarification_and_reread_without_a_chat
         ));
         b.notebook.validate().unwrap();
     }
+    for (question, state) in [
+        ("In what country is Port of Beaumont?", "Texas"),
+        ("In what country is Philadelphia?", "Pennsylvania"),
+    ] {
+        let mut places = Brain::default();
+        places
+            .notebook
+            .attach_library(b.notebook.library().cloned());
+        let turn = places.execute(ask(question), &model).unwrap().turn.unwrap();
+        assert_eq!(turn.source, "research");
+        let found = places.notebook.latest().unwrap();
+        assert_eq!(found.verdict, Verdict::Mismatch, "{found:#?}");
+        assert_eq!(found.citations[1].title, state);
+        assert!(
+            found
+                .citations
+                .iter()
+                .all(|s| s.answer.is_none() && s.quote.contains(state))
+        );
+        assert!(turn.reply.contains("state") && turn.reply.contains("country"));
+        assert_eq!(places.assessment().unwrap().basis, Basis::Mismatch);
+        assert!(places.assessment().unwrap().score.is_none());
+        assert!(
+            places
+                .notebook
+                .gaps()
+                .iter()
+                .any(|g| g.question == question)
+        );
+        places.notebook.validate().unwrap();
+        let mut forged = found.clone();
+        forged.citations[1].quote = format!("{state} is a country.");
+        assert!(forged.validate().is_err());
+    }
     for model in [&model as &dyn brain::cortex::Cortex, &Reflex] {
         let mut france = Brain::default();
         france
