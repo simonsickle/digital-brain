@@ -24,6 +24,8 @@ pub enum Evidence {
 pub struct Audit {
     pub route: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selection: Option<crate::choice::Selection>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub finding: Option<Box<crate::research::Finding>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub translation: Option<crate::planning::Problem>,
@@ -37,6 +39,7 @@ impl Audit {
     pub fn new(route: &str, evidence: Evidence, calls: u8) -> Self {
         Self {
             route: route.to_owned(),
+            selection: None,
             finding: None,
             translation: None,
             evidence,

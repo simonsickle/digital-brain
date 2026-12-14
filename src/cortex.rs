@@ -314,13 +314,19 @@ pub struct Chat {
     agent: ureq::Agent,
 }
 impl Chat {
-    pub fn new(endpoint: String, model: String, strict: bool) -> Result<Self> {
-        let local = endpoint
+    fn is_local(endpoint: &str) -> bool {
+        endpoint
             .strip_prefix("http://")
             .and_then(|s| s.split('/').next())
             .is_some_and(|a| {
                 matches!(a.split(':').next(), Some("localhost" | "127.0.0.1")) && !a.contains('@')
-            });
+            })
+    }
+    pub(crate) fn loopback(&self) -> bool {
+        Self::is_local(&self.endpoint)
+    }
+    pub fn new(endpoint: String, model: String, strict: bool) -> Result<Self> {
+        let local = Self::is_local(&endpoint);
         ensure!(
             local || endpoint.starts_with("https://"),
             "use HTTPS or loopback HTTP"
@@ -438,6 +444,15 @@ impl Chat {
             c.input
         );
         let mut request = json!({"model":self.model,"temperature":0.0,"max_tokens":c.effort.tokens,"messages":[{"role":"system","content":system},{"role":"user","content":input}]});
+        Self::apply_adapter(c, &mut request);
+        if self.strict {
+            request["response_format"] = json!({"type":"json_schema","json_schema":{"name":"response","strict":true,"schema":{"type":"object","additionalProperties":false,"properties":{"action":{"type":"string","enum":c.allowed},"reply":{"type":"string"}},"required":["action","reply"]}}});
+        }
+        request
+    }
+}
+impl Chat {
+    pub(crate) fn apply_adapter(c: &Context, request: &mut Value) {
         if let Some(weights) = c.adapter {
             request["lora"] = Value::Array(
                 weights
@@ -447,20 +462,18 @@ impl Chat {
                     .collect(),
             );
         }
-        if self.strict {
-            request["response_format"] = json!({"type":"json_schema","json_schema":{"name":"response","strict":true,"schema":{"type":"object","additionalProperties":false,"properties":{"action":{"type":"string","enum":c.allowed},"reply":{"type":"string"}},"required":["action","reply"]}}});
-        }
-        request
     }
-}
-impl Chat {
-    pub(crate) fn complete(&self, request: Value) -> Result<String> {
+    pub(crate) fn response(&self, request: Value) -> Result<Value> {
         let mut req = self.agent.post(&self.endpoint);
         if let Ok(key) = std::env::var("BRAIN_API_KEY") {
             req = req.header("Authorization", format!("Bearer {key}"));
         }
         let mut res = req.send_json(request).context("model unavailable")?;
         let data: Value = res.body_mut().with_config().limit(256 * 1024).read_json()?;
+        Ok(data)
+    }
+    pub(crate) fn complete(&self, request: Value) -> Result<String> {
+        let data = self.response(request)?;
         let content = data["choices"][0]["message"]["content"]
             .as_str()
             .context("missing model content")?;
@@ -472,6 +485,9 @@ impl Cortex for Chat {
         &self.model
     }
     fn infer(&self, ctx: &Context) -> Result<crate::Answer> {
+        if let Some(result) = crate::choice::infer(self, ctx) {
+            return result;
+        }
         let reviewed = ctx.effort.passes > 1 && (!ctx.autonomous || ctx.reconsidering());
         Ok(crate::Answer {
             proposal: self.propose(ctx)?,

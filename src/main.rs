@@ -333,6 +333,13 @@ fn parse(line: &str) -> Result<Command> {
         "/time" => Command::Advance {
             minutes: arg.parse()?,
         },
+        "/pick" => {
+            let mut parts = arg.split('|').map(str::trim);
+            let stem = parts.next().unwrap_or_default();
+            Command::Say {
+                text: brain::choice::question(stem, &parts.collect::<Vec<_>>())?,
+            }
+        }
         "/goal" => Command::Goal { text: arg.into() },
         "/grade" => Command::Grade {
             correct: match arg {
@@ -603,7 +610,7 @@ fn main() -> Result<()> {
         }
         Mode::Chat => {
             println!(
-                "Cortex: {} · /time MIN · /light 0..1|auto · /goal TEXT · /grade correct|wrong · /reward -1..1 · /care eat|drink|soothe|rest · /sense JSON · /scene JSON · /attend CHANNEL|auto · /imagine TEXT · /plan JSON · /prove JSON · /vocab JSON · /teach JSON · /causal JSON · /study JSON · /result JSON · /end-study · /probe MASK · /source TEXT · /reach TARGET [JSON] · /predict TARGET · /contact JSON · /report · /self [choice|learning|confidence|gaps|intent] · /know QUESTION · /read TITLE | TEXT · /research QUESTION · /pursue QUESTION · /wiki TOPIC | QUESTION · /papers TOPIC | QUESTION · /think · /rollback · /status · /inspect · /quit",
+                "Cortex: {} · /time MIN · /light 0..1|auto · /goal TEXT · /grade correct|wrong · /reward -1..1 · /care eat|drink|soothe|rest · /sense JSON · /scene JSON · /attend CHANNEL|auto · /imagine TEXT · /plan JSON · /prove JSON · /vocab JSON · /teach JSON · /causal JSON · /study JSON · /result JSON · /end-study · /probe MASK · /source TEXT · /reach TARGET [JSON] · /predict TARGET · /contact JSON · /report · /self [choice|learning|confidence|gaps|intent|curiosity] · /know QUESTION · /pick QUESTION | OPTION | OPTION · /read TITLE | TEXT · /research QUESTION · /pursue QUESTION · /dismiss QUESTION · /wiki TOPIC | QUESTION · /papers TOPIC | QUESTION · /think · /rollback · /status · /inspect · /quit",
                 session.cortex.name()
             );
             session.show(Command::Status)?;

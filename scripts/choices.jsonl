@@ -1,0 +1,4 @@
+{"op":"say","text":"Which material is the best electrical conductor at room temperature?\nA. plastic\nB. copper\nC. porcelain\nD. glass\nReply with only the correct option label."}
+{"op":"self_report","aspect":"confidence"}
+{"op":"say","text":"Think carefully. Which process transfers sunlight across empty space?\n1. conduction\n2. convection\n3. radiation\nReply with only the correct option label."}
+{"op":"self_report","aspect":"confidence"}

@@ -7,6 +7,7 @@ mod access;
 pub use access::*;
 pub mod belief;
 pub mod causal;
+pub mod choice;
 pub mod deduction;
 pub mod exact;
 mod investigation;

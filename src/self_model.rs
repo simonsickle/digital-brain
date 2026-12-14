@@ -11,6 +11,7 @@ pub enum Domain {
     Arithmetic,
     Quantitative,
     Reasoning,
+    Selection,
     Recall,
     Creative,
     Knowledge,
@@ -23,6 +24,7 @@ impl Domain {
             Self::Arithmetic => "arithmetic",
             Self::Quantitative => "quantitative",
             Self::Reasoning => "reasoning",
+            Self::Selection => "multiple choice",
             Self::Recall => "memory",
             Self::Creative => "creative",
             Self::Knowledge => "factual",
@@ -41,7 +43,9 @@ impl Domain {
             .iter()
             .filter(|w| w.bytes().any(|c| c.is_ascii_digit()))
             .count();
-        if has(&[
+        if crate::choice::recognized(question) {
+            Selection
+        } else if has(&[
             "poem", "compose", "invent", "imagine", "create", "draw", "write",
         ]) {
             Creative
@@ -136,6 +140,8 @@ pub struct Attempt {
     pub method: String,
     pub evidence: Evidence,
     pub post_answer: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selection: Option<crate::choice::Selection>,
     pub graded: Option<bool>,
 }
 
@@ -238,6 +244,7 @@ impl SelfModel {
             method: clip(&audit.route, 80),
             evidence: audit.evidence,
             post_answer: audit.confidence,
+            selection: audit.selection.clone(),
             graded: None,
         });
     }
@@ -248,6 +255,7 @@ impl SelfModel {
             a.method = clip(&audit.route, 80);
             a.evidence = audit.evidence;
             a.post_answer = audit.confidence;
+            a.selection = audit.selection.clone();
         }
     }
     pub(crate) fn grade(&mut self, correct: bool) {
@@ -286,6 +294,7 @@ impl SelfModel {
             ensure!(
                 a.question.chars().count() <= 512
                     && a.method.chars().count() <= 80
+                    && a.selection.as_ref().is_none_or(|s| s.valid())
                     && a.forecast.correct <= a.forecast.examples
                     && (0.0..=1.0).contains(&a.forecast.probability)
                     && a.post_answer.is_none_or(|v| (0.0..=1.0).contains(&v)),
@@ -527,6 +536,10 @@ impl Brain {
                         );
                     }
                 }
+            }
+            if let Some(selection) = &a.selection {
+                s.push(' ');
+                s.push_str(&selection.describe());
             }
             if let Some(ok) = a.graded {
                 s.push_str(if ok {

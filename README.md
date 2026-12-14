@@ -182,6 +182,10 @@ The optional wiring file accepts a subset of keys. For example, `{"access":{"cap
 
 For an alternative OpenAI-compatible chat endpoint set `BRAIN_ENDPOINT` to a complete HTTPS chat-completions URL or loopback HTTP URL, `BRAIN_MODEL` and optionally `BRAIN_API_KEY`. Use `--llm` and omit `--plastic`. `--plain` omits response_format but still validates JSON. A remote endpoint receives selected memories and state. The lab launcher intentionally clears these overrides for local operation. Invalid model replies or connection errors produce a visible warning and deterministic fallback.
 
+## Compare alternatives
+
+With the local model, try `/pick Think carefully. Which word is a color? | silk | red | horse` followed by `/self confidence`. The agent can rotate choices through every position, compare the scores for the same option across orders and explain whether its answer changed. A quick decision can use a single generated token. See [when to check the order](docs/research/choices.md) and [the JSON example](scripts/choices.jsonl).
+
 ## Reasoning from premises
 
 In the lab, choose **Find the missing evidence**. Or run the following three turns in chat.

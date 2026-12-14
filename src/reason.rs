@@ -119,7 +119,7 @@ impl Cortex for Router {
             {
                 return crate::planning::translate(deep, &ctx);
             }
-            if verification::quantitative(c) {
+            if verification::quantitative(c) && !crate::choice::recognized(&c.input) {
                 return verification::solve(deep, &ctx);
             }
             return deep.infer(&ctx);

@@ -26,6 +26,15 @@ pub struct Stimulus {
 }
 impl Stimulus {
     pub fn parse(text: &str) -> Self {
+        // Words inside an explicit choice exercise describe alternatives.
+        // A direct Sense event can still interrupt it with real measurements.
+        if crate::choice::recognized(text) {
+            return Self {
+                text: text.to_owned(),
+                novelty: 0.67,
+                ..Self::default()
+            };
+        }
         let w = terms(text);
         let any = |s: &str| s.split_whitespace().any(|k| w.contains(k));
         let mut s = Self {
