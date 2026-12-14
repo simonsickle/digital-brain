@@ -1,73 +1,21 @@
 use super::Trial;
-use anyhow::{Result, ensure};
+use anyhow::Result;
 use serde_json::{Value, json};
-
-const P: usize = 7;
-
-fn solve(mut matrix: [[f64; P]; P], mut vector: [f64; P]) -> Result<[f64; P]> {
-    // Positive definite Hessian with ridge regularization.
-    for i in 0..P {
-        let d = matrix[i][i];
-        ensure!(d > 1e-10, "singular calibration");
-        for v in &mut matrix[i] {
-            *v /= d;
-        }
-        vector[i] /= d;
-        for j in 0..P {
-            if i == j {
-                continue;
-            }
-            let v = matrix[j][i];
-            for k in 0..P {
-                matrix[j][k] -= v * matrix[i][k];
-            }
-            vector[j] -= v * vector[i];
-        }
-    }
-    Ok(vector)
-}
-
-fn predict(x: [f64; P], w: [f64; P]) -> f64 {
-    let z: f64 = x.iter().zip(w).map(|(a, b)| a * b).sum();
-    1. / (1. + (-z).exp())
-}
+#[path = "../common/logistic.rs"]
+mod logistic;
 
 pub(super) fn fit(rows: &mut [Trial]) -> Result<Value> {
-    let mut w = [0.; P];
-    for _ in 0..40 {
-        let mut h = [[0.; P]; P];
-        let mut g = [0.; P];
-        for i in 1..P {
-            h[i][i] = 1.;
-            g[i] = -w[i];
-        }
-        for row in rows.iter() {
-            let x = row.predictors;
-            let p = predict(x, w);
-            for i in 0..P {
-                g[i] += x[i] * (f64::from(row.correct) - p);
-                for j in 0..P {
-                    h[i][j] += x[i] * x[j] * p * (1. - p);
-                }
-            }
-        }
-        let step = solve(h, g)?;
-        for i in 0..P {
-            w[i] += step[i];
-        }
-        if step.iter().all(|x| x.abs() < 1e-10) {
-            for row in rows.iter_mut() {
-                let ceiling = if row.categories > 1 && row.predictors[2] <= 5e-6 {
-                    0.5
-                } else {
-                    0.99
-                };
-                row.score = predict(row.predictors, w).clamp(0.01, ceiling);
-            }
-            return Ok(json!({"weights":w,"development":evaluate(rows)}));
-        }
+    let data: Vec<_> = rows.iter().map(|r| (r.predictors, r.correct)).collect();
+    let w = logistic::fit(&data)?;
+    for row in rows.iter_mut() {
+        let ceiling = if row.categories > 1 && row.predictors[2] <= 5e-6 {
+            0.5
+        } else {
+            0.99
+        };
+        row.score = logistic::predict(row.predictors, w).clamp(0.01, ceiling);
     }
-    anyhow::bail!("fit did not converge")
+    Ok(json!({"weights":w,"development":evaluate(rows)}))
 }
 
 fn counts(rows: &[Trial], keep: impl Fn(&Trial) -> bool) -> Value {
@@ -111,7 +59,7 @@ mod tests {
                 correct: i < 10,
                 baseline: false,
                 score: 0.5,
-                predictors: [1.; P],
+                predictors: [1.; 7],
             })
             .collect();
         let result = fit(&mut rows).unwrap();

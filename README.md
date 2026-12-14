@@ -75,6 +75,8 @@ echo '{"title":"Observatory log","text":"The telescope was built in Marseille in
 target/release/brain find .local/observatory.idx "Where was the telescope built?" --limit 1
 ```
 
+With `scripts/library.sh` installed, compare `brain find .local/references/dbpedia.idx "Where was Marie Curie born?"` with the same command plus `--question`. The second form [combines article names with word matches](docs/research/passage-ranking.md). A document score controls reading order. It cannot establish a fact.
+
 ## Remember who said it
 
 Try `target/release/brain run < scripts/personal.jsonl`. Jo and Kai use the same words for different dogs. After a simulated night the agent answers each person from their own statements. A third speaker gets an explicit gap. In a single conversation try the following.

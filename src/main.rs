@@ -106,6 +106,9 @@ enum Mode {
         /// Look up a name instead of ranking passages by word relevance
         #[arg(long)]
         title: bool,
+        /// Combine title and word search for a natural language question
+        #[arg(long, conflicts_with = "title")]
+        question: bool,
     },
     /// Autonomous cycles without user messages
     Live {
@@ -762,9 +765,15 @@ fn main() -> Result<()> {
             query,
             limit,
             title,
+            question,
         } => {
             let library = Library::open(&index)?;
-            if title {
+            if question {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&library.passages(&query, limit)?)?
+                );
+            } else if title {
                 println!(
                     "{}",
                     serde_json::to_string_pretty(&library.titles(&query, limit)?)?

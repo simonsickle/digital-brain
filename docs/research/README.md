@@ -12,6 +12,8 @@ The research question is which changes let this agent use information more accur
 
 [Searching a local reference library](library.md) measures ranked retrieval over 4.6 million articles with separate relevance judgments.
 
+[Finding a passage that could answer the question](passage-ranking.md) measures how often the first three passages mention an accepted answer.
+
 [Following a reference](connections.md) measures when a mention in one source can help locate a second passage.
 
 [Exact operations](operations.md) demonstrates Unicode text tasks, Boolean evaluation, delimiter completion and navigation without inference.

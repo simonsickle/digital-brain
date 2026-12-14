@@ -1,9 +1,13 @@
 //! Local reference collection with a compact, read-only inverted index.
 //! The directory of offsets lives in memory. Text and posting lists stay on disk.
 mod build;
+mod ranking;
 mod retrieval;
+mod subject;
 mod titles;
+pub use ranking::{FEATURES, Passage, WEIGHTS};
 pub use retrieval::Match;
+pub use subject::subject;
 
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};

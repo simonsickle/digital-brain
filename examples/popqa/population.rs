@@ -177,6 +177,9 @@ fn mentions(s: &str, aliases: &BTreeSet<String>) -> bool {
     })
 }
 impl Case {
+    pub fn mentions_answer(&self, text: &str) -> bool {
+        mentions(text, &self.aliases)
+    }
     pub fn trial(&self, index: usize, model: &dyn Cortex, profile: Profile) -> Result<Trial> {
         let mut agent = Brain::default();
         let cmd = Command::Say {

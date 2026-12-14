@@ -2,6 +2,10 @@
 //! both against a separate sample. No labels enter the model context.
 #[path = "popqa/comparison.rs"]
 mod comparison;
+#[path = "common/logistic.rs"]
+mod logistic;
+#[path = "popqa/passages.rs"]
+mod passages;
 #[path = "popqa/population.rs"]
 mod population;
 #[path = "popqa/stats.rs"]
@@ -23,6 +27,20 @@ struct Args {
 
 #[derive(Subcommand)]
 enum Task {
+    /// Rank local references before looking at the answer aliases.
+    Passages {
+        index: PathBuf,
+        tsv: PathBuf,
+        start: usize,
+        count: usize,
+    },
+    /// Fit the passage ranker, excluding questions that contain an alias.
+    TrainRanker { development: PathBuf },
+    /// Compare name, word, and fitted ranking on disjoint subjects.
+    TestRanker {
+        development: PathBuf,
+        evaluation: PathBuf,
+    },
     /// Run a fixed slice with a local model. Redirect stdout to a file.
     Collect {
         tsv: PathBuf,
@@ -81,6 +99,34 @@ fn collect(cases: &[population::Case], start: usize, count: usize, profile: Prof
 }
 fn main() -> Result<()> {
     match Args::parse().task {
+        Task::Passages {
+            index,
+            tsv,
+            start,
+            count,
+        } => {
+            let cases = population::population(&fs::read_to_string(tsv)?)?;
+            ensure!(
+                count > 0 && start.saturating_add(count) <= cases.len(),
+                "invalid passage sample"
+            );
+            passages::collect(&index, &cases, start, count)?;
+        }
+        Task::TrainRanker { development } => {
+            let data = passages::load(&development)?;
+            println!("{}", serde_json::to_string_pretty(&passages::fit(&data)?)?);
+        }
+        Task::TestRanker {
+            development,
+            evaluation,
+        } => {
+            let train = passages::load(&development)?;
+            let test = passages::load(&evaluation)?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&passages::evaluate(&train, &test)?)?
+            );
+        }
         Task::Collect {
             tsv,
             start,
