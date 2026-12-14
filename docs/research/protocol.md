@@ -174,3 +174,22 @@ Frozen SHA-256 digests follow. Dataset file digests are pinned in the script.
 * `src/affect.rs` — `2785fd39d670b609488b9521dd29d02a652c300a14b681dcb4e8bb579aedbfa0`
 * `scripts/tone.sh` — `8890c638f40389a4acf5562a5f5051e4ce2dd96fefa251ff6b880032c8c93627`
 * Fitted weights including output temperature — `84adc434724239cc431d1108e99954d6e65af8c34f3d0ced12d67cb6b1ffea4d`
+
+## Literal reasoning through the offline interface
+
+Use five tasks from [Suzgun et al., BIG-Bench Hard](https://github.com/suzgunmirac/BIG-Bench-Hard/tree/9ee07bd481feebf959a6b59d61ea57bdcf30964d/bbh) at revision `9ee07bd481feebf959a6b59d61ea57bdcf30964d`. The selected files cover Boolean expressions, bracket completion, multi-step arithmetic, navigation and word sorting. These tasks have fixed, public input formats. The first five examples of each task are for parser development. Reserve zero-based rows 5 through 249 of each for a final comparison. Report every row including any missed parse, interrupt, missing turn or execution error. The total evaluation set is 1,225 questions.
+
+Use [the offline executable at 6fe16a8](https://github.com/simonsickle/digital-brain/commit/6fe16a8) as the baseline. The treatment adds deterministic operations and accepts a trailing blank equals sign on an explicit arithmetic expression. Both receive one ordinary Say command per fresh process with the original input. Use no model, prior state, argument indicating task identity, task-specific instructions, hints, grades or training. Compare trimmed replies to trimmed reference answers, case and internal whitespace intact. Record the source, exact-route count, wrong exact answers, calls, failures, gains and losses. Grade both binaries with the same scorer. This is a test of deterministic tools in the ordinary path on known formats. No claim about unassisted language models or general intelligence follows from it.
+
+Check the components independently. Simulate 512 paths using Cartesian unit vectors. Enumerate 4,680 delimiter prefixes of length one through four and search for a completing suffix with an independent string reduction. Compare truth values to native Rust Boolean operations, including nested negation and malformed expressions. Check grapheme clusters, normalization, repeated letters, stable sorting, malformed ordinals and the distinction between quoted content and sensory alarms.
+
+File SHA-256 digests follow.
+
+* `boolean_expressions.json` — `ea6c754ec005e2d3f2d085d349a740f593b5764f32ea4638ffed4cfc0061b12a`
+* `dyck_languages.json` — `3f9badedf15c2be1ce53d94fdf016299bb30ba231ef087ab9f51a7ed6d0bdc25`
+* `multistep_arithmetic_two.json` — `c9d5a6433c9b78256422a15c78463949c8bec8d85607aa28b52d7234ad4a8595`
+* `navigate.json` — `b7944dfd3c81da5c4815bd75b00d6fa3c64140823498e78ed496f4c3d36f7f0d`
+* `word_sorting.json` — `2a6132d2c99f00d0d2eb1113ac6b4a918bd969d863c48749210d969713db8d43`
+* Baseline executable — `b33790440cb7ea6aba358fd1019ad826cee82f9e554173f7628f7f17e7ed6035`
+* `examples/operations.rs` — `240fadd432709cc0317a3d63d3c243235f996ef57907c87b685133c14085189f`
+* Result of `LC_ALL=C sha256sum src/operations.rs src/operations/*.rs src/{affect,deduction,exact,reason,self_model}.rs | sha256sum` in Bash — `5f19cfd976ada22d0cc9ad66bbf64be226f31c0c2355ee8ba77dc33e602178ca`

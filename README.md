@@ -198,6 +198,10 @@ With the local model, try `/pick Think carefully. Which word is a color? | silk 
 
 With both local models running, `target/release/brain --cascade --plastic repl` lets the fast model handle clear-cut choices on its own. Close scores trigger a fresh check by the larger model. `/self confidence` tells you whether the answer changed. See [how the agent decides to ask for help](docs/research/choices.md#asking-a-second-model).
 
+## Exact operations in conversation
+
+Try “Write the word human backwards.”, “How many r's are in strawberry?” or “Do I return to the start? Take 2 steps. Turn around. Take 2 steps.” The agent checks these in Rust without waiting for a model. Read the [examples, assumptions and offline comparison](docs/research/operations.md).
+
 ## Reasoning from premises
 
 In the lab, choose **Find the missing evidence**. Or run the following three turns in chat.

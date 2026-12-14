@@ -349,6 +349,9 @@ fn schedule(text: &str) -> Option<Deduction> {
 }
 
 pub(crate) fn from_text(input: &str) -> Option<Deduction> {
+    if let Some(answer) = crate::operations::solve(input) {
+        return Some(answer);
+    }
     if let Some(d) = crate::belief::solve_text(input, crate::belief::PerspectiveMode::Witnesses) {
         return Some(d);
     }

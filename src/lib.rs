@@ -16,6 +16,7 @@ mod investigation;
 pub use investigation::Investigation;
 pub mod live;
 pub mod motor;
+pub mod operations;
 pub mod ordering;
 pub mod planning;
 pub mod probes;

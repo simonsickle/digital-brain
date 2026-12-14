@@ -94,6 +94,10 @@ impl Cortex for Router {
         if let Some(answer) = Self::formal(c) {
             match answer.audit.route.as_str() {
                 "causal_text" => "causal_text",
+                "text" => "text",
+                "boolean" => "boolean",
+                "brackets" => "brackets",
+                "walk" => "walk",
                 "schedule" => "schedule",
                 "order" => "order",
                 "ranking" => "ranking",

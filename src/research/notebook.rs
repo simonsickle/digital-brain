@@ -318,9 +318,12 @@ impl Notebook {
             {
                 return;
             }
+            // A quotation inside a task is part of that conversation.
+            // Do not let it become independent evidence after compaction.
+            use crate::self_model::Domain;
             if matches!(
-                crate::self_model::Domain::of(text),
-                crate::self_model::Domain::Knowledge | crate::self_model::Domain::Creative
+                Domain::of(text),
+                Domain::Knowledge | Domain::Creative | Domain::Text | Domain::Selection
             ) {
                 return;
             }

@@ -344,6 +344,16 @@ pub(crate) fn direct(input: &str) -> Option<Calculation> {
     {
         return None;
     }
+    if text.starts_with("solve for x:") && !expression.contains('x') {
+        return None;
+    }
+    // A trailing blank equals sign is also a request to finish arithmetic.
+    // Unknowns and equalities still have to parse as complete equations.
+    let expression = expression
+        .trim_end()
+        .strip_suffix('=')
+        .filter(|v| !v.contains(['=', 'x', 'X']))
+        .unwrap_or(expression);
     let result = evaluate(expression).ok()?;
     (result.operations > 0 || result.equation).then_some(result)
 }

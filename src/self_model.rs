@@ -13,6 +13,7 @@ pub enum Domain {
     Reasoning,
     Selection,
     Recall,
+    Text,
     Creative,
     Knowledge,
     Conversation,
@@ -26,6 +27,7 @@ impl Domain {
             Self::Reasoning => "reasoning",
             Self::Selection => "multiple choice",
             Self::Recall => "memory",
+            Self::Text => "literal text",
             Self::Creative => "creative",
             Self::Knowledge => "factual",
             Self::Conversation => "conversational",
@@ -45,7 +47,9 @@ impl Domain {
             .count();
         if crate::choice::recognized(question) {
             Selection
-        } else if lower.starts_with("causal:") {
+        } else if crate::operations::literal_task(question) {
+            Text
+        } else if lower.starts_with("causal:") || crate::operations::reasoning_task(question) {
             Reasoning
         } else if has(&[
             "poem", "compose", "invent", "imagine", "create", "draw", "write",

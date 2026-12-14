@@ -308,3 +308,23 @@ fn capacity_sleep_and_invalid_commands_have_no_side_effects() {
     assert!(b.notebook.latest().is_none() && b.notebook.goals().len() == 8);
     b.notebook.validate().unwrap();
 }
+
+#[test]
+fn an_operand_is_not_evidence_even_after_sleep() {
+    for compact in [false, true] {
+        let mut b = Brain::default();
+        let task = r#"Reverse the text "The green atlas is in Warsaw.""#;
+        b.execute(ask(task), &Reflex).unwrap();
+        if compact {
+            b.memory.consolidate(b.body.minute);
+        }
+        let result = search(&mut b, "Where is the green atlas?");
+        assert_eq!(result.verdict, Verdict::Missing);
+        assert!(result.citations.is_empty());
+        b.execute(ask("The green atlas is in Basel."), &Reflex)
+            .unwrap();
+        let result = search(&mut b, "Where is the green atlas?");
+        assert_eq!(result.citations.len(), 1);
+        assert!(result.citations[0].quote.contains("Basel"));
+    }
+}

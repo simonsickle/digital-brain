@@ -33,9 +33,9 @@ pub struct Stimulus {
 }
 impl Stimulus {
     pub fn parse(text: &str) -> Self {
-        // Words inside an explicit choice exercise describe alternatives.
+        // Literal strings and presented choices are data for a task.
         // A direct Sense event can still interrupt it with real measurements.
-        if crate::choice::recognized(text) {
+        if crate::choice::recognized(text) || crate::operations::literal_task(text) {
             return Self {
                 text: text.to_owned(),
                 novelty: 0.67,
