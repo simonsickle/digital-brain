@@ -118,6 +118,11 @@ footer{padding:20px 0 30px;color:var(--muted);font-size:12px}
 .axis i{position:absolute;top:50%;transform:translate(-50%,-50%);width:10px;height:10px;background:var(--green);border:1px solid white;border-radius:50%;z-index:1}
 .position:last-child{font-weight:700;color:var(--green)}
 .position:last-child i{width:13px;height:13px}
+#speech-control{margin-top:10px}
+#speech-control label{display:flex;gap:7px;align-items:center;font-weight:600;font-size:13px}
+#speech-control input{margin:0;accent-color:var(--green);width:16px;height:16px}
+#speech-state{font-size:12px;color:var(--green)}
+#log .waiting{color:var(--muted);font-style:italic}
 </style>
 <header><div><h1><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true" fill="none" stroke="#a7e3c9" stroke-width="1.7"><circle cx="18" cy="18" r="16"/><path d="M2 18h7l4-7 5 15 5-20 3 12h8"/></svg>Brain lab</h1><span id="backend" class="tag">Connecting</span></div></header>
 <main>
@@ -144,6 +149,9 @@ footer{padding:20px 0 30px;color:var(--muted);font-size:12px}
 <div class="controls" id="stimuli"></div>
 <input type="file" id="upload" hidden accept="image/png,image/jpeg,audio/wav,.ppm">
 <div class="controls" style="margin-top:9px"><button id="observe">Image or WAV</button><button id="think">Think</button><button id="auto">▶ Run freely</button></div>
+<div id="speech-control" hidden>
+<div class="row"><label><input type="checkbox" id="live" checked>Live reactions</label><span id="speech-state" role="status"></span></div>
+<p id="live-details" class="note"></p></div>
 <div id="log" role="log" aria-live="polite"><p class="note">Send a message or try a stimulus above. Each turn advances the simulation by one minute.</p></div>
 <form id="chat"><input id="text" required maxlength="1200" placeholder="Say something…" aria-label="Message" autocomplete="off"><button class="primary">Send ↑</button></form>
 <div id="feedback" class="controls"><small>Last action</small><span id="action"></span><button data-reward="1">Reward</button><button data-reward="-1">Discourage</button></div>
@@ -247,7 +255,7 @@ footer{padding:20px 0 30px;color:var(--muted);font-size:12px}
 const $=id=>document.getElementById(id), put=(id,x)=>$(id).textContent=x;
 function node(parent,tag,text,cls){let n=document.createElement(tag);n.textContent=text;n.className=cls||'';parent.append(n);return n}
 const time=m=>[Math.floor(m/60)%24,m%60].map(x=>String(x).padStart(2,'0')).join(':');
-function log(title,text,cls){let n=node($('log'),'div','',cls||'item');if(title)node(n,'small',title);n.append(document.createTextNode(text));while($('log').children.length>70)$('log').firstChild.remove();$('log').scrollTop=$('log').scrollHeight}
+function log(title,text,cls){let n=node($('log'),'div','',cls||'item');if(title)node(n,'small',title);n.append(document.createTextNode(text));while($('log').children.length>70)$('log').firstChild.remove();$('log').scrollTop=$('log').scrollHeight;return n}
 function gauges(id,obj,color){put(id,'');for(let [key,value] of Object.entries(obj)){let g=node($(id),'div','','gauge');node(g,'span',key.charAt(0).toUpperCase()+key.slice(1));let f=node(node(g,'div','','track'),'div','','fill');f.style.width=(Math.abs(value)*100)+'%';f.style.background=value<0?'#b35132':color;node(g,'span',Math.round(value*100)+'%')}}
 function metrics(id,obj){put(id,'');for(let [k,v] of Object.entries(obj)){let d=node($(id),'div','','metric');node(d,'small',k);node(d,'b',v)}}
 function forecast(rows){
@@ -390,9 +398,15 @@ function renderStory(story){
 }
 $('view-item').onchange=()=>renderStory(state.brain.story);
 for(const b of document.querySelectorAll('[data-witness]'))b.onclick=()=>send({op:'say',text:'Story: Mara entered the studio. Leon entered the studio. The key is in the bowl. '+(b.dataset.witness==='no'?'Mara left the studio. ':'')+'Leon moved the key to the desk.'});
+function dataPending(o){return o.turn?.source==='pending'}
 function renderAudit({brain:b,outcome:o},cmd){
  const m=b.monitor;
  const a=m.pending||o.turn?.audit;
+ if(!a && (dataPending(o)||cmd.op==='updates')){
+    put('evidence',dataPending(o)?'Pending':'No grade');
+    put('method',dataPending(o)?'The language model is working.':'No completed answer is eligible for a grade.');
+    put('checks','');put('confidence','');
+ }
  if(a){
     put('evidence',a.evidence.replaceAll('_',' '));
     $('evidence').classList.toggle('gradeoffer',['insufficient','disagreement','fallback'].includes(a.evidence));
@@ -428,16 +442,31 @@ $('puzzle').onclick=()=>send({op:'plan',problem:{start:['garden'],goal:['observa
  {name:'Walk to the observatory',requires:['library'],add:['observatory'],remove:['library'],cost:3}
 ]}});
 
-let busy=false,state,running=false;
-async function send(command){
- if(busy)return;busy=true;put('alert','');
- const controls=document.querySelectorAll('button,select');controls.forEach(n=>n.disabled=true);
- put('backend','Processing…');
- try{
- const media=command.op=='observe';
- const data=await (await fetch(media?'/observe':'/step',{method:'POST',headers:{'Content-Type':media?'application/octet-stream':'application/json'},body:media?command.file:JSON.stringify(command)})).json();
- if(data.error)throw Error(data.error);
+let busy=false,state,running=false,polling,pollTimer;
+const waiting=new Map();
+function updateMode(){
+ const n=state?.speech.waiting||0;
+ $('live').disabled=busy||n>0;
+ put('speech-state',n?n+' response'+(n===1?'':'s')+' pending':'Ready');
+ put('live-details',$('live').checked?'Local decisions are immediate. You can interrupt while the model responds.':'The model may choose an allowed action. Each turn waits for the response.');
+}
+$('live').onchange=updateMode;
+function paint(data,command){
  const {brain:b,outcome:o,backend}=data;state=data;
+ $('speech-control').hidden=!data.speech.enabled;
+ for(const done of data.speech.completed){
+   const item=waiting.get(done.id);
+   const label=done.error?'Speech failed':done.source+(done.gradable?' · answer':' · speech');
+   if(item?.isConnected){
+      item.className='item';
+      item.replaceChildren();
+      node(item,'small',label);
+      item.append(document.createTextNode(done.error||done.reply));
+   }else log(label,done.error||done.reply);
+   waiting.delete(done.id);
+ }
+ if(!data.speech.waiting)waiting.clear();
+ updateMode();
  const d=b.body,m=b.memory,a=b.affect;
  renderAccess(data);
  renderAudit(data,command);
@@ -463,7 +492,21 @@ async function send(command){
  put('clock','D'+(1+Math.floor(d.minute/1440))+' · '+time(d.minute));put('stage',d.stage=='Awake'?'Awake':d.stage.toUpperCase());
  $('light').value=d.light_override??'';
  put('turns',b.turns+' turns');put('action',b.last_action||'—');
- if(o.turn){let t=o.turn;if(command.op!='think')log('Input',command.text||command.stimulus?.text||t.context?.input||'Sensor input','item user');log(t.source+' · '+t.action,t.reply||(t.source=='access gate'?'Input below the access threshold.':'Asleep. Input filtered.'));put('context',JSON.stringify(t,null,2));put('policy',t.context?'Reflex · '+t.reflex.kind+' / '+t.decision.gate+' / budget '+t.context.effort.passes+' pass'+(t.context.effort.passes>1?'es':'')+' · '+t.context.effort.tokens+' tokens':(t.source=='access gate'?'Reflex · '+t.reflex.kind+' / no shared content':'Sleep gate closed'));if(t.warning)put('alert',t.warning)}
+ if(o.turn){
+    const t=o.turn;
+    if(command.op!='think')log('Input',command.text||command.stimulus?.text||t.context?.input||'Sensor input','item user');
+    if(data.ticket){
+       const line=log('Local action · '+t.action,'Forming a response…','item waiting');
+       waiting.set(data.ticket,line);
+    }else if(data.skipped){
+       log('Local action · '+t.action,'The language queue is full. This response was skipped.');
+    }else{
+       log(t.source+' · '+t.action,t.reply||(t.source=='access gate'?'Input below the access threshold.':'Asleep. Input filtered.'));
+    }
+    put('context',JSON.stringify(t,null,2));
+    put('policy',t.context?'Reflex · '+t.reflex.kind+' / '+t.decision.gate+' / budget '+t.context.effort.passes+' pass'+(t.context.effort.passes>1?'es':'')+' · '+t.context.effort.tokens+' tokens':(t.source=='access gate'?'Reflex · '+t.reflex.kind+' / no shared content':'Sleep gate closed'));
+    if(t.warning)put('alert',t.warning);
+ }
  if(o.transitions.length)log('',o.transitions.map(t=>time(t.minute)+' '+t.stage).join(' · '),'note');
  if(command.op==='feedback')log('','Feedback recorded · prediction error '+b.learning.reward_error.toFixed(2),'note');
  if(command.op==='say')$('text').value='';
@@ -489,8 +532,49 @@ async function send(command){
  for(let w of [...x.works].reverse())node($('works'),'p',w,'item');
  put('family',JSON.stringify(x.descendants,null,2));
  put('raw',JSON.stringify(b,null,2));forecast(data.forecast);
+}
+function unlock(){
+ document.querySelectorAll('button,select').forEach(n=>n.disabled=false);
+ $('revert').disabled=!state?.brain.agency.adapter.previous;
+ put('backend',state?'Cortex · '+state.backend:'Disconnected');
+ document.querySelectorAll('[data-reward]').forEach(n=>n.disabled=!state?.brain.last_action);
+ document.querySelectorAll('[data-care],#imagine,#compare,#shuffle,#puzzle').forEach(n=>n.disabled=state?.brain.body.stage!='Awake');
+ document.querySelectorAll('[data-grade]').forEach(n=>n.disabled=!state?.brain.monitor.pending);
+ $('reach').disabled=!state||state.brain.body.stage!='Awake'||!!state.brain.motor.pending;
+ updateMode();
+}
+function pollSoon(){
+ clearTimeout(pollTimer);
+ if(!state?.speech.waiting||busy)return;
+ pollTimer=setTimeout(()=>{
+   if(!busy)polling=collect();
+ },160);
+}
+async function collect(){
+ try{
+    const data=await (await fetch('/updates',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})).json();
+    if(data.error)throw Error(data.error);
+    if(data.brain)paint(data,{op:'updates'});
+    else if(!data.waiting)state.speech.waiting=0;
+    if(!busy){unlock();pollSoon()}
  }catch(e){put('alert',e.message);running=false;put('auto','▶ Run freely')}
- finally{busy=false;controls.forEach(n=>n.disabled=false);$('revert').disabled=!state?.brain.agency.adapter.previous;put('backend',state?'Cortex · '+state.backend:'Disconnected');document.querySelectorAll('[data-reward]').forEach(n=>n.disabled=!state?.brain.last_action);document.querySelectorAll('[data-care],#imagine,#compare,#shuffle,#puzzle').forEach(n=>n.disabled=state?.brain.body.stage!='Awake');document.querySelectorAll('[data-grade]').forEach(n=>n.disabled=!state?.brain.monitor.pending);$('reach').disabled=!state||state.brain.body.stage!='Awake'||!!state.brain.motor.pending}
+ finally{polling=null}
+}
+async function send(command){
+ if(busy)return;
+ busy=true;clearTimeout(pollTimer);put('alert','');
+ document.querySelectorAll('button,select,#live').forEach(n=>n.disabled=true);
+ put('backend','Processing…');
+ try{
+    if(polling)await polling;
+    const media=command.op=='observe';
+    const live=$('live').checked;
+    const url=media?(live?'/live/observe':'/observe'):(live?'/live':'/step');
+    const data=await (await fetch(url,{method:'POST',headers:{'Content-Type':media?'application/octet-stream':'application/json'},body:media?command.file:JSON.stringify(command)})).json();
+    if(data.error)throw Error(data.error);
+    paint(data,command);
+ }catch(e){put('alert',e.message);running=false;put('auto','▶ Run freely')}
+ finally{busy=false;unlock();pollSoon()}
 }
 for(const [title,stimulus] of Object.entries({'Alarm':{text:'A loud bell startled me.',cue:'bell',threat:.92,senses:{sound:1}},'Bell alone':{text:'I hear the bell.',cue:'bell',senses:{sound:.35}},'Comfort':{text:'We are safe now. I am here with you.',social:1,speaker:'friend'},'Loss':{text:'I lost someone close to me.',loss:1},'Awkward':{text:'That joke landed badly. People winced.',embarrassment:.93,social:-.7},'Create':{text:'Compose a short poem about the sky.'},'Success':{text:'We solved the puzzle!',reward:1,cue:'puzzle'}}))node($('stimuli'),'button',title).onclick=()=>send({op:'sense',stimulus});
 for(let b of document.querySelectorAll('[data-time]'))b.onclick=()=>send({op:'advance',minutes:+b.dataset.time});
@@ -506,7 +590,7 @@ $('think').onclick=()=>send({op:'think'});
 let timer;
 async function cycle(){
  if(!running)return;
- if(!busy){await send({op:'think'});if(running)await send({op:'advance',minutes:14})}
+ if(!busy&&!state?.speech.waiting){await send({op:'think'});if(running)await send({op:'advance',minutes:14})}
  if(running)timer=setTimeout(cycle,2000)
 }
 $('auto').onclick=()=>{running=!running;clearTimeout(timer);put('auto',running?'Ⅱ Pause':'▶ Run freely');if(running)cycle()};

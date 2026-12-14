@@ -10,7 +10,7 @@ pub fn calculate(text: &str) -> Option<i128> {
     exact::direct(text)?.result.parse().ok()
 }
 pub struct Router {
-    pub fast: Box<dyn Cortex>,
+    pub fast: Box<dyn Cortex + Sync>,
     pub deep: Option<Chat>,
 }
 impl Router {

@@ -2,9 +2,8 @@
 use super::{Session, save};
 use anyhow::{Result, ensure};
 use brain::{
-    Audit, Command, Evidence, Monitor, Stimulus,
-    cortex::{Context, Reflex},
-    reason::Router,
+    Command, Stimulus,
+    live::{Live, Request, Speech},
 };
 use serde_json::{Value, json};
 use std::{
@@ -68,37 +67,24 @@ pub fn run(session: Session, llm: bool, idle_ms: Option<u64>) -> Result<()> {
         cortex,
         path,
     } = session;
-    let (tx, rx) = mpsc::sync_channel::<(usize, Context, Monitor)>(2);
-    let (results, completed) = mpsc::channel::<(usize, Audit)>();
-    let mut latest = 0;
-    let offline = Router {
-        fast: Box::new(Reflex),
-        deep: None,
-    };
-    // Only the most recent synchronous request remains eligible for a grade.
-    let merge = |latest: usize, monitor: &mut Monitor| {
-        for (id, audit) in completed.try_iter() {
-            if id == latest {
-                monitor.record(audit);
-            }
-        }
-    };
+    let (tx, rx) = mpsc::sync_channel::<(usize, Request)>(2);
+    let (results, completed) = mpsc::channel::<Speech>();
+    let mut live = Live::default();
     let worker = thread::spawn(move || -> Result<()> {
-        for (id, ctx, mut monitor) in rx {
-            let speech = match cortex
-                .infer(&ctx)
-                .and_then(|a| Ok((a.proposal.checked(&ctx)?, a.audit)))
-            {
-                Ok((p, mut audit)) => {
-                    if !ctx.autonomous {
-                        audit = monitor.record(audit);
-                        let _ = results.send((id, audit.clone()));
-                    }
-                    json!({"id":id,"phase":"speech","source":cortex.answered_by(&ctx, &audit),"reply":p.reply,"audit":audit})
+        for (id, request) in rx {
+            let event = match request.speak(&*cortex) {
+                Ok(speech) => {
+                    let mut event = serde_json::to_value(&speech)?;
+                    event["id"] = json!(id);
+                    event["phase"] = json!("speech");
+                    // Enqueue before publishing, so a grade sent immediately
+                    // on receipt of the line sees the completed answer.
+                    let _ = results.send(speech);
+                    event
                 }
                 Err(e) => json!({"id":id,"phase":"speech","error":format!("{e:#}")}),
             };
-            emit(speech)?;
+            emit(event)?;
         }
         Ok(())
     });
@@ -129,10 +115,11 @@ pub fn run(session: Session, llm: bool, idle_ms: Option<u64>) -> Result<()> {
             let ns = start.elapsed().as_nanos() as u64;
             emit(json!({"id":id,"phase":"reflex","decision":decision,"elapsed_ns":ns}))?;
         }
-        merge(latest, &mut brain.monitor);
-        let unresolved = brain.monitor.unresolved;
-        let out = match brain.execute(command, &offline) {
-            Ok(out) => out,
+        for speech in completed.try_iter() {
+            live.receive(&mut brain, speech);
+        }
+        let (out, request) = match live.step(&mut brain, command, llm) {
+            Ok(step) => step,
             Err(e) => {
                 emit(json!({"id":id,"error":e.to_string()}))?;
                 continue;
@@ -140,38 +127,13 @@ pub fn run(session: Session, llm: bool, idle_ms: Option<u64>) -> Result<()> {
         };
         if let Some(turn) = out.turn {
             let ns = start.elapsed().as_nanos() as u64;
-            let deferred = llm
-                && turn.context.is_some()
-                && !turn.audit.as_ref().is_some_and(|a| {
-                    a.evidence == Evidence::Exact
-                        || matches!(
-                            a.route.as_str(),
-                            "inquiry" | "recheck" | "story" | "perspective"
-                        )
-                });
-            if turn.context.as_ref().is_some_and(|c| !c.autonomous) {
-                latest = id;
-                if deferred {
-                    brain.monitor.pending = None;
-                    brain.monitor.unresolved = unresolved;
-                }
-            }
-            let reply = if deferred { "" } else { &turn.reply };
-            let audit = if deferred { None } else { turn.audit };
             emit(
-                json!({"id":id,"phase":"limbic","elapsed_ns":ns,"action":turn.action,"policy":turn.decision,"feeling":brain.affect.dominant(),"perspective":brain.experience.tone(),"autonomous":turn.context.as_ref().is_some_and(|c|c.autonomous),"stage":brain.body.stage,"reply":reply,"audit":audit}),
+                json!({"id":id,"phase":"limbic","elapsed_ns":ns,"action":turn.action,"policy":turn.decision,"feeling":brain.affect.dominant(),"perspective":brain.experience.tone(),"autonomous":turn.context.as_ref().is_some_and(|c|c.autonomous),"stage":brain.body.stage,"reply":turn.reply,"audit":turn.audit}),
             )?;
-            if deferred && let Some(mut ctx) = turn.context {
-                // No invented conversation history. Speech is an asynchronous readout only.
-                if !ctx.autonomous
-                    && let Some(last) = brain.memory.working.last_mut()
-                {
-                    last.reply.clear();
-                }
-                ctx.allowed = vec![turn.action];
-                if tx.try_send((id, ctx, brain.monitor.clone())).is_err() {
-                    emit(json!({"id":id,"phase":"speech","skipped":"model backlog"}))?;
-                }
+            if let Some(request) = request
+                && tx.try_send((id, request)).is_err()
+            {
+                emit(json!({"id":id,"phase":"speech","skipped":"model backlog"}))?;
             }
         } else {
             emit(
@@ -183,7 +145,9 @@ pub fn run(session: Session, llm: bool, idle_ms: Option<u64>) -> Result<()> {
     let finished = worker
         .join()
         .map_err(|_| anyhow::anyhow!("speech worker stopped"))?;
-    merge(latest, &mut brain.monitor);
+    for speech in completed.try_iter() {
+        live.receive(&mut brain, speech);
+    }
     if let Some(path) = path {
         save(&brain, &path)?;
     }

@@ -8,6 +8,7 @@ pub use access::*;
 pub mod belief;
 pub mod deduction;
 pub mod exact;
+pub mod live;
 pub mod motor;
 pub mod ordering;
 pub mod planning;
@@ -204,6 +205,16 @@ pub enum Command {
     Rollback,
 }
 impl Command {
+    pub fn read_only(&self) -> bool {
+        matches!(
+            self,
+            Self::Probe { .. }
+                | Self::Source { .. }
+                | Self::Report
+                | Self::Status
+                | Self::Plan { .. }
+        ) || matches!(self,Self::Say{text} if Self::asks_for_report(text) || Self::source_question(text).is_some())
+    }
     pub fn source_question(text: &str) -> Option<&str> {
         let line = text.trim().trim_end_matches('?');
         for prefix in [
@@ -608,10 +619,17 @@ impl Brain {
 }
 
 fn resolve(cortex: &dyn Cortex, context: &Context) -> (Proposal, String, Option<String>, Audit) {
-    match cortex
-        .infer(context)
-        .and_then(|a| Ok((a.proposal.checked(context)?, a.audit)))
-    {
+    match cortex.infer(context).and_then(|a| {
+        if a.audit.evidence == Evidence::Deferred {
+            ensure!(
+                a.proposal.action == context.preferred && a.proposal.reply.is_empty(),
+                "invalid deferred action"
+            );
+            Ok((a.proposal, a.audit))
+        } else {
+            Ok((a.proposal.checked(context)?, a.audit))
+        }
+    }) {
         Ok((p, audit)) => (
             p,
             cortex.answered_by(context, &audit).to_owned(),

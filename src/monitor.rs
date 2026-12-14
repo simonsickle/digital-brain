@@ -16,6 +16,8 @@ pub enum Evidence {
     Unchecked,
     Insufficient,
     Fallback,
+    /// The action is committed but no speech has been produced yet.
+    Deferred,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Audit {
@@ -93,6 +95,12 @@ pub struct Monitor {
 }
 impl Monitor {
     pub fn record(&mut self, mut audit: Audit) -> Audit {
+        if audit.evidence == Evidence::Deferred {
+            self.pending = None;
+            self.review = None;
+            self.last_grade = None;
+            return audit;
+        }
         if let Some(r) = self.history.get(&audit.key()) {
             audit.confidence = Some(r.estimate());
             audit.observations = r.graded;
@@ -101,6 +109,48 @@ impl Monitor {
         self.review = None;
         self.last_grade = None;
         self.pending = (!matches!(audit.evidence, Evidence::Fallback)).then(|| audit.clone());
+        audit
+    }
+    pub(crate) fn record_review(
+        &mut self,
+        mut audit: Audit,
+        question_minute: u64,
+        minute: u64,
+        previous: &str,
+        answer: &str,
+    ) -> Audit {
+        let deferred = audit.evidence == Evidence::Deferred;
+        let changed = !deferred && answer != previous;
+        let verified = audit.evidence == Evidence::Exact;
+        let attempted = verified || audit.calls > 0;
+        if !deferred {
+            audit.checks.push(
+                if !attempted {
+                    "No independent check available."
+                } else if changed {
+                    "Fresh answer differs. A change alone does not establish correctness."
+                } else {
+                    "A fresh check reached the same answer."
+                }
+                .into(),
+            );
+        }
+        if attempted {
+            audit = self.record(audit);
+        } else {
+            self.pending = None;
+            if !deferred {
+                audit.route = "recheck".into();
+                audit.evidence = Evidence::Insufficient;
+            }
+        }
+        self.unresolved = !verified;
+        self.review = Some(Review {
+            question_minute,
+            minute,
+            changed,
+            answer: answer.to_owned(),
+        });
         audit
     }
     pub fn grade(&mut self, correct: bool) -> Result<()> {

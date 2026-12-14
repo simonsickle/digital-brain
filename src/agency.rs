@@ -188,35 +188,10 @@ impl Brain {
             context.signals["reconsider"] = serde_json::json!(true);
             context.recent.clear();
             context.recalled.clear();
-            let (p, source, warning, mut audit) = crate::resolve(cortex, &context);
-            let changed = p.reply != q.reply;
-            let verified = audit.evidence == crate::Evidence::Exact;
-            let attempted = audit.calls > 0 || verified;
-            audit.checks.push(
-                if !attempted {
-                    "No independent check available."
-                } else if changed {
-                    "Fresh answer differs. A change alone does not establish correctness."
-                } else {
-                    "A fresh check reached the same answer."
-                }
-                .into(),
-            );
-            let audit = if attempted {
-                self.monitor.record(audit)
-            } else {
-                audit.route = "recheck".into();
-                audit.evidence = crate::Evidence::Insufficient;
-                self.monitor.pending = None;
-                audit
-            };
-            self.monitor.unresolved = !verified;
-            self.monitor.review = Some(crate::Review {
-                question_minute: q.minute,
-                minute: self.body.minute,
-                changed,
-                answer: p.reply.clone(),
-            });
+            let (p, source, warning, audit) = crate::resolve(cortex, &context);
+            let audit =
+                self.monitor
+                    .record_review(audit, q.minute, self.body.minute, &q.reply, &p.reply);
             (p, source, warning, audit)
         } else if let Some(request) = &inquiry {
             context.allowed = vec![Action::Reflect];
@@ -266,6 +241,7 @@ impl Brain {
         self.express(action, &reply);
         let mut r = Reward::default();
         let outcome = match action {
+            Action::Create if reply.is_empty() => "Began a work".into(),
             Action::Create => {
                 r.novelty = if old_works != self.experience.works.last().cloned() {
                     0.36

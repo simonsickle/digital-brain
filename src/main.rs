@@ -9,6 +9,7 @@ use std::{
     fs,
     io::{self, BufRead, Write},
     path::{Path, PathBuf},
+    sync::Arc,
 };
 mod adapter;
 mod bench;
@@ -96,7 +97,7 @@ enum Mode {
 }
 struct Session {
     brain: Brain,
-    cortex: Box<dyn Cortex>,
+    cortex: Arc<dyn Cortex + Sync>,
     path: Option<PathBuf>,
 }
 fn load(path: &Path) -> Result<Brain> {
@@ -141,31 +142,28 @@ fn save(b: &Brain, path: &Path) -> Result<()> {
     result
 }
 impl Session {
-    fn step(&mut self, cmd: Command) -> Result<Outcome> {
-        let read_only = matches!(
-            cmd,
-            Command::Probe { .. }
-                | Command::Source { .. }
-                | Command::Report
-                | Command::Status
-                | Command::Plan { .. }
-        ) || matches!(&cmd,Command::Say{text} if Command::asks_for_report(text) || Command::source_question(text).is_some());
-        let mut next = self.brain.clone();
-        let out = next.execute(cmd, &*self.cortex)?;
-        if read_only {
-            return Ok(out);
-        }
+    fn commit(&mut self, next: Brain) -> Result<()> {
         if let Some(path) = &self.path {
             save(&next, path).context("saving state")?;
         }
         self.brain = next;
+        Ok(())
+    }
+    fn step(&mut self, cmd: Command) -> Result<Outcome> {
+        let read_only = cmd.read_only();
+        let mut next = self.brain.clone();
+        let out = next.execute(cmd, &*self.cortex)?;
+        if !read_only {
+            self.commit(next)?;
+        }
         Ok(out)
+    }
+    fn snapshot(&self, out: Outcome) -> Value {
+        json!({"brain":self.brain,"outcome":out,"backend":self.cortex.name(),"plastic":self.brain.agency.plastic,"tone":self.brain.experience.tone(),"blend":self.brain.experience.blend(),"adapter_actions":brain::PLASTIC_ACTIONS})
     }
     fn json(&mut self, cmd: Command) -> Result<Value> {
         let out = self.step(cmd)?;
-        Ok(
-            json!({"brain":self.brain,"outcome":out,"backend":self.cortex.name(),"plastic":self.brain.agency.plastic,"tone":self.brain.experience.tone(),"blend":self.brain.experience.blend(),"adapter_actions":brain::PLASTIC_ACTIONS}),
-        )
+        Ok(self.snapshot(out))
     }
     fn show(&mut self, cmd: Command) -> Result<()> {
         let autonomous = matches!(cmd, Command::Think);
@@ -372,7 +370,7 @@ fn main() -> Result<()> {
         );
         Chat::check_adapters(&opts.endpoint)?;
     }
-    let fast: Box<dyn Cortex> = if enabled {
+    let fast: Box<dyn Cortex + Sync> = if enabled {
         let mut model = Chat::new(opts.endpoint, opts.model, !opts.plain)?;
         model.detailed = opts.full_context;
         Box::new(model)
@@ -390,7 +388,7 @@ fn main() -> Result<()> {
     } else {
         None
     };
-    let cortex = Box::new(brain::reason::Router { fast, deep });
+    let cortex = Arc::new(brain::reason::Router { fast, deep });
     let mut session = Session {
         brain,
         cortex,
@@ -438,7 +436,7 @@ fn main() -> Result<()> {
                 println!("{result}");
             }
         }
-        Mode::Serve { port } => server::serve(session, port)?,
+        Mode::Serve { port } => server::serve(session, port, enabled)?,
         Mode::Demo => {
             for line in include_str!("../scripts/demo.jsonl").lines() {
                 println!("\n{line}");

@@ -41,7 +41,9 @@ For a first run without model downloads, use `scripts/lab.sh offline`. A termina
 10. Open **Who knows what?** in Reasoning. Compare where Mara will look for a key when she stays and when she leaves. Bring her back after Leon leaves. Her belief changes, but Leon may still think she has the old location. See [story commands](#tracking-a-story) for custom events.
 11. Under **Body & attention**, open **Reach with a virtual hand**. Compare **Shifted image** with **Late shifted image**. Try **Delayed movement**. To see adaptation, select **Short reach** and alternate **Flip** and **Reach** for eight trials, then switch to **Long reach**.
 
-The web lab serializes requests. For low latency under concurrent inference use the stream interface.
+With a model connected, **Live reactions** is on by default. The local policy commits each action before a worker generates the words. Try sending a question and pressing **Alarm** while the response is pending. You can still act, inspect signals and use the exact solvers. Older replies appear with their original inputs. Only the latest eligible answer can be graded. Turn off **Live reactions** after the queue drains to let the model choose from the allowed actions. That mode waits for each response.
+
+The browser measures a different path from a reflex. It includes HTTP, a forecast, layout and drawing. For latency-sensitive input use the newline-delimited stream interface.
 
 ## Rust interface
 
@@ -68,7 +70,7 @@ Add `--llm` for the fast model or `--deep` for both while the lab is running. Al
 $B --deep --plastic --state awake.brain stream --idle-ms 10000
 ```
 
-Keep stdin open and send newline-delimited JSON. Each quiet interval triggers an unprompted thought. Close stdin to checkpoint this mode and drain accepted speech requests. An ordinary input emits **reflex**, then **limbic**, then optional **speech** with the same event ID. The first two stages proceed without waiting on the language model. The action is already committed when speech is requested. A queue of two waiting requests bounds memory and explicitly reports skipped speech when full. Consume stdout promptly. Blocked pipes and OS scheduling can still delay responses. The synchronous `run` mode returns one full JSON result per command and saves after each command. It allows the model to choose within the permitted action set. In streaming mode an exact solution returns with the limbic event. For asynchronous answers, wait for the speech event before grading. Only the most recent eligible answer can receive a grade. A skipped or superseded answer cannot take credit for a later grade.
+Keep stdin open and send newline-delimited JSON. Each quiet interval triggers an unprompted thought. Close stdin to checkpoint this mode and drain accepted speech requests. An ordinary input emits **reflex**, then **limbic**, then optional **speech** with the same event ID. The first two stages proceed without waiting on the language model. The action is already committed when speech is requested. A queue of two waiting requests bounds memory and explicitly reports skipped speech when full. Consume stdout promptly. Blocked pipes and OS scheduling can still delay responses. The synchronous `run` mode returns one full JSON result per command and saves after each command. It allows the model to choose within the permitted action set. In streaming mode an exact solution returns with the limbic event. For asynchronous answers, wait for the speech event before grading. Only the most recent eligible answer can receive a grade. A skipped or superseded answer cannot take credit for a later grade. A completed reply fills the corresponding working-memory record if it still exists. It cannot create a new observation. The agent can revisit a disputed answer on a later autonomous turn. Its fresh response replaces the original only after a positive correctness grade.
 
 ```jsonl
 {"op":"say","text":"Hello"}

@@ -245,7 +245,7 @@ impl Brain {
     }
     pub(crate) fn express(&mut self, action: Action, reply: &str) {
         let x = &mut self.experience;
-        if action == Action::Create && !x.works.iter().any(|w| w == reply) {
+        if action == Action::Create && !reply.is_empty() && !x.works.iter().any(|w| w == reply) {
             if x.works.len() == 16 {
                 x.works.remove(0);
             }
