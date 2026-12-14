@@ -188,7 +188,11 @@ impl Brain {
             context.signals["reconsider"] = serde_json::json!(true);
             context.recent.clear();
             context.recalled.clear();
-            let (p, source, warning, audit) = crate::resolve(cortex, &context);
+            let (p, source, warning, audit) = if let Some(a) = self.investigate(&context) {
+                (a.proposal, a.audit.route.clone(), None, a.audit)
+            } else {
+                crate::resolve(cortex, &context)
+            };
             let audit =
                 self.monitor
                     .record_review(audit, q.minute, self.body.minute, &q.reply, &p.reply);

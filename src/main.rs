@@ -199,6 +199,9 @@ impl Session {
                 100. * m.goal_match
             );
         }
+        if let Some(proof) = out.proof {
+            println!("  {}", serde_json::to_string_pretty(&proof)?);
+        }
         if let Some(plan) = out.plan {
             println!("  {}", plan.summary());
         }
@@ -315,6 +318,13 @@ fn parse(line: &str) -> Result<Command> {
             mask: if arg.is_empty() { 0.20 } else { arg.parse()? },
             seed: 0,
         },
+        "/prove" => {
+            let mut p: Value = serde_json::from_str(arg)?;
+            p.as_object_mut()
+                .context("expected proof request")?
+                .insert("op".into(), json!("prove"));
+            serde_json::from_value(p)?
+        }
         "/plan" => Command::Plan {
             problem: serde_json::from_str(arg)?,
         },
@@ -445,7 +455,7 @@ fn main() -> Result<()> {
         }
         Mode::Chat => {
             println!(
-                "Cortex: {} · /time MIN · /light 0..1|auto · /goal TEXT · /grade correct|wrong · /reward -1..1 · /care eat|drink|soothe|rest · /sense JSON · /scene JSON · /attend CHANNEL|auto · /imagine TEXT · /plan JSON · /probe MASK · /source TEXT · /reach TARGET [JSON] · /predict TARGET · /contact JSON · /report · /think · /rollback · /status · /inspect · /quit",
+                "Cortex: {} · /time MIN · /light 0..1|auto · /goal TEXT · /grade correct|wrong · /reward -1..1 · /care eat|drink|soothe|rest · /sense JSON · /scene JSON · /attend CHANNEL|auto · /imagine TEXT · /plan JSON · /prove JSON · /probe MASK · /source TEXT · /reach TARGET [JSON] · /predict TARGET · /contact JSON · /report · /think · /rollback · /status · /inspect · /quit",
                 session.cortex.name()
             );
             session.show(Command::Status)?;

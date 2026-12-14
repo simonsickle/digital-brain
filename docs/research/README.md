@@ -212,3 +212,33 @@ The original single mapping learner failed to recover reliably when the mapping 
 | Fixed initial mapping | 0.0898 | 0.0893 | 0.0893 | 0.0883 |
 
 Compared with the single mapping, session error decreased in all 256 changed sessions, with paired mean difference −0.04849 and standard error 0.00197. Error **increased** on stable sessions by 0.00047 with standard error 0.000046. A fixed controller still performed better in the first four trials just after a change. The new learner changes both the hypothesis set and the treatment of passive motion, so this comparison does not isolate one ingredient. See the [protocol](protocol.md#simulated-reaching-and-causal-inference) for the environment, controls and sampling unit.
+
+## Multi-step deduction and missing evidence
+
+The [Rust prover](../../src/proof/mod.rs) separates statement interpretation, deduction, certificate checking and hypothesis search. It implements a finite variant of Datalog with explicit negation and no functions. It takes inspiration from [Tafjord, Dalvi & Clark’s ProofWriter](https://arxiv.org/abs/2012.13048) and the [selection and inference framework](https://arxiv.org/abs/2205.09712). The proof is built from the decisions that produced the answer. A separate checker uses the original premises and rule patterns to replay the proof. It verifies bindings, argument order, sign, references, depth, target and dependence on any proposed assumption.
+
+The engine grounds up to 8,192 rule instances over at most 64 named individuals. Each rule can contain up to three variables and eight premises. It propagates the consequences of each new fact through indexed rules, reaching a fixed point even in cycles. The two signs of a literal are independent. A claim can be supported, refuted, unknown or both. A contradiction does not make other claims true. An exhausted budget is reported as a failed computation.
+
+For missing-fact inference the solver works backward from the goal to form a set of unestablished premises, then evaluates each separately. It excludes the original question and assumptions that introduce new contradictions. The limit is 256 candidates. Proofs are bounded to 512 steps each and proposed explanations together to 2,048 steps. On voluntary review of an unresolved problem, the agent can test both possible outcomes. It favors a question whose two answers would settle the issue, then a direct observation over another rule conclusion. The first implementation favored the shortest proof and asked for an intermediate conclusion even when a more basic observation was available. The agent can ask for evidence without supplying any of its own.
+
+### Results on ProofWriter
+
+Use the [official dataset](https://allenai.org/data/proofwriter) V2020.12.3 and the [frozen protocol](protocol.md#multi-step-open-world-inference). After extracting the archive set `P` to its `OWA/depth-5` directory.
+
+```sh
+cargo run --release --locked --example proofwriter -- "$P/meta-test.jsonl" "$P/meta-abduct-test.jsonl"
+cargo test --locked --test proof
+```
+
+[Full test results](proofwriter.json) cover every question in 948 test theories. Each baseline uses the same interpretation, but stops after zero or one rule step. All unsolved queries return Unknown. A missing parse would count as an error. The prover saw English statements and a single query. Machine forms, answer keys, proof paths and depths were withheld. No LLM or training on test labels was involved.
+
+| Expected result | Questions | Facts alone | One step | Full closure |
+|---|---:|---:|---:|---:|
+| Supported | 5,688 | 948 | 1,896 | 5,688 |
+| Refuted | 5,688 | 948 | 1,896 | 5,688 |
+| Unknown | 8,654 | 8,654 | 8,654 | 8,654 |
+| **Total correct** | **20,030** | **10,550** | **12,446** | **20,030** |
+
+All 11,376 proofs passed replay, with 43,725 steps. The longest required five rule levels. Dataset depth for unknown queries can describe a failed search and can be higher. The separate missing-fact test had 7,181 queries across 868 theories. Exact set matches were 7,181, including all 5,011 nonempty sets. Returning the empty set would match 2,170. All 8,109 proposed facts matched reference answers and each had a verified proof, up to 11 levels deep. We separately checked reachability on every directed three-node graph without initial self loops against an independent transitive closure implementation.
+
+These are synthetic, highly structured statements. This tests correctness of a specific reasoning procedure and its parser. It cannot establish how well an LLM understands arbitrary natural language, whether the premises are true in the world, or how the system compares with human reasoning.

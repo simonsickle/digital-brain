@@ -163,6 +163,16 @@ footer{padding:20px 0 30px;color:var(--muted);font-size:12px}
 <ul id="checks"></ul><div class="controls" id="samples"><button data-example="Solve 3x + 7 = 22">Equation</button><button data-example="All robins are birds. Some birds are pets. Must some robins be pets?">Logic</button><button data-example="Racers: Jan, Enzo, Kit. Jan finished after Enzo. Kit finished last. Who finished first?">Ranks</button><button id="puzzle">Plan a route</button></div>
 <div id="judgment"><div class="row"><strong>Was the answer correct?</strong><div class="controls"><button data-grade="true">Yes</button><button data-grade="false">No</button></div></div>
 <p class="note" id="confidence">Grading estimates reliability. Reward changes preferences.</p></div>
+<details id="investigate"><summary>Find the missing evidence</summary>
+<p class="note">Mira is trained. A trained, rested person is alert. An alert person is ready. Is Mira ready?</p>
+<div class="controls">
+<button id="start-proof" data-example="Rules: Mira is trained. If someone is trained and rested then they are alert. If someone is alert then they are ready. Is Mira ready?">Check the claim</button>
+<button id="reconsider">Think again</button>
+</div>
+<p class="note">Add one premise to the current case. The same claim will be checked again.</p>
+<form id="add-fact"><input id="new-fact" required aria-label="New premise" maxlength="240" value="Mira is rested."><button>Add premise</button></form>
+<p class="note" id="case-summary" aria-live="polite"></p>
+</details>
 <details id="views"><summary>Who knows what?</summary>
 <p class="note">Mara and Leon see a key in a bowl. Leon moves it to a desk. Start a new story by choosing whether Mara sees the move.</p>
 <div class="controls"><button data-witness="yes">Mara stays</button><button data-witness="no">Mara leaves</button></div>
@@ -401,6 +411,8 @@ for(const b of document.querySelectorAll('[data-witness]'))b.onclick=()=>send({o
 function dataPending(o){return o.turn?.source==='pending'}
 function renderAudit({brain:b,outcome:o},cmd){
  const m=b.monitor;
+ const problem=b.investigation;
+ put('case-summary',problem?problem.theory.facts.length+' facts · '+problem.theory.rules.length+' rules · '+problem.verdict.replace('both','conflicting evidence'):'No active case.');
  const a=m.pending||o.turn?.audit;
  if(!a && (dataPending(o)||cmd.op==='updates')){
     put('evidence',dataPending(o)?'Pending':'No grade');
@@ -587,6 +599,14 @@ $('observe').onclick=()=>$('upload').click();
 $('upload').onchange=async e=>{if(e.target.files[0])await send({op:'observe',file:e.target.files[0]});e.target.value=''};
 $('revert').onclick=()=>send({op:'rollback'});
 $('think').onclick=()=>send({op:'think'});
+$('reconsider').onclick=()=>send({op:'think'});
+$('add-fact').onsubmit=async e=>{
+ e.preventDefault();
+ const text=$('new-fact').value.trim();
+ if(!text||busy)return;
+ await send({op:'say',text:'Add premise: '+text});
+ if(state?.outcome.turn?.audit?.route==='rules')$('new-fact').value='';
+};
 let timer;
 async function cycle(){
  if(!running)return;

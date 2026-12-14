@@ -8,11 +8,14 @@ pub use access::*;
 pub mod belief;
 pub mod deduction;
 pub mod exact;
+mod investigation;
+pub use investigation::Investigation;
 pub mod live;
 pub mod motor;
 pub mod ordering;
 pub mod planning;
 pub mod probes;
+pub mod proof;
 pub mod reason;
 pub mod sensors;
 mod verification;
@@ -81,6 +84,8 @@ pub struct Brain {
     #[serde(default)]
     pub story: belief::Story,
     #[serde(default)]
+    pub investigation: Option<Investigation>,
+    #[serde(default)]
     pub experience: Experience,
     #[serde(default)]
     pub agency: Agency,
@@ -107,6 +112,7 @@ impl Default for Brain {
             workspace: Workspace::default(),
             perspective: Perspective::default(),
             story: Default::default(),
+            investigation: None,
             experience: Experience::default(),
             agency: Agency::default(),
             body: Body::default(),
@@ -179,6 +185,12 @@ pub enum Command {
         #[serde(default)]
         seed: u32,
     },
+    Prove {
+        theory: String,
+        query: String,
+        #[serde(default)]
+        abduce: bool,
+    },
     Plan {
         problem: Box<planning::Problem>,
     },
@@ -212,6 +224,7 @@ impl Command {
                 | Self::Source { .. }
                 | Self::Report
                 | Self::Status
+                | Self::Prove { .. }
                 | Self::Plan { .. }
         ) || matches!(self,Self::Say{text} if Self::asks_for_report(text) || Self::source_question(text).is_some())
     }
@@ -258,6 +271,7 @@ pub struct Outcome {
     pub reach: Option<motor::Reach>,
     pub movement: Option<motor::Movement>,
     pub plan: Option<planning::Plan>,
+    pub proof: Option<proof::Report>,
     pub probe: Option<Vec<probes::Arm>>,
     pub transitions: Vec<Transition>,
 }
@@ -303,6 +317,16 @@ impl Brain {
             }
             Source { text } => out.attribution = Some(self.attribute(&text)?),
             Probe { mask, seed } => out.probe = Some(self.probe(mask, seed)?),
+            Prove {
+                theory,
+                query,
+                abduce,
+            } => {
+                ensure!(self.body.stage == Stage::Awake, "asleep");
+                out.proof = Some(
+                    proof::Theory::parse(&theory)?.solve(&proof::parse_claim(&query)?, abduce)?,
+                );
+            }
             Plan { problem } => {
                 ensure!(self.body.stage == Stage::Awake, "asleep");
                 out.plan = Some(problem.solve(16384)?);
@@ -570,7 +594,10 @@ impl Brain {
             capacity,
             salience,
         );
-        let (proposal, source, warning, audit) = if let Some(answer) = self.story_input(&context) {
+        let (proposal, source, warning, audit) = if let Some(answer) = self
+            .investigate(&context)
+            .or_else(|| self.story_input(&context))
+        {
             (
                 answer.proposal,
                 answer.audit.route.clone(),

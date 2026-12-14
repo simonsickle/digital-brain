@@ -1,0 +1,109 @@
+{
+  "abduction": {
+    "always_empty": 2170,
+    "certificates": {
+      "invalid": 0,
+      "max_depth": 11,
+      "proofs": 8109,
+      "steps": 25076
+    },
+    "exact": 7181,
+    "gold_facts": 8109,
+    "intersection": 8109,
+    "n": 7181,
+    "nonempty": 5011,
+    "nonempty_exact": 5011,
+    "precision": 1.0,
+    "proposed": 8109,
+    "recall": 1.0,
+    "rejected": 0,
+    "trials": 11585
+  },
+  "deduction": {
+    "by_depth": {
+      "0": {
+        "correct": 6194,
+        "facts_only": 6194,
+        "n": 6194,
+        "one_step": 6194
+      },
+      "1": {
+        "correct": 4527,
+        "facts_only": 2631,
+        "n": 4527,
+        "one_step": 4527
+      },
+      "2": {
+        "correct": 2879,
+        "facts_only": 983,
+        "n": 2879,
+        "one_step": 983
+      },
+      "3": {
+        "correct": 2364,
+        "facts_only": 468,
+        "n": 2364,
+        "one_step": 468
+      },
+      "4": {
+        "correct": 2097,
+        "facts_only": 201,
+        "n": 2097,
+        "one_step": 201
+      },
+      "5": {
+        "correct": 1959,
+        "facts_only": 63,
+        "n": 1959,
+        "one_step": 63
+      },
+      "6": {
+        "correct": 9,
+        "facts_only": 9,
+        "n": 9,
+        "one_step": 9
+      },
+      "7": {
+        "correct": 1,
+        "facts_only": 1,
+        "n": 1,
+        "one_step": 1
+      }
+    },
+    "by_key": {
+      "Refuted": {
+        "correct": 5688,
+        "facts_only": 948,
+        "n": 5688,
+        "one_step": 1896
+      },
+      "Supported": {
+        "correct": 5688,
+        "facts_only": 948,
+        "n": 5688,
+        "one_step": 1896
+      },
+      "Unknown": {
+        "correct": 8654,
+        "facts_only": 8654,
+        "n": 8654,
+        "one_step": 8654
+      }
+    },
+    "certificates": {
+      "invalid": 0,
+      "max_depth": 5,
+      "proofs": 11376,
+      "steps": 43725
+    },
+    "overall": {
+      "correct": 20030,
+      "facts_only": 10550,
+      "n": 20030,
+      "one_step": 12446
+    },
+    "perfect_theories": 948,
+    "rejected": 0,
+    "theories": 948
+  }
+}

@@ -40,6 +40,7 @@ For a first run without model downloads, use `scripts/lab.sh offline`. A termina
 9. Tell the agent an answer was wrong and press **Think**. If the question is recent, still in working memory and no more urgent need intervenes, it can revisit it once. The new answer is kept separate until you grade it correct.
 10. Open **Who knows what?** in Reasoning. Compare where Mara will look for a key when she stays and when she leaves. Bring her back after Leon leaves. Her belief changes, but Leon may still think she has the old location. See [story commands](#tracking-a-story) for custom events.
 11. Under **Body & attention**, open **Reach with a virtual hand**. Compare **Shifted image** with **Late shifted image**. Try **Delayed movement**. To see adaptation, select **Short reach** and alternate **Flip** and **Reach** for eight trials, then switch to **Long reach**.
+12. In **Reasoning**, try **Find the missing evidence**. Check the claim, think again, then add the suggested premise. Compare the certificate before and after the new evidence.
 
 With a model connected, **Live reactions** is on by default. The local policy commits each action before a worker generates the words. Try sending a question and pressing **Alarm** while the response is pending. You can still act, inspect signals and use the exact solvers. Older replies appear with their original inputs. Only the latest eligible answer can be graded. Turn off **Live reactions** after the queue drains to let the model choose from the allowed actions. That mode waits for each response.
 
@@ -60,6 +61,7 @@ $B run < scripts/access.jsonl
 $B run < scripts/reasoning.jsonl
 $B run < scripts/beliefs.jsonl
 $B run < scripts/reaching.jsonl
+$B run < scripts/proof.jsonl
 $B wiring > wiring.json
 $B --wiring wiring.json bench --samples 100000
 ```
@@ -103,6 +105,28 @@ A `scene` holds one to eight items. The `mask` value ranges from 0 for clear to 
 The optional wiring file accepts a subset of keys. For example, `{"access":{"capacity":1,"recurrence":false}}` limits semantic access to a single item and disables recurrent amplification. See `brain wiring` for all switches. [Research notes](docs/research/README.md) describe how to interpret the effects.
 
 For an alternative OpenAI-compatible chat endpoint set `BRAIN_ENDPOINT` to a complete HTTPS chat-completions URL or loopback HTTP URL, `BRAIN_MODEL` and optionally `BRAIN_API_KEY`. Use `--llm` and omit `--plastic`. `--plain` omits response_format but still validates JSON. A remote endpoint receives selected memories and state. The lab launcher intentionally clears these overrides for local operation. Invalid model replies or connection errors produce a visible warning and deterministic fallback.
+
+## Reasoning from premises
+
+In the lab, choose **Find the missing evidence**. Or run the following three turns in chat.
+
+```text
+Rules: Mira is trained. If someone is trained and rested then they are alert. If someone is alert then they are ready. Is Mira ready?
+/think
+Add premise: Mira is rested.
+```
+
+Initially neither answer follows. On reflection the agent may ask whether Mira has rested. Only an explicit new premise changes the theory. Now the agent can prove readiness in two steps. Ask `Check claim: Mira is not alert.` or provide a conflicting premise. `Rules:` starts a new case. These statements belong to an isolated problem. An unprompted review can consider hypothetical evidence without adding it.
+
+Use one statement per sentence. Examples include `Lena is calm.`, `The owl does not see the fox.`, `All calm, rested people are ready.` and `If ?x helps ?y and ?y helps ?z then ?x supports ?z.`. There are no functions, quantified exceptions, implicit contraposition or negation by default. Forward inference checks both the claim and its explicit opposite. The user can inspect which premises and rules were used.
+
+For full certificates use the read-only `prove` command in `run` mode, or `/prove` with the same object in chat. The optional `abduce` flag asks for every consistent single extra premise that would support the target, excluding the target itself.
+
+```json
+{"op":"prove","theory":"Kai is calm. If someone is calm and rested then they are ready.","query":"Is Kai ready?","abduce":true}
+```
+
+In Rust use `brain::proof::Theory::parse`, `parse_claim`, `Theory::solve` and `Proof::verify`. Certificate indices are zero-based. See [the controlled English evaluation](docs/research/README.md#multi-step-deduction-and-missing-evidence) for the limits.
 
 ## Predicting a movement
 

@@ -50,3 +50,19 @@ These are engineering tests of prediction, action and self-attribution. Their la
 The single mapping learner did worse over complete sessions than never learning. It discounted large errors as external movement. Follow up with a bounded distribution over candidate starting times of the current mapping. Each trial has a 0.025 prior probability of a new mapping, independent of its ordinal. Keep the six most likely hypotheses. Compare with the original (change probability zero), frozen, full visual fusion and proprioception conditions on identical random draws.
 
 Use 256 new 48-movement sessions, seed 293516. Run a stable low-gain condition and a condition with the original gain and bias change after a uniformly drawn 12–35 movements. Use the same draws and window boundaries in both conditions. Score actual target miss over the session, the eight movements just before the potential change, the four immediately after, and the final eight. Use paired differences of whole-session means and their standard errors across independent sessions. Keep and report any regression in the stable condition. The change location and truth never enter the learner. Also check delayed interference and a single bad reading after practice.
+
+## Multi-step open-world inference
+
+Use Allen AI's [ProofWriter](https://allenai.org/data/proofwriter) archive V2020.12.3, SHA-256 `bbc5694901e8306d0bd659aa1ad53ccfd02c201864f4b320ffa3777827d1fc26`. Develop on the OWA depth-5 training and development files. Freeze the prover, English parser and scorer before accessing test contents. Score every test question and separately every single-fact abduction problem from the corresponding OWA depth-5 files.
+
+* Parse the English theory and one English query. The missing-fact file provides the theory as separate sentence texts. The prover never sees labels, proof hints, depth, machine representations or IDs. Count malformed and over-budget items as misses.
+* Score the fraction correct on True, False and Unknown, overall and by provided depth. Under the open-world semantics failure to prove does not entail the opposite. Also count entire theories correct and compare against the same parser using only directly asserted facts or at most one rule application. For every proof, independently match the source facts and cited rule applications, variable bindings and sign. Count invalid certificates separately. These checks establish validity relative to the parsed theory.
+* For abduction, compare sets of single additional facts that would prove the target. Exclude the query itself. Require an independently verified proof and retain the original theory unchanged. Report exact set matches, exact matches on nonempty gold sets, micro precision and recall. A solver that always answers with the empty set is the baseline. Document any divergence between the dataset's notion of an admissible hypothesis and the agent's.
+* Also test unseen names, multiple interacting variables, explicit contradictions, cycles, changing a premise, unsupported language, invalid proof references, and resource exhaustion separately. No test-derived parser changes are counted as held-out results. This is a synthetic restricted English task, without LLM calls. It does not demonstrate open-domain truth verification.
+
+The development split scored 10,190/10,190 deductions and 3,572/3,572 exact abduction sets. Freeze these SHA-256 values before extracting the depth-5 test files.
+
+* `mod.rs` — `cb2048a7979f08353c7cea107c70aaabf23eddd04762c6d03896e1b9a71a2e5a`
+* `english.rs` — `2d23bd8530a8ce40e40bc5d8614dc674546b9f7d3582484e1f13e6fbecbd60e1`
+* `proofwriter.rs` — `b2c7b8a08c19e8c0bb8fd06fbb0997eaa89d7103000e6c07a2e6703ed2f73572`
+* `proofwriter` — `e56c7cc99bf55da86f73f8bc1a31c61e775945badeeca607ff59daa14c23b9fd`

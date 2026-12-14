@@ -137,7 +137,7 @@ pub fn run(session: Session, llm: bool, idle_ms: Option<u64>) -> Result<()> {
             }
         } else {
             emit(
-                json!({"id":id,"phase":"state","minute":brain.body.minute,"stage":brain.body.stage,"transitions":out.transitions,"report":out.report,"plan":out.plan,"probe":out.probe,"attribution":out.attribution,"reach":out.reach,"movement":out.movement}),
+                json!({"id":id,"phase":"state","minute":brain.body.minute,"stage":brain.body.stage,"transitions":out.transitions,"report":out.report,"plan":out.plan,"proof":out.proof,"probe":out.probe,"attribution":out.attribution,"reach":out.reach,"movement":out.movement}),
             )?;
         }
     }

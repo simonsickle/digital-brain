@@ -1,0 +1,6 @@
+{"op":"say","text":"Rules: Mira is trained. If someone is trained and rested then they are alert. If someone is alert then they are ready. Is Mira ready?"}
+{"op":"think"}
+{"op":"say","text":"Add premise: Mira is rested."}
+{"op":"say","text":"Check claim: Mira is not alert."}
+{"op":"say","text":"Add premise: Mira is not alert."}
+{"op":"prove","theory":"Mina helps Jae. Jae helps Ewan. If ?x helps ?y and ?y helps ?z then ?x supports ?z.","query":"Does Mina support Ewan?"}

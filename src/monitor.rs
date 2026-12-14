@@ -122,7 +122,7 @@ impl Monitor {
         let deferred = audit.evidence == Evidence::Deferred;
         let changed = !deferred && answer != previous;
         let verified = audit.evidence == Evidence::Exact;
-        let attempted = verified || audit.calls > 0;
+        let attempted = verified || audit.calls > 0 || audit.route == "rules";
         if !deferred {
             audit.checks.push(
                 if !attempted {
