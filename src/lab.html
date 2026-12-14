@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Brain · Simulation lab</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{--paper:#f4f5ef;--ink:#152f30;--muted:#516663;--line:#d6dfd6;--green:#006d60;--accent:#ab4b27;--purple:#785bb6}
+body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.45 system-ui,sans-serif}
+main,header>div{width:min(1430px,94%);margin:auto}
+header{background:var(--ink);color:white}
+header>div,.row,.controls,form{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+header>div,.row{justify-content:space-between}
+header>div{padding:15px 0}
+h1,h2,p{margin:0}
+h1{font:normal 27px Georgia,serif;letter-spacing:-1px;display:flex;align-items:center;gap:12px}
+h2{font:normal 24px Georgia,serif;letter-spacing:-.55px}
+small,.tag,button,select,summary{font:600 12px/1.4 system-ui}
+.tag,small{letter-spacing:.085em;text-transform:uppercase}
+small{color:var(--muted)}
+.tag{color:#b1edcf}
+#clock{font:normal 30px/1.1 ui-monospace,monospace;letter-spacing:-1.4px}
+#bar{padding:21px 0;gap:16px}
+#stage{background:#d6eae1;color:var(--green);border-radius:20px;padding:5px 12px;font-size:13px;font-weight:650}
+button,select,input{border-radius:7px;border:1px solid #bfcec4;color:var(--ink);background:white;padding:9px 12px}
+button,select,summary{cursor:pointer}
+button:hover,select:hover{background:#e6f3eb;border-color:var(--green)}
+button:disabled,select:disabled{cursor:wait;opacity:.6}
+button.primary{background:var(--green);color:white;border-color:var(--green)}
+button.primary:hover{background:var(--ink)}
+input{font-size:15px;flex:1;min-width:0}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,.84fr);gap:16px;align-items:start}
+.stack{display:grid;gap:16px;min-width:0}
+section{border:1px solid var(--line);background:#fff;border-radius:15px;padding:19px;min-width:0}
+section>.row:first-child{margin-bottom:14px}
+#log{height:252px;overflow:auto;border-block:1px solid var(--line);margin:14px 0;padding:14px 0;scrollbar-width:thin}
+.item{max-width:94%;padding:10px 13px;border-radius:10px;margin-bottom:9px;background:#edf1ec;overflow-wrap:anywhere;white-space:pre-wrap}
+.item.user{background:#d9eee3;margin-left:auto}
+.item small{display:block;font-size:10px;margin-bottom:3px}
+.note{font-size:13px;color:var(--muted);margin:9px 0;overflow-wrap:anywhere}
+#feedback{margin-top:12px}
+#feedback button{padding:4px 10px}
+#feedback button:first-of-type{margin-left:auto}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:18px}
+.metric{padding:10px;background:var(--paper);border-radius:8px}
+.metric b{font:500 23px/1.4 ui-monospace,monospace;display:block}
+.metric small{font-size:10px}
+.gauge{display:grid;grid-template-columns:105px 1fr 35px;align-items:center;gap:9px;font-size:13px;margin:8px 0}
+.gauge span:last-child{font:12px ui-monospace,monospace;text-align:right}
+.track{height:7px;background:#ebeee9;border-radius:4px;overflow:hidden}
+.fill{height:100%;border-radius:4px}
+#forecast{width:100%;display:block;margin:5px 0}
+#legend{font-size:12px;gap:14px}
+#legend span:before{content:'●';margin-right:5px}
+#legend span:nth-child(1){color:var(--green)}
+#legend span:nth-child(2){color:var(--purple)}
+#legend span:nth-child(3){color:var(--accent)}
+summary{color:var(--green);padding:12px 0 2px}
+pre{font-size:12px;max-height:340px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+#alert{color:#932e12;font-size:14px;overflow-wrap:anywhere}
+footer{padding:20px 0 30px;color:var(--muted);font-size:12px}
+@media(max-width:1080px){.grid{grid-template-columns:1fr 1fr}.stack:last-child{grid-column:1/-1;grid-template-columns:1fr 1fr}}
+@media(max-width:710px){.grid,.stack:last-child{grid-template-columns:minmax(0,1fr)}section{padding:15px}#clock{font-size:24px}.controls{gap:6px}h1{font-size:24px}#log{height:210px}}
+
+#lab{margin-bottom:16px;background:#fdfefc}
+#lab>summary{font:normal 22px Georgia,serif;letter-spacing:-.45px;list-style:none;display:flex;gap:12px;align-items:center;padding:11px 17px;border:1px solid var(--line);border-radius:10px}
+#lab[open]>summary{border-bottom-left-radius:0;border-bottom-right-radius:0}
+#lab>summary:after{margin-left:auto;content:'+'}
+#lab[open]>summary:after{content:'−'}
+#lab section{border-radius:0 0 10px 10px;border-top:0;display:grid;grid-template-columns:minmax(210px,1fr) minmax(0,2.2fr);gap:30px}
+#lab .controls{margin:7px 0}
+#lab input[type=range]{padding:0;accent-color:var(--green);min-width:90px}
+#lab label{font-size:13px;font-weight:600}
+#lab output{font:14px ui-monospace,monospace}
+#paired{align-self:center;min-width:0}
+.arm{display:grid;grid-template-columns:120px 1fr 50px 50px 50px;align-items:center;font-size:12px;gap:8px;padding:5px 0}
+.arm>b{font-weight:600}
+.arm span{text-align:right;font-variant-numeric:tabular-nums}
+.arm small{font-size:10px;letter-spacing:.02em;text-align:right}
+.trials{display:grid;grid-template-columns:repeat(32,1fr);gap:2px}
+.trials div{height:16px;border-radius:2px;background:#dbe3dc}
+.trials .hit{background:#007a6b}
+.trials .lure{background:#c17843}
+.trials .asleep{background:#766ea1}
+#introspection{border-left:3px solid var(--green);margin:12px 0;padding:6px 12px;font:17px/1.5 Georgia,serif;overflow-wrap:anywhere}
+#competition{margin-bottom:10px}
+.entry{display:grid;align-items:center;grid-template-columns:90px 1fr 35px;gap:8px;font-size:13px;margin:5px 0}
+.entry strong{font-weight:600;overflow-wrap:anywhere}
+.entry svg{height:26px;width:100%}
+.entry span{font:12px ui-monospace,monospace;text-align:right}
+#checks{margin:8px 0;padding-left:17px;font-size:13px}
+#judgment{padding:12px 0;border-top:1px solid var(--line);margin-top:11px}
+#judgment button{padding:5px 10px}
+#evidence{font-size:13px;border-radius:4px;background:#e9f3ed;color:var(--green);padding:4px 8px;text-transform:capitalize}
+.gradeoffer{color:#84401b!important;background:#fff0e2!important}
+#body-model{margin-top:15px}
+@media(max-width:880px){#lab section{grid-template-columns:minmax(0,1fr);gap:10px}}
+@media(max-width:630px){.arm{grid-template-columns:82px 1fr 23px 24px 34px;gap:4px;font-size:11px}.arm small{font-size:8px}.trials{gap:1px}.arm>b{font-weight:500}#lab>summary{font-size:19px}#lab>summary small{display:none}.metric b{font-size:20px}.metric{padding:8px}}
+</style>
+<header><div><h1><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true" fill="none" stroke="#a7e3c9" stroke-width="1.7"><circle cx="18" cy="18" r="16"/><path d="M2 18h7l4-7 5 15 5-20 3 12h8"/></svg>Brain lab</h1><span id="backend" class="tag">Connecting</span></div></header>
+<main>
+<div class="row" id="bar">
+<div class="controls"><span id="clock"></span><span id="stage"></span></div>
+<div class="controls"><small>Advance</small><button data-time="15">15 min</button><button data-time="60">1 hour</button><button data-time="480">8 hours</button><button data-time="1440">1 day</button><select aria-label="Light" id="light"><option value="">Natural light</option><option value="1">Bright light</option><option value="0">Darkness</option></select></div>
+</div>
+<p id="alert" role="alert"></p>
+<details id="lab"><summary>Attention experiment <small>32 trials · 6 conditions</small></summary>
+<section>
+<div>
+<p>Follow a target as sight and sound compete.</p>
+<p class="note">Six copies start from the current brain. The target switches after 16 trials. The input alternates between easier and harder blocks. The original history stays untouched.</p>
+<div class="controls"><label for="probe-mask">Target mask</label><input type="range" min="0" max="100" value="20" id="probe-mask"><output id="masklabel" for="probe-mask">20%</output></div>
+<div class="controls"><button id="compare" class="primary">Run experiment</button><button id="shuffle">New sequence</button></div>
+<p id="probe-note" class="note">The fixed controller gets the adaptive controller’s mean attention boost.</p>
+</div>
+<div id="paired" aria-live="polite"><p class="note">Run to compare target selections, verbal reports and average attention boost.</p></div>
+</section></details>
+<div class="grid">
+<div class="stack">
+<section>
+<div class="row"><h2>Conversation</h2><small id="turns"></small></div>
+<div class="controls" id="stimuli"></div>
+<input type="file" id="upload" hidden accept="image/png,image/jpeg,audio/wav,.ppm">
+<div class="controls" style="margin-top:9px"><button id="observe">Image or WAV</button><button id="think">Think</button><button id="auto">▶ Run freely</button></div>
+<div id="log" role="log" aria-live="polite"><p class="note">Send a message or try a stimulus above. Each turn advances the simulation by one minute.</p></div>
+<form id="chat"><input id="text" required maxlength="1200" placeholder="Say something…" aria-label="Message" autocomplete="off"><button class="primary">Send ↑</button></form>
+<div id="feedback" class="controls"><small>Last action</small><span id="action"></span><button data-reward="1">Reward</button><button data-reward="-1">Discourage</button></div>
+<div class="note" id="policy"></div><details><summary>Inspect decision &amp; model context</summary><pre id="context">No turn yet.</pre></details>
+</section>
+<section>
+<div class="row"><h2>Reasoning</h2><span id="evidence">No answer</span></div>
+<div class="note" id="method">Try solving “3x + 7 = 22” or asking a question.</div>
+<ul id="checks"></ul><div class="controls" id="samples"><button data-example="Solve 3x + 7 = 22">Equation</button><button data-example="All robins are birds. Some birds are pets. Must some robins be pets?">Logic</button><button id="puzzle">Plan a route</button></div>
+<div id="judgment"><div class="row"><strong>Was the answer correct?</strong><div class="controls"><button data-grade="true">Yes</button><button data-grade="false">No</button></div></div>
+<p class="note" id="confidence">Grading estimates reliability. Reward changes preferences.</p></div>
+<details><summary>Calibration history</summary><div id="reliability"></div></details>
+</section>
+<section><div class="row"><h2>Inner state</h2><small id="tone"></small></div>
+<div id="inner"></div><details><summary>Overlapping feelings</summary><div id="blend"></div><p class="note">Independent response strengths. They can coexist and do not add up to 100%.</p></details><p class="note" id="subjective"></p></section>
+<section>
+<div class="row"><h2>Memory</h2><small id="cycles"></small></div>
+<div id="memory" class="metrics"></div>
+<form id="goals"><input id="goal" maxlength="180" placeholder="Set a goal…" aria-label="Goal"><button>Set goal</button></form>
+<p class="note" id="goalinfo"></p><p class="note" id="replay"></p>
+<details><summary>Long-term traces</summary><div id="traces"></div></details>
+</section>
+</div>
+<div class="stack">
+<section>
+<div class="row"><h2>Awareness</h2><small id="slots"></small></div>
+<p id="introspection"></p><p class="note" id="doubt"></p>
+<div id="competition"></div>
+<div class="controls"><button id="report">Ask for a report</button><button id="imagine">Imagine</button><button id="mask">Masked flash</button></div>
+<details><summary>Direct attention</summary>
+<p class="note">Select a target, then repeat the scene. The sight is clearer than the sound.</p>
+<div class="controls"><select id="attend" aria-label="Focus target"><option value="">Automatic</option><option value="sound">Sound</option><option value="sight">Sight</option></select><button id="scene">Present scene</button></div>
+<p class="note" id="prediction"></p>
+</details>
+<details><summary>Source history</summary><div id="history"></div></details>
+<p class="note">The lines show activation over successive rounds. Green marks shared content. This is a simulated self-report.</p>
+</section>
+<section>
+<div class="row"><h2>Body &amp; attention</h2><small id="focus"></small></div>
+<div class="metrics" id="vitals"></div><div id="needs"></div>
+<div class="controls" style="margin-top:17px"><button data-care="eat">Eat</button><button data-care="drink">Drink</button><button data-care="soothe">Soothe</button><button data-care="rest">Rest</button></div>
+<details id="body-model"><summary>Expected and observed effects</summary><p class="note" id="effects"></p><div id="effects-chart"></div></details>
+</section>
+<section>
+<div class="row"><h2>Sleep forecast</h2><small>Next 24 h</small></div>
+<div class="controls" id="legend"><span>Adenosine</span><span>Melatonin</span><span>Sleep drive</span></div>
+<svg id="forecast" viewBox="0 0 380 195" role="img" aria-label="24-hour projection with sleep shaded"></svg>
+<p id="sleep" class="note"></p>
+<p class="note">Shading marks predicted sleep without new input. Darker bands mark REM.</p>
+</section>
+<section>
+<div class="row"><h2>Learning</h2><small id="updates"></small></div>
+<div class="metrics" id="visits"></div>
+<div id="reward"></div><p class="note" id="outcome"></p>
+<button id="revert">Undo last weight update</button>
+<details><summary>Adapter values</summary><pre id="weights"></pre></details>
+</section>
+</div>
+<div class="stack">
+<section><div class="row"><h2>Emotion</h2><small id="mood"></small></div><div id="feelings"></div></section>
+<section><div class="row"><h2>Chemistry</h2><small>Relative</small></div><div id="chem"></div><details><summary>Inspect full simulation state</summary><pre id="raw"></pre></details></section>
+<section>
+<div class="row"><h2>Creations</h2><small id="children"></small></div>
+<div id="works"></div><details><summary>Virtual descendants</summary><pre id="family"></pre></details></section>
+</div>
+</div>
+<footer>Research simulator · Signals are unitless unless labeled. The clock advances on input. No real sensors or medical measurements.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id), put=(id,x)=>$(id).textContent=x;
+function node(parent,tag,text,cls){let n=document.createElement(tag);n.textContent=text;n.className=cls||'';parent.append(n);return n}
+const time=m=>[Math.floor(m/60)%24,m%60].map(x=>String(x).padStart(2,'0')).join(':');
+function log(title,text,cls){let n=node($('log'),'div','',cls||'item');if(title)node(n,'small',title);n.append(document.createTextNode(text));while($('log').children.length>70)$('log').firstChild.remove();$('log').scrollTop=$('log').scrollHeight}
+function gauges(id,obj,color){put(id,'');for(let [key,value] of Object.entries(obj)){let g=node($(id),'div','','gauge');node(g,'span',key.charAt(0).toUpperCase()+key.slice(1));let f=node(node(g,'div','','track'),'div','','fill');f.style.width=(Math.abs(value)*100)+'%';f.style.background=value<0?'#b35132':color;node(g,'span',Math.round(value*100)+'%')}}
+function metrics(id,obj){put(id,'');for(let [k,v] of Object.entries(obj)){let d=node($(id),'div','','metric');node(d,'small',k);node(d,'b',v)}}
+function forecast(rows){
+ let chart=$('forecast');chart.replaceChildren();
+ function draw(tag,attrs,text){let n=document.createElementNS(chart.namespaceURI,tag);for(let [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(text)n.textContent=text;chart.append(n)}
+ const x=i=>16+3.6*i;
+ rows.slice(0,-1).forEach((r,i)=>{if(r[4]!='Awake')draw('rect',{x:x(i),y:15,width:3.8,height:146,fill:r[4]=='Rem'?'#d4c9ed':'#eeebf7'})});
+ for(let i=0;i<=4;i++){draw('path',{d:'M16 '+(15+i*36.5)+'h346',stroke:'#d6dfd6'});draw('text',{x:x(i*24),y:181,'text-anchor':'middle','font-size':11,fill:'#516663'},time(rows[i*24][0]))}
+ ;['#006d60','#785bb6','#ab4b27'].forEach((color,j)=>draw('polyline',{fill:'none',stroke:color,'stroke-width':2.6,points:rows.map((r,i)=>x(i)+','+(161-146*r[j+1])).join(' ')}));
+ let next=rows.find(r=>(r[4]=='Awake')!=(rows[0][4]=='Awake'));
+ put('sleep',next?'Estimated '+(next[4]=='Awake'?'wake':'sleep')+' time around '+time(next[0])+'.':'No wake/sleep transition expected.');
+}
+const percentage=v=>Math.round(100*v)+'%';
+const names={full:'Adaptive',fixed_matched:'Fixed, matched',no_schema:'Default boost',no_recurrence:'No recurrence',no_report:'No report',no_broadcast:'No sharing'};
+let seed=0;
+function renderProbe(arms,c){
+ put('paired','');
+ const header=node($('paired'),'div','','arm');
+ for(const title of ['Controller','Trials','Hits','Said','Gain'])node(header,'small',title);
+ for(const arm of arms){
+    const box=node($('paired'),'div','','arm');
+    node(box,'b',names[arm.name]);
+    const lane=node(box,'div','','trials');
+    arm.trials.forEach((t,i)=>{
+        const color=!t.awake?'asleep':t.target===t.picked?'hit':t.picked?'lure':'';
+        const mark=node(lane,'div','',color);
+        mark.title='Trial '+(i+1)+' · target '+t.target+' · '+percentage(t.mask)+' masked · selected '+(t.picked||'none');
+    });
+    for(const v of [arm.hits,arm.reports,percentage(arm.mean_gain)])node(box,'span',v);
+ }
+ node($('paired'),'p','Green · target     Orange · distractor     Gray · no selection     Purple · asleep','note');
+ node($('paired'),'p','“Said” counts reports that identify the target. Gain is the average boost. Trial set '+c.seed+' · '+percentage(c.mask)+' base mask.','note');
+ const delta=arms[0].hits-arms[1].hits;
+ put('probe-note','Compared with a constant boost of equal mean size, adaptation gave '+Math.abs(delta)+(delta>0?' more':delta<0?' fewer':' additional')+' correct selections in this run.');
+}
+function line(row,values,label,active){
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ svg.setAttribute('viewBox','0 0 174 26');svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('role','img');svg.setAttribute('aria-label',label+' '+values.map(percentage).join(' to '));
+ row.append(svg);
+ const draw=(tag,attrs)=>{const n=document.createElementNS(svg.namespaceURI,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);svg.append(n)};
+ const at=(v,i)=>[4+166*i/Math.max(values.length-1,1),23-20*v];
+ draw('path',{d:'M4 23H170',stroke:'#d6dfd6'});
+ const color=active?'#007a6b':'#889892';
+ draw('polyline',{fill:'none',points:values.map((v,i)=>at(v,i).join(',')).join(' '),stroke:color,'stroke-width':2});
+ values.forEach((v,i)=>{let [cx,cy]=at(v,i);draw('circle',{cx,cy,r:2.6,fill:color})});
+}
+function renderAccess(data){
+ let b=data.brain,w=b.workspace,s=w.schema,r=data.access_report;
+ put('slots',w.contents.length+' / '+b.wiring.access.capacity+' shared');
+ put('introspection',r.description);put('doubt',r.uncertainty.join(' '));
+ put('competition','');
+ if(w.contents.length||w.last_masked) for(const v of w.competition){
+    const label=v.channel||v.origin;
+    const row=node($('competition'),'div','','entry');
+    node(row,v.selected?'strong':'div',label.charAt(0).toUpperCase()+label.slice(1));
+    line(row,v.activation,label,v.selected);
+    node(row,'span',percentage(v.activation.at(-1)));
+ }
+ $('attend').value=s.target||'';
+ put('prediction','Expected '+(s.expected||'unknown')+' · selected '+(s.actual||'none')+' · boost '+percentage(s.gain));
+ put('history',w.history.length?'':'Nothing shared yet.');
+ for(const v of [...w.history].reverse())node($('history'),'p',time(v.minute)+' · '+v.origin+' · '+v.content,'note');
+ const p=b.embodiment.last;
+ put('effects-chart','');
+ put('effects',p?p.action+' · expected → observed, with average error '+(100*p.mae).toFixed(1)+' percentage points.':'Take an action to see a forecast.');
+ if(p) ['Thirst','Hunger','Isolation','Distress','Fatigue','Tension'].forEach((k,i)=>{
+    const row=node($('effects-chart'),'div','','row');
+    node(row,'div',k,'note');node(row,'div',percentage(p.expected[i])+' → '+percentage(p.observed[i]),'note');
+ });
+}
+function renderAudit({brain:b,outcome:o},cmd){
+ const m=b.monitor;
+ const a=m.pending||o.turn?.audit;
+ if(a){
+    put('evidence',a.evidence.replaceAll('_',' '));
+    $('evidence').classList.toggle('gradeoffer',['insufficient','disagreement','fallback'].includes(a.evidence));
+    put('method',a.route+' · '+a.calls+' model call'+(a.calls===1?'':'s')+(a.observations?' · '+percentage(a.confidence)+' estimated correct from '+a.observations+' prior grades':' · no prior grades'));
+    put('checks','');
+    for(let c of a.checks)node($('checks'),'li',c);
+    if(a.translation)node($('checks'),'pre',JSON.stringify(a.translation,null,2));
+ }
+ if(cmd.op=='grade'){
+    put('confidence','Grade recorded. Future estimates use your feedback.');
+    log('Grade',cmd.correct?'Marked correct.':'Marked incorrect.','note');
+ }else if(m.pending) put('confidence','Grade the last answer to learn reliability. Reward and discourage change preferences.');
+ put('reliability',Object.keys(m.history).length?'':'No answers graded.');
+ for(const [name,h] of Object.entries(m.history)){
+    node($('reliability'),'p',name.replace(':',' · ')+' · '+h.correct+' of '+h.graded+' correct · Brier '+(h.squared_error/h.graded).toFixed(3),'note');
+ }
+ if(Object.keys(m.history).length)node($('reliability'),'p','Brier is the mean squared error of forecasts made before grading. Lower is better. The first forecast uses 50%.','note');
+}
+for(const b of document.querySelectorAll('[data-grade]')) b.onclick=()=>send({op:'grade',correct:b.dataset.grade==='true'});
+for(const b of document.querySelectorAll('[data-example]')) b.onclick=()=>send({op:'say',text:b.dataset.example});
+$('report').onclick=()=>send({op:'report'});
+$('attend').onchange=e=>send({op:'attend',channel:e.target.value||null});
+$('mask').onclick=()=>send({op:'sense',stimulus:{text:'Hidden shapes in a bright flash',mask:1,senses:{sight:1}}});
+$('scene').onclick=()=>send({op:'scene',items:[{text:'A green lantern.',channel:'sight'},{text:'A faint melody.',channel:'sound',mask:0.18}]});
+$('imagine').onclick=()=>send({op:'imagine',text:$('text').value.trim().slice(0,160)||'A line of silver trees along a quiet river.',vividness:1});
+$('probe-mask').oninput=e=>put('masklabel',e.target.value+'%');
+$('compare').onclick=()=>send({op:'probe',mask:+$('probe-mask').value/100,seed});
+$('shuffle').onclick=()=>{seed++;$('compare').click()};
+$('puzzle').onclick=()=>send({op:'plan',problem:{start:['garden'],goal:['observatory'],actions:[
+ {name:'Take the direct path',requires:['garden'],add:['observatory'],remove:['garden'],cost:8},
+ {name:'Walk to the library',requires:['garden'],add:['library'],remove:['garden'],cost:2},
+ {name:'Walk to the observatory',requires:['library'],add:['observatory'],remove:['library'],cost:3}
+]}});
+
+let busy=false,state,running=false;
+async function send(command){
+ if(busy)return;busy=true;put('alert','');
+ const controls=document.querySelectorAll('button,select');controls.forEach(n=>n.disabled=true);
+ put('backend','Processing…');
+ try{
+ const media=command.op=='observe';
+ const data=await (await fetch(media?'/observe':'/step',{method:'POST',headers:{'Content-Type':media?'application/octet-stream':'application/json'},body:media?command.file:JSON.stringify(command)})).json();
+ if(data.error)throw Error(data.error);
+ const {brain:b,outcome:o,backend}=data;state=data;
+ const d=b.body,m=b.memory,a=b.affect;
+ renderAccess(data);
+ renderAudit(data,command);
+ if(o.probe)renderProbe(o.probe,command);
+ if(o.report)log('Simulated report',[o.report.description,...o.report.uncertainty].join(' '));
+ if(o.plan) {
+    const p=o.plan;
+    log('Route puzzle','Find the cheapest path from the garden to the observatory. Going via the library costs 2 + 3. The direct path costs 8.','item user');
+    log('Planner · '+p.status,p.steps?p.steps.join(' → ')+' · cost '+p.cost+' · '+p.examined+' states examined':'No route found.');
+    put('context',JSON.stringify({problem:command.problem,result:p},null,2));
+ }
+ put('clock','D'+(1+Math.floor(d.minute/1440))+' · '+time(d.minute));put('stage',d.stage=='Awake'?'Awake':d.stage.toUpperCase());
+ $('light').value=d.light_override??'';
+ put('turns',b.turns+' turns');put('action',b.last_action||'—');
+ if(o.turn){let t=o.turn;if(command.op!='think')log('Input',command.text||command.stimulus?.text||t.context?.input||'Sensor input','item user');log(t.source+' · '+t.action,t.reply||(t.source=='access gate'?'Input below the access threshold.':'Asleep. Input filtered.'));put('context',JSON.stringify(t,null,2));put('policy',t.context?'Reflex · '+t.reflex.kind+' / '+t.decision.gate+' / budget '+t.context.effort.passes+' pass'+(t.context.effort.passes>1?'es':'')+' · '+t.context.effort.tokens+' tokens':(t.source=='access gate'?'Reflex · '+t.reflex.kind+' / no shared content':'Sleep gate closed'));if(t.warning)put('alert',t.warning)}
+ if(o.transitions.length)log('',o.transitions.map(t=>time(t.minute)+' '+t.stage).join(' · '),'note');
+ if(command.op==='feedback')log('','Feedback recorded · prediction error '+b.learning.reward_error.toFixed(2),'note');
+ if(command.op==='say')$('text').value='';
+ if(command.op==='goal')$('goal').value='';
+ put('goalinfo',b.goal?'Goal · '+b.goal:'No goal set.');
+ put('focus',b.attention.salience>.05?b.attention.focus:'idle');
+ metrics('vitals',{'Pulse bpm':Math.round(d.heart_bpm),'Breaths/min':Math.round(d.breaths_per_min),'Temp °C':d.temperature_c.toFixed(1)});
+ gauges('needs',{arousal:d.arousal,control:b.control,energy:d.energy,hunger:d.hunger,thirst:d.thirst,pain:d.pain,'sleep drive':d.sleep_drive},'#007a6b');
+ gauges('feelings',a,'#be693e');gauges('chem',b.chemistry,'#8068b0');
+ put('mood',Object.entries(a).filter(([k])=>k!='mood').sort((a,b)=>b[1]-a[1]).map(([k,v])=>v>=.18?k:'calm')[0]);
+ metrics('memory',{working:m.working.length,episodic:m.episodic.length,stored:m.long_term.length});
+ put('cycles',m.compactions+' compactions');put('replay',m.last_replay.length?'Last replay · '+m.last_replay.join(' / '):'Replay begins during REM sleep.');
+ put('traces',m.long_term.length?'':'No traces yet.');for(let t of m.long_term)node($('traces'),'p',t.gist+' ×'+t.count,'note');
+ const x=b.experience,ag=b.agency,r=ag.reward;
+ put('tone',data.tone);gauges('blend',Object.fromEntries(data.blend),'#8862af');gauges('inner',{valence:x.valence,activation:x.activation,agency:x.agency,belonging:x.belonging,'social pain':x.social_pain,shame:x.shame,grief:x.grief,yearning:x.yearning,creativity:x.creativity,legacy:x.legacy},'#007a6b');
+ put('subjective',x.last_sensation||'No recent sensory data.');
+ put('updates',data.plastic?ag.adapter.updates+' updates':'Weights fixed');
+ metrics('visits',{garden:ag.visits[0],street:ag.visits[1],library:ag.visits[2]});
+ gauges('reward',{reward:r.total,'DA pulse':r.dopamine_pulse,relief:r.relief,novelty:r.novelty},'#8068b0');
+ put('outcome',ag.last_outcome||'Use Think to choose an action without a prompt. Run freely advances 15 minutes per cycle.');
+ put('weights',data.adapter_actions.map((a,i)=>a+'  '+ag.adapter.coefficients[i].toFixed(4)).join('\n'));
+ put('children',x.descendants.length+' descendants');put('works',x.works.length?'':'No work created yet.');
+ for(let w of [...x.works].reverse())node($('works'),'p',w,'item');
+ put('family',JSON.stringify(x.descendants,null,2));
+ put('raw',JSON.stringify(b,null,2));forecast(data.forecast);
+ }catch(e){put('alert',e.message);running=false;put('auto','▶ Run freely')}
+ finally{busy=false;controls.forEach(n=>n.disabled=false);$('revert').disabled=!state?.brain.agency.adapter.previous;put('backend',state?'Cortex · '+state.backend:'Disconnected');document.querySelectorAll('[data-reward]').forEach(n=>n.disabled=!state?.brain.last_action);document.querySelectorAll('[data-care],#imagine,#compare,#shuffle,#puzzle').forEach(n=>n.disabled=state?.brain.body.stage!='Awake');document.querySelectorAll('[data-grade]').forEach(n=>n.disabled=!state?.brain.monitor.pending)}
+}
+for(const [title,stimulus] of Object.entries({'Alarm':{text:'A loud bell startled me.',cue:'bell',threat:.92,senses:{sound:1}},'Bell alone':{text:'I hear the bell.',cue:'bell',senses:{sound:.35}},'Comfort':{text:'We are safe now. I am here with you.',social:1,speaker:'friend'},'Loss':{text:'I lost someone close to me.',loss:1},'Awkward':{text:'That joke landed badly. People winced.',embarrassment:.93,social:-.7},'Create':{text:'Compose a short poem about the sky.'},'Success':{text:'We solved the puzzle!',reward:1,cue:'puzzle'}}))node($('stimuli'),'button',title).onclick=()=>send({op:'sense',stimulus});
+for(let b of document.querySelectorAll('[data-time]'))b.onclick=()=>send({op:'advance',minutes:+b.dataset.time});
+for(let b of document.querySelectorAll('[data-reward]'))b.onclick=()=>send({op:'feedback',reward:+b.dataset.reward});
+for(let b of document.querySelectorAll('[data-care]'))b.onclick=()=>send({op:'care',action:b.dataset.care});
+$('chat').onsubmit=e=>{e.preventDefault();send({op:'say',text:$('text').value})};
+$('goals').onsubmit=e=>{e.preventDefault();send({op:'goal',text:$('goal').value})};
+$('light').onchange=e=>send({op:'light',level:e.target.value===''?null:+e.target.value});
+$('observe').onclick=()=>$('upload').click();
+$('upload').onchange=async e=>{if(e.target.files[0])await send({op:'observe',file:e.target.files[0]});e.target.value=''};
+$('revert').onclick=()=>send({op:'rollback'});
+$('think').onclick=()=>send({op:'think'});
+let timer;
+async function cycle(){
+ if(!running)return;
+ if(!busy){await send({op:'think'});if(running)await send({op:'advance',minutes:14})}
+ if(running)timer=setTimeout(cycle,2000)
+}
+$('auto').onclick=()=>{running=!running;clearTimeout(timer);put('auto',running?'Ⅱ Pause':'▶ Run freely');if(running)cycle()};
+send({op:'status'});
+</script>
+</html>

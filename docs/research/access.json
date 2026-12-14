@@ -1,0 +1,682 @@
+{
+  "full": {
+    "attention": {
+      "by_position_of_128": [
+        78,
+        128,
+        128,
+        128,
+        128,
+        128,
+        128,
+        128,
+        128,
+        128,
+        128,
+        128,
+        128,
+        128,
+        128,
+        128
+      ],
+      "correct": 1998,
+      "focus_predictions": 1984,
+      "prediction_misses": 50,
+      "probes": 128,
+      "target_retained_after_5min": 128,
+      "trials": 2048
+    },
+    "changed_vs_full": 0,
+    "masking": [
+      {
+        "blink": 64,
+        "encoded": 64,
+        "identified": 64,
+        "mask": 0.0,
+        "mentioned": 64,
+        "suppressed": 0,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 64,
+        "identified": 64,
+        "mask": 0.1,
+        "mentioned": 64,
+        "suppressed": 0,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 64,
+        "identified": 64,
+        "mask": 0.2,
+        "mentioned": 64,
+        "suppressed": 0,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 64,
+        "identified": 64,
+        "mask": 0.3,
+        "mentioned": 64,
+        "suppressed": 0,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 64,
+        "identified": 64,
+        "mask": 0.4,
+        "mentioned": 64,
+        "suppressed": 0,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 64,
+        "identified": 64,
+        "mask": 0.5,
+        "mentioned": 64,
+        "suppressed": 0,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 64,
+        "identified": 64,
+        "mask": 0.6,
+        "mentioned": 64,
+        "suppressed": 0,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 0,
+        "identified": 0,
+        "mask": 0.7,
+        "mentioned": 0,
+        "suppressed": 64,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 0,
+        "identified": 0,
+        "mask": 0.8,
+        "mentioned": 0,
+        "suppressed": 64,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 0,
+        "identified": 0,
+        "mask": 0.9,
+        "mentioned": 0,
+        "suppressed": 64,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 0,
+        "identified": 0,
+        "mask": 1.0,
+        "mentioned": 0,
+        "suppressed": 64,
+        "trials": 64
+      }
+    ]
+  },
+  "no_broadcast": {
+    "attention": {
+      "by_position_of_128": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "correct": 0,
+      "focus_predictions": 1984,
+      "prediction_misses": 1984,
+      "probes": 128,
+      "target_retained_after_5min": 0,
+      "trials": 2048
+    },
+    "changed_vs_full": 2048,
+    "masking": [
+      {
+        "blink": 64,
+        "encoded": 0,
+        "identified": 0,
+        "mask": 0.0,
+        "mentioned": 0,
+        "suppressed": 64,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 0,
+        "identified": 0,
+        "mask": 0.1,
+        "mentioned": 0,
+        "suppressed": 64,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 0,
+        "identified": 0,
+        "mask": 0.2,
+        "mentioned": 0,
+        "suppressed": 64,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 0,
+        "identified": 0,
+        "mask": 0.3,
+        "mentioned": 0,
+        "suppressed": 64,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 0,
+        "identified": 0,
+        "mask": 0.4,
+        "mentioned": 0,
+        "suppressed": 64,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 0,
+        "identified": 0,
+        "mask": 0.5,
+        "mentioned": 0,
+        "suppressed": 64,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 0,
+        "identified": 0,
+        "mask": 0.6,
+        "mentioned": 0,
+        "suppressed": 64,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 0,
+        "identified": 0,
+        "mask": 0.7,
+        "mentioned": 0,
+        "suppressed": 64,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 0,
+        "identified": 0,
+        "mask": 0.8,
+        "mentioned": 0,
+        "suppressed": 64,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 0,
+        "identified": 0,
+        "mask": 0.9,
+        "mentioned": 0,
+        "suppressed": 64,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 0,
+        "identified": 0,
+        "mask": 1.0,
+        "mentioned": 0,
+        "suppressed": 64,
+        "trials": 64
+      }
+    ]
+  },
+  "no_recurrence": {
+    "attention": {
+      "by_position_of_128": [
+        78,
+        128,
+        128,
+        128,
+        128,
+        128,
+        128,
+        128,
+        128,
+        128,
+        128,
+        128,
+        128,
+        128,
+        128,
+        128
+      ],
+      "correct": 1998,
+      "focus_predictions": 1984,
+      "prediction_misses": 50,
+      "probes": 128,
+      "target_retained_after_5min": 128,
+      "trials": 2048
+    },
+    "changed_vs_full": 0,
+    "masking": [
+      {
+        "blink": 64,
+        "encoded": 64,
+        "identified": 64,
+        "mask": 0.0,
+        "mentioned": 64,
+        "suppressed": 0,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 64,
+        "identified": 64,
+        "mask": 0.1,
+        "mentioned": 64,
+        "suppressed": 0,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 64,
+        "identified": 64,
+        "mask": 0.2,
+        "mentioned": 64,
+        "suppressed": 0,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 64,
+        "identified": 64,
+        "mask": 0.3,
+        "mentioned": 64,
+        "suppressed": 0,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 8,
+        "identified": 8,
+        "mask": 0.4,
+        "mentioned": 8,
+        "suppressed": 56,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 0,
+        "identified": 0,
+        "mask": 0.5,
+        "mentioned": 0,
+        "suppressed": 64,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 0,
+        "identified": 0,
+        "mask": 0.6,
+        "mentioned": 0,
+        "suppressed": 64,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 0,
+        "identified": 0,
+        "mask": 0.7,
+        "mentioned": 0,
+        "suppressed": 64,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 0,
+        "identified": 0,
+        "mask": 0.8,
+        "mentioned": 0,
+        "suppressed": 64,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 0,
+        "identified": 0,
+        "mask": 0.9,
+        "mentioned": 0,
+        "suppressed": 64,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 0,
+        "identified": 0,
+        "mask": 1.0,
+        "mentioned": 0,
+        "suppressed": 64,
+        "trials": 64
+      }
+    ]
+  },
+  "no_report": {
+    "attention": {
+      "by_position_of_128": [
+        78,
+        128,
+        128,
+        128,
+        128,
+        128,
+        128,
+        128,
+        128,
+        128,
+        128,
+        128,
+        128,
+        128,
+        128,
+        128
+      ],
+      "correct": 1998,
+      "focus_predictions": 1984,
+      "prediction_misses": 50,
+      "probes": 128,
+      "target_retained_after_5min": 128,
+      "trials": 2048
+    },
+    "changed_vs_full": 0,
+    "masking": [
+      {
+        "blink": 64,
+        "encoded": 64,
+        "identified": 64,
+        "mask": 0.0,
+        "mentioned": 0,
+        "suppressed": 0,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 64,
+        "identified": 64,
+        "mask": 0.1,
+        "mentioned": 0,
+        "suppressed": 0,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 64,
+        "identified": 64,
+        "mask": 0.2,
+        "mentioned": 0,
+        "suppressed": 0,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 64,
+        "identified": 64,
+        "mask": 0.3,
+        "mentioned": 0,
+        "suppressed": 0,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 64,
+        "identified": 64,
+        "mask": 0.4,
+        "mentioned": 0,
+        "suppressed": 0,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 64,
+        "identified": 64,
+        "mask": 0.5,
+        "mentioned": 0,
+        "suppressed": 0,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 64,
+        "identified": 64,
+        "mask": 0.6,
+        "mentioned": 0,
+        "suppressed": 0,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 0,
+        "identified": 0,
+        "mask": 0.7,
+        "mentioned": 0,
+        "suppressed": 64,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 0,
+        "identified": 0,
+        "mask": 0.8,
+        "mentioned": 0,
+        "suppressed": 64,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 0,
+        "identified": 0,
+        "mask": 0.9,
+        "mentioned": 0,
+        "suppressed": 64,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 0,
+        "identified": 0,
+        "mask": 1.0,
+        "mentioned": 0,
+        "suppressed": 64,
+        "trials": 64
+      }
+    ]
+  },
+  "no_schema": {
+    "attention": {
+      "by_position_of_128": [
+        37,
+        25,
+        25,
+        35,
+        39,
+        32,
+        39,
+        38,
+        35,
+        29,
+        36,
+        28,
+        34,
+        31,
+        32,
+        40
+      ],
+      "correct": 535,
+      "focus_predictions": 0,
+      "prediction_misses": 0,
+      "probes": 128,
+      "target_retained_after_5min": 40,
+      "trials": 2048
+    },
+    "changed_vs_full": 1463,
+    "masking": [
+      {
+        "blink": 64,
+        "encoded": 64,
+        "identified": 64,
+        "mask": 0.0,
+        "mentioned": 64,
+        "suppressed": 0,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 64,
+        "identified": 64,
+        "mask": 0.1,
+        "mentioned": 64,
+        "suppressed": 0,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 64,
+        "identified": 64,
+        "mask": 0.2,
+        "mentioned": 64,
+        "suppressed": 0,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 64,
+        "identified": 64,
+        "mask": 0.3,
+        "mentioned": 64,
+        "suppressed": 0,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 64,
+        "identified": 64,
+        "mask": 0.4,
+        "mentioned": 64,
+        "suppressed": 0,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 64,
+        "identified": 64,
+        "mask": 0.5,
+        "mentioned": 64,
+        "suppressed": 0,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 64,
+        "identified": 64,
+        "mask": 0.6,
+        "mentioned": 64,
+        "suppressed": 0,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 0,
+        "identified": 0,
+        "mask": 0.7,
+        "mentioned": 0,
+        "suppressed": 64,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 0,
+        "identified": 0,
+        "mask": 0.8,
+        "mentioned": 0,
+        "suppressed": 64,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 0,
+        "identified": 0,
+        "mask": 0.9,
+        "mentioned": 0,
+        "suppressed": 64,
+        "trials": 64
+      },
+      {
+        "blink": 64,
+        "encoded": 0,
+        "identified": 0,
+        "mask": 1.0,
+        "mentioned": 0,
+        "suppressed": 64,
+        "trials": 64
+      }
+    ]
+  },
+  "prediction": [
+    {
+      "action": "drink",
+      "fitted_mae": 0.0016890837559095382,
+      "persistence_mae": 0.06964822857547712,
+      "test": 128,
+      "train": 16
+    },
+    {
+      "action": "eat",
+      "fitted_mae": 0.008588949078612991,
+      "persistence_mae": 0.08588645355999325,
+      "test": 128,
+      "train": 16
+    },
+    {
+      "action": "rest",
+      "fitted_mae": 0.0016062739933829441,
+      "persistence_mae": 0.006953884339629915,
+      "test": 128,
+      "train": 16
+    },
+    {
+      "action": "soothe",
+      "fitted_mae": 0.0026356820520588224,
+      "persistence_mae": 0.0183844334917008,
+      "test": 128,
+      "train": 16
+    }
+  ]
+}

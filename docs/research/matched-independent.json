@@ -1,0 +1,310 @@
+[
+  {
+    "adaptive_worse_tied_better": [
+      1,
+      8,
+      55
+    ],
+    "fixed_matched": {
+      "hits": 1921,
+      "mean_gain": 0.1118896484375,
+      "reports": 1921,
+      "trials": 2048
+    },
+    "full": {
+      "hits": 2029,
+      "mean_gain": 0.1118896484375,
+      "reports": 2029,
+      "trials": 2048
+    },
+    "mask": 0.0,
+    "no_broadcast": {
+      "hits": 0,
+      "mean_gain": 0.14146240234375004,
+      "reports": 0,
+      "trials": 2048
+    },
+    "no_recurrence": {
+      "hits": 2029,
+      "mean_gain": 0.11188232421874998,
+      "reports": 2029,
+      "trials": 2048
+    },
+    "no_report": {
+      "hits": 2029,
+      "mean_gain": 0.1118896484375,
+      "reports": 0,
+      "trials": 2048
+    },
+    "no_schema": {
+      "hits": 1392,
+      "mean_gain": 0.05500000000000004,
+      "reports": 1392,
+      "trials": 2048
+    }
+  },
+  {
+    "adaptive_worse_tied_better": [
+      0,
+      0,
+      64
+    ],
+    "fixed_matched": {
+      "hits": 1476,
+      "mean_gain": 0.15715576171875004,
+      "reports": 1476,
+      "trials": 2048
+    },
+    "full": {
+      "hits": 2018,
+      "mean_gain": 0.15715576171875006,
+      "reports": 2018,
+      "trials": 2048
+    },
+    "mask": 0.1,
+    "no_broadcast": {
+      "hits": 0,
+      "mean_gain": 0.18528076171875002,
+      "reports": 0,
+      "trials": 2048
+    },
+    "no_recurrence": {
+      "hits": 2018,
+      "mean_gain": 0.15715576171875006,
+      "reports": 2018,
+      "trials": 2048
+    },
+    "no_report": {
+      "hits": 2018,
+      "mean_gain": 0.15715576171875006,
+      "reports": 0,
+      "trials": 2048
+    },
+    "no_schema": {
+      "hits": 1030,
+      "mean_gain": 0.05500000000000004,
+      "reports": 1030,
+      "trials": 2048
+    }
+  },
+  {
+    "adaptive_worse_tied_better": [
+      0,
+      0,
+      64
+    ],
+    "fixed_matched": {
+      "hits": 1177,
+      "mean_gain": 0.2233374023437499,
+      "reports": 1177,
+      "trials": 2048
+    },
+    "full": {
+      "hits": 1875,
+      "mean_gain": 0.2233374023437499,
+      "reports": 1875,
+      "trials": 2048
+    },
+    "mask": 0.2,
+    "no_broadcast": {
+      "hits": 0,
+      "mean_gain": 0.2391455078124999,
+      "reports": 0,
+      "trials": 2048
+    },
+    "no_recurrence": {
+      "hits": 1875,
+      "mean_gain": 0.2233325195312499,
+      "reports": 1875,
+      "trials": 2048
+    },
+    "no_report": {
+      "hits": 1875,
+      "mean_gain": 0.2233374023437499,
+      "reports": 0,
+      "trials": 2048
+    },
+    "no_schema": {
+      "hits": 956,
+      "mean_gain": 0.05500000000000004,
+      "reports": 956,
+      "trials": 2048
+    }
+  },
+  {
+    "adaptive_worse_tied_better": [
+      7,
+      20,
+      37
+    ],
+    "fixed_matched": {
+      "hits": 1030,
+      "mean_gain": 0.24574462890625004,
+      "reports": 1030,
+      "trials": 2048
+    },
+    "full": {
+      "hits": 1082,
+      "mean_gain": 0.24574462890625,
+      "reports": 1082,
+      "trials": 2048
+    },
+    "mask": 0.3,
+    "no_broadcast": {
+      "hits": 0,
+      "mean_gain": 0.25509521484375003,
+      "reports": 0,
+      "trials": 2048
+    },
+    "no_recurrence": {
+      "hits": 1082,
+      "mean_gain": 0.24574462890625,
+      "reports": 1082,
+      "trials": 2048
+    },
+    "no_report": {
+      "hits": 1082,
+      "mean_gain": 0.24574462890625,
+      "reports": 0,
+      "trials": 2048
+    },
+    "no_schema": {
+      "hits": 230,
+      "mean_gain": 0.05500000000000004,
+      "reports": 230,
+      "trials": 2048
+    }
+  },
+  {
+    "adaptive_worse_tied_better": [
+      0,
+      0,
+      64
+    ],
+    "fixed_matched": {
+      "hits": 509,
+      "mean_gain": 0.18391845703124993,
+      "reports": 509,
+      "trials": 2048
+    },
+    "full": {
+      "hits": 996,
+      "mean_gain": 0.1839184570312499,
+      "reports": 996,
+      "trials": 2048
+    },
+    "mask": 0.4,
+    "no_broadcast": {
+      "hits": 0,
+      "mean_gain": 0.18693603515625007,
+      "reports": 0,
+      "trials": 2048
+    },
+    "no_recurrence": {
+      "hits": 996,
+      "mean_gain": 0.1839184570312499,
+      "reports": 996,
+      "trials": 2048
+    },
+    "no_report": {
+      "hits": 996,
+      "mean_gain": 0.1839184570312499,
+      "reports": 0,
+      "trials": 2048
+    },
+    "no_schema": {
+      "hits": 0,
+      "mean_gain": 0.05500000000000004,
+      "reports": 0,
+      "trials": 2048
+    }
+  },
+  {
+    "adaptive_worse_tied_better": [
+      0,
+      0,
+      64
+    ],
+    "fixed_matched": {
+      "hits": 7,
+      "mean_gain": 0.18721679687499995,
+      "reports": 7,
+      "trials": 2048
+    },
+    "full": {
+      "hits": 709,
+      "mean_gain": 0.18721679687499995,
+      "reports": 709,
+      "trials": 2048
+    },
+    "mask": 0.5,
+    "no_broadcast": {
+      "hits": 0,
+      "mean_gain": 0.18770751953125,
+      "reports": 0,
+      "trials": 2048
+    },
+    "no_recurrence": {
+      "hits": 709,
+      "mean_gain": 0.18721679687499995,
+      "reports": 709,
+      "trials": 2048
+    },
+    "no_report": {
+      "hits": 709,
+      "mean_gain": 0.18721679687499995,
+      "reports": 0,
+      "trials": 2048
+    },
+    "no_schema": {
+      "hits": 0,
+      "mean_gain": 0.05500000000000004,
+      "reports": 0,
+      "trials": 2048
+    }
+  },
+  {
+    "adaptive_worse_tied_better": [
+      0,
+      56,
+      8
+    ],
+    "fixed_matched": {
+      "hits": 0,
+      "mean_gain": 0.08046630859375005,
+      "reports": 0,
+      "trials": 2048
+    },
+    "full": {
+      "hits": 9,
+      "mean_gain": 0.08046630859375005,
+      "reports": 9,
+      "trials": 2048
+    },
+    "mask": 0.6,
+    "no_broadcast": {
+      "hits": 0,
+      "mean_gain": 0.08046630859375005,
+      "reports": 0,
+      "trials": 2048
+    },
+    "no_recurrence": {
+      "hits": 9,
+      "mean_gain": 0.08046630859375005,
+      "reports": 9,
+      "trials": 2048
+    },
+    "no_report": {
+      "hits": 9,
+      "mean_gain": 0.08046630859375005,
+      "reports": 0,
+      "trials": 2048
+    },
+    "no_schema": {
+      "hits": 0,
+      "mean_gain": 0.05500000000000004,
+      "reports": 0,
+      "trials": 2048
+    }
+  }
+]

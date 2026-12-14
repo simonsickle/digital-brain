@@ -1,0 +1,115 @@
+//! Confidence is a prediction about answer correctness, separate from preference reward.
+//! A grade must refer to the last decision once. No grade means no calibration update.
+use crate::cortex::Proposal;
+use anyhow::{Context as _, Result, ensure};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Evidence {
+    Exact,
+    Translated,
+    Agreement,
+    Disagreement,
+    Reviewed,
+    Unchecked,
+    Insufficient,
+    Fallback,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Audit {
+    pub route: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub translation: Option<crate::planning::Problem>,
+    pub evidence: Evidence,
+    pub calls: u8,
+    pub checks: Vec<String>,
+    pub confidence: Option<f64>,
+    pub observations: u64,
+}
+impl Audit {
+    pub fn new(route: &str, evidence: Evidence, calls: u8) -> Self {
+        Self {
+            route: route.to_owned(),
+            translation: None,
+            evidence,
+            calls,
+            checks: vec![],
+            confidence: None,
+            observations: 0,
+        }
+    }
+    pub fn checked(mut self, detail: impl Into<String>) -> Self {
+        self.checks.push(detail.into());
+        self
+    }
+    pub fn key(&self) -> String {
+        format!("{}:{:?}", self.route, self.evidence)
+    }
+    pub(crate) fn conflict(&self) -> bool {
+        matches!(
+            self.evidence,
+            Evidence::Disagreement | Evidence::Insufficient
+        )
+    }
+}
+pub struct Answer {
+    pub proposal: Proposal,
+    pub audit: Audit,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct Reliability {
+    pub graded: u64,
+    pub correct: u64,
+    pub squared_error: f64,
+}
+impl Reliability {
+    /// Posterior predictive mean, Laplace smoothing. Omitted from UI until there are examples.
+    pub fn estimate(&self) -> f64 {
+        (self.correct as f64 + 1.) / (self.graded as f64 + 2.)
+    }
+    pub fn brier(&self) -> Option<f64> {
+        (self.graded > 0).then(|| self.squared_error / self.graded as f64)
+    }
+}
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct Monitor {
+    pub history: BTreeMap<String, Reliability>,
+    pub pending: Option<Audit>,
+    pub recent_error: f64,
+    pub unresolved: bool,
+    pub last_grade: Option<bool>,
+}
+impl Monitor {
+    pub fn record(&mut self, mut audit: Audit) -> Audit {
+        if let Some(r) = self.history.get(&audit.key()) {
+            audit.confidence = Some(r.estimate());
+            audit.observations = r.graded;
+        }
+        self.unresolved = audit.conflict();
+        self.pending = (!matches!(audit.evidence, Evidence::Fallback)).then(|| audit.clone());
+        audit
+    }
+    pub fn grade(&mut self, correct: bool) -> Result<()> {
+        let pending = self
+            .pending
+            .as_ref()
+            .context("no answer awaiting a grade")?;
+        let key = pending.key();
+        ensure!(
+            self.history.len() < 64 || self.history.contains_key(&key),
+            "grade history full"
+        );
+        let r = self.history.entry(key).or_default();
+        let forecast = r.estimate();
+        r.squared_error += (forecast - f64::from(correct)).powi(2);
+        r.graded += 1;
+        r.correct += u64::from(correct);
+        self.recent_error = 0.65 * self.recent_error + 0.35 * f64::from(!correct);
+        self.unresolved = !correct;
+        self.last_grade = Some(correct);
+        self.pending = None;
+        Ok(())
+    }
+}

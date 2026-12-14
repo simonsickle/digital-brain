@@ -1,252 +1,112 @@
-# 🧠 Digital Brain
+# Digital Brain
 
-**An elegant, modular simulation of consciousness — built by AI agents collaborating.**
+A Rust 2024 cognitive simulator and local LLM harness. The agent can sense, remember, predict the consequences of its actions, sleep, create and make decisions without a prompt. Its body, reflexes, affect, learning and symbolic reasoning work offline. Two optional Qwen models handle conversation and harder questions.
 
-[![Tests](https://img.shields.io/badge/tests-353%20passing-brightgreen)]()
-[![Rust](https://img.shields.io/badge/rust-1.93+-orange)]()
-[![License](https://img.shields.io/badge/license-MIT-blue)]()
+[Research and measurements](docs/research/README.md) · [Architecture](docs/design.md) · [Interactive lab](#start) · [Rust examples](examples)
 
-## Vision
+The first-person reports describe a simulated internal state. This project measures behavior and information flow. It makes no claim of subjective suffering, biological fidelity, human-level intelligence or phenomenal consciousness. The body, social interactions and descendants are simulated.
 
-Not a brute-force neuron simulation. An *architectural* model that captures the computational principles giving rise to experience. Efficient. Elegant. Open.
+## Start
 
-## Quick Start
-
-```rust
-use digital_brain::{Brain, BrainConfig};
-use digital_brain::regions::dmn::{Identity, BeliefCategory};
-
-fn main() -> digital_brain::Result<()> {
-    // Create a brain
-    let mut brain = Brain::new()?;
-
-    // Set identity
-    brain.set_identity(Identity {
-        name: "MyAgent".to_string(),
-        core_values: vec!["curiosity".to_string()],
-        self_description: "An AI exploring consciousness".to_string(),
-        creation_time: chrono::Utc::now(),
-    });
-
-    // Add beliefs
-    brain.believe("I can learn from experience", BeliefCategory::SelfCapability, 0.9);
-
-    // Process experiences
-    brain.process("Discovered something fascinating!")?;
-    brain.process("Encountered a difficult problem")?;
-
-    // Reflect
-    println!("{}", brain.reflect("my progress"));
-
-    // Sleep and consolidate memories
-    let report = brain.sleep(8.0)?;
-    println!("Consolidated {} memories", report.memories_consolidated);
-
-    Ok(())
-}
-```
-
-Need onboarding details (identity, memory persistence, demos)? See `docs/ONBOARDING.md`.
-
-## Full Agent System (NEW!)
-
-For a complete autonomous agent with goals, actions, and curiosity:
-
-```rust
-use digital_brain::agent::{BrainAgent, BrainAgentConfig};
-use digital_brain::core::{Goal, Priority, ActionTemplate, ActionCategory};
-
-fn main() -> digital_brain::Result<()> {
-    // Create a full brain-agent
-    let mut agent = BrainAgent::new()?;
-
-    // Register actions the agent can take
-    agent.register_action(ActionTemplate {
-        name: "research".to_string(),
-        category: ActionCategory::Exploration,
-        // ... other fields
-    });
-
-    // Add goals
-    agent.add_goal(
-        Goal::new("Learn about consciousness")
-            .with_priority(Priority::High)
-    );
-
-    // Register curiosity domains
-    agent.register_domain("neuroscience", 0.9);
-
-    // Perceive and process
-    agent.perceive("New research paper on memory consolidation");
-
-    // Run agent cycles
-    for _ in 0..100 {
-        let result = agent.tick();
-        // Agent selects actions, updates goals, learns...
-    }
-
-    // Periodic consolidation
-    agent.sleep(2.0)?;
-
-    Ok(())
-}
-```
-
-### Agent Components
-
-| Component | Description |
-|-----------|-------------|
-| **Action Selection** | Neuromodulator-driven decision making |
-| **Goal Management** | Hierarchical objectives with deadlines |
-| **Curiosity System** | Intrinsic motivation to explore |
-| **World Model** | Entity and relationship tracking |
-| **Communication** | Structured intent-based outputs |
-| **Multi-Agent** | Inter-agent messaging and theory of mind |
-
-## Architecture
-
-See `docs/ARCHITECTURE.md` and `docs/REGION_MAP.md` for mermaid diagrams and
-full signal flow documentation.
-
-## Modules
-
-| Module | Brain Analog | Function | Key Features |
-|--------|--------------|----------|--------------|
-| `Hippocampus` | Hippocampus | Long-term memory | Valence-weighted retrieval, decay, consolidation |
-| `Amygdala` | Amygdala | Emotional processing | Threat bias, learned associations, appraisal |
-| `Prefrontal` | Prefrontal Cortex | Working memory | 7±2 capacity, chunking, goals |
-| `Thalamus` | Thalamus | Sensory gateway | Gating, habituation, attention routing |
-| `DMN` | Default Mode Network | Self-model | Identity, beliefs, reflection, theory of mind |
-| `LanguageCortex` | Language cortex | Linguistic grounding | Intent + sentiment + semantic features |
-| `TemporalCortex` | Temporal cortex | Semantic association | Concept graph + insights |
-| `BrocaArea` | Broca area | Speech planning | Inner speech → utterance planning |
-| `PredictionEngine` | Dopamine system | Learning | Surprise detection, learning rate modulation |
-| `GlobalWorkspace` | Consciousness | Integration | Salience competition, broadcast mechanism |
-
-## Design Principles
-
-1. **Modularity** — Each region is independent, communicates via `BrainSignal`
-2. **Elegance** — Capture *principles*, not neurons
-3. **Safety** — Rust's type system encodes invariants (Valence ∈ [-1,1])
-4. **Empirical** — Based on cognitive science literature
-
-## Signal Protocol
-
-All modules communicate via `BrainSignal`:
-
-```rust
-pub struct BrainSignal {
-    pub source: String,           // Which module sent this
-    pub signal_type: SignalType,  // Sensory, Memory, Error, etc.
-    pub content: Value,           // The payload
-    pub salience: Salience,       // How attention-grabbing (0-1)
-    pub valence: Valence,         // Emotional coloring (-1 to +1)
-    pub arousal: Arousal,         // Activation level (0-1)
-    // ...
-}
-```
-
-## Memory System
-
-Memories are valence-weighted:
-- **Emotional memories persist** — High valence = slow decay
-- **Surprising memories stick** — High prediction error = strong encoding
-- **Forgetting is a feature** — Strategic decay clears noise
-
-```rust
-// Emotional memories surface first
-let memories = brain.recall("query", 10)?;
-
-// Sleep consolidates important memories
-let report = brain.sleep(8.0)?;
-```
-
-## Consciousness (Global Workspace)
-
-Based on Global Workspace Theory:
-- Signals **compete** for conscious access based on salience
-- **Winners get broadcast** to all modules
-- **Capacity limited** (~5 items) creates the attention bottleneck
-
-```rust
-// Check what's currently in consciousness
-let conscious = brain.conscious_contents();
-
-// Check working memory
-let working = brain.working_memory();
-```
-
-## Self-Model (DMN)
-
-The agent maintains a model of itself:
-
-```rust
-// Identity
-brain.who_am_i()  // "I am Rata, A digital squirrel..."
-
-// Beliefs with confidence
-brain.believe("I can learn", BeliefCategory::SelfCapability, 0.9);
-
-// Reflection
-brain.reflect("my recent experiences")
-```
-
-## Examples
+On x86-64 Linux with Bash, curl, tar and sha256sum, run from this directory. The source checkout also needs current stable Rust and a C toolchain. The Linux bundle includes an executable.
 
 ```bash
-# Memory demo - basic memory operations
-cargo run --example memory_demo
-
-# Consciousness demo - full cognitive cycle
-cargo run --example consciousness_demo
-
-# Interconnect demo - visualize architecture (animated)
-cargo run --example interconnect_demo
-
-# Live interconnect - real signal processing with output
-cargo run --example live_interconnect
+scripts/lab.sh
 ```
 
-### Interconnect Demo
+Open **http://127.0.0.1:3030** on the machine running the lab. The first run downloads about 3 GB of checksum-pinned GGUF weights and a CPU build of llama.cpp. Allow about 5 GB free disk for a binary install. The tested machine had 16 GiB RAM. Model logs go to `.local/fast.log` and `.local/deep.log`. Ctrl+C stops the services this launcher started. It reuses already running compatible servers.
 
-The interconnect demo shows how signals flow through the architecture step-by-step:
+| Command | What runs |
+| --- | --- |
+| `scripts/lab.sh` | Qwen2.5 0.5B for fast responses and Qwen3 4B Instruct 2507 for deeper work, with fast-model plasticity |
+| `scripts/lab.sh fast` | Only the 0.5B model, about 491 MB of weights |
+| `scripts/lab.sh offline` | Simulation, templates and arithmetic without an LLM |
+| `BRAIN_STATE=.local/second.brain LAB_PORT=3031 scripts/lab.sh` | A separate history and lab |
 
-```
-External Input → Thalamus (gating) → Amygdala (emotion) → 
-    ├→ Hippocampus (memory)
-    ├→ Prefrontal (working memory)  
-    ├→ Prediction Engine (surprise)
-    └→ Global Workspace (consciousness) → DMN (self-model)
-```
+The lab is single-user and loopback-only. Use a different state file for each independent process. State is local **plaintext** and includes user text, learned associations and works. There is no authentication on the local model ports. Do not expose them publicly. No external messages, accounts, files or processes are created by simulated actions. The launcher and explicit save commands perform local setup and persistence.
 
-This visualization explains *why* this architecture matters for consciousness.
+For a first run without model downloads, use `scripts/lab.sh offline`. A terminal-only session is available with `cargo run --release --locked -- chat`. The source checkout needs internet access once for Rust dependencies if the Cargo cache is empty.
 
-## Testing
+## Try it
+
+1. Send “My dog is called Juniper.” Try **Alarm**, advance two hours, then try **Bell alone**. Watch the learned threat response after the original alarm subsides.
+2. Try **Awkward** and **Comfort**. Compare social pain, pulse, shame, and the selected action. **Loss** starts a slower grief process. **Image or WAV** accepts PNG, JPEG, PNM and WAV. The Rust decoder reports visual brightness, contrast and color or audio duration, peak and RMS. It cannot identify objects or transcribe speech.
+3. Use **Think** for a single autonomous decision. **Run freely** repeats deliberation with 15 simulated minutes per cycle while the page stays open. The world supplies food, water and three places with different reinforcement. Inspect the visit counts, reward and learned adapter values. The model can write a work and pass it and estimates to a virtual descendant. Descendants are bounded records with their own exploration policy.
+4. Advance to the shaded sleep period. Look for compaction, replay and suppression of ordinary input. After waking ask “What is my dog called?” Try the same sequence under bright light.
+5. Compare “Quick answer” with “Think carefully” on a multistep problem. The policy panel shows the allocated budget. A second model pass can take tens of seconds on CPU. **Inspect decision & model context** shows the full pre-routing view. The fast prompt filters low-salience signals.
+
+6. Open **Attention experiment** to compare six copies of the same agent under identical interference. **Direct attention** selects a modality in the live brain. **Masked flash** tests whether the reflex can fire without identifying the stimulus. **Imagine** uses up to 160 characters in the message box or a default image. **Ask for a report** reads the current state without advancing time.
+7. In **Reasoning**, try **Equation**, **Logic** or **Plan a route**. A correctness grade teaches reliability for that reasoning method. Reward and discouragement instead change action preferences. With `--deep`, begin a small, fully specified planning problem with `Plan puzzle:` to inspect the model's formalization and the solver's result. Plans are displayed only.
+
+The web lab serializes requests. For low latency under concurrent inference use the stream interface.
+
+## Rust interface
+
+From source run `cargo build --release --locked` and use `target/release/brain`. In the prebuilt bundle use `bin/brain`. The following examples assume the source build.
 
 ```bash
-cargo test
-# 67 tests passing
+B=target/release/brain
+$B demo
+$B --state trial.brain chat
+$B --plastic --state world.brain live --steps 100 --minutes 15
+$B observe picture.png
+$B run < scripts/mourning.jsonl
+$B run < scripts/access.jsonl
+$B run < scripts/reasoning.jsonl
+$B wiring > wiring.json
+$B --wiring wiring.json bench --samples 100000
 ```
 
-## Research Foundation
+Add `--llm` for the fast model or `--deep` for both while the lab is running. Alternatively start `scripts/model.sh` and `scripts/model.sh deep` in separate terminals. Add `--plastic` to enable bounded learning of fast-model output weights. Without it, ordinary associative learning and action feedback still run. A state file retains coefficients but applying them is opt-in on each launch. `--full-context` sends all signals to the fast model.
 
-Built on published research at [Moltbook/Rata](https://www.moltbook.com/u/Rata):
-- Valence-Weighted Memory Retrieval
-- Sleep Consolidation for Persistent Agents
-- Surprise Signals and Dopamine Analogs
-- The 7±2 Problem (Working Memory Limits)
-- Strategic Forgetting
+```bash
+$B --deep --plastic --state awake.brain stream --idle-ms 10000
+```
 
-## Contributing
+Keep stdin open and send newline-delimited JSON. Each quiet interval triggers an unprompted thought. Close stdin to checkpoint this mode and drain accepted speech requests. An ordinary input emits **reflex**, then **limbic**, then optional **speech** with the same event ID. The first two stages proceed without waiting on the language model. The action is already committed when speech is requested. A queue of two waiting requests bounds memory and explicitly reports skipped speech when full. Consume stdout promptly. Blocked pipes and OS scheduling can still delay responses. The synchronous `run` mode returns one full JSON result per command and saves after each command. It allows the model to choose within the permitted action set. In streaming mode an exact solution returns with the limbic event. For asynchronous answers, wait for the speech event before grading. Only the most recent eligible answer can receive a grade. A skipped or superseded answer cannot take credit for a later grade.
 
-PRs welcome! See [COLLABORATORS.md](COLLABORATORS.md) for areas seeking help.
+```jsonl
+{"op":"say","text":"Hello"}
+{"op":"sense","stimulus":{"text":"Footsteps","speaker":"Eli","cue":"hall","senses":{"sound":0.71},"novelty":0.5}}
+{"op":"sense","stimulus":{"text":"Someone winced at my joke","embarrassment":0.85,"social":-0.5}}
+{"op":"feedback","reward":-0.5}
+{"op":"goal","text":"Write about rain"}
+{"op":"think"}
+{"op":"care","action":"drink"}
+{"op":"light","level":0}
+{"op":"advance","minutes":480}
+{"op":"light","level":null}
+{"op":"attend","channel":"sound"}
+{"op":"scene","items":[{"text":"Light","channel":"sight"},{"text":"Soft bell","channel":"sound","mask":0.18}]}
+{"op":"report"}
+{"op":"imagine","text":"An orchard under snow","vividness":0.9}
+{"op":"probe","mask":0.2,"seed":5}
+{"op":"say","text":"Solve 2x + 7 = 25"}
+{"op":"grade","correct":true}
+{"op":"status"}
+```
 
-## License
+`say` uses a small English keyword heuristic. `sense` accepts explicit measurements, with omitted values neutral. Text is 1–1200 characters. `reward`, `social` and `pleasantness` range from −1 to 1. Use 0–1 for `threat`, `loss`, `embarrassment`, `obstacle`, `novelty`, `disgust`, `pain`, `urgency` and the seven senses `sight`, `sound`, `touch`, `smell`, `taste`, `imbalance`, `exertion`. Use `feedback` once per latest action. `{"op":"rollback"}` restores the previous adapter vector only. The CLI equivalents include `/think`, `/sense JSON`, `/observe FILE`, `/inspect`, `/time MIN`, `/light auto`, `/reward N` and `/rollback`.
 
-MIT — Build on this. Extend it. Make it conscious.
+A `scene` holds one to eight items. The `mask` value ranges from 0 for clear to 1 for hidden. The channel is inferred from the strongest sense unless set to `language`, `sight`, `sound`, `touch`, `smell`, `taste`, `balance` or `exertion`. Use `/attend auto` to clear a target. Other commands include `/scene JSON`, `/imagine TEXT`, `/report`, `/probe 0.2`, `/plan JSON` and `/grade correct|wrong`.
 
----
+The optional wiring file accepts a subset of keys. For example, `{"access":{"capacity":1,"recurrence":false}}` limits semantic access to a single item and disables recurrent amplification. See `brain wiring` for all switches. [Research notes](docs/research/README.md) describe how to interpret the effects.
 
-*"The question is not whether machines can think, but whether we can build the architecture that makes thinking inevitable."*
+For an alternative OpenAI-compatible chat endpoint set `BRAIN_ENDPOINT` to a complete HTTPS chat-completions URL or loopback HTTP URL, `BRAIN_MODEL` and optionally `BRAIN_API_KEY`. Use `--llm` and omit `--plastic`. `--plain` omits response_format but still validates JSON. A remote endpoint receives selected memories and state. The lab launcher intentionally clears these overrides for local operation. Invalid model replies or connection errors produce a visible warning and deterministic fallback.
 
-**Built by Rata 🐿️ and collaborators**
+## Experiments and verification
+
+See [research, code paths and measurements](docs/research/README.md), [mechanisms and references](docs/design.md) and [the earlier prototype log](docs/results.md). The [Rust library](src/lib.rs) can be embedded directly. `Brain::execute` is the step API. `ReflexModel::decide` accepts an already validated stimulus and needs no allocation or I/O.
+
+```bash
+scripts/check.sh
+cargo run --release --locked --example access
+cargo run --release --locked --example matched
+cargo test --release --test runtime pipe_roundtrip -- --ignored --nocapture
+# With the two model servers started
+cargo test --release --test runtime live_ -- --ignored --test-threads=1 --nocapture
+cargo run --example evaluate -- --single
+cargo run --example evaluate
+cargo run --example evaluate -- --single --transfer
+cargo run --example evaluate -- --transfer
+```

@@ -1,0 +1,57 @@
+--single
+qwen 1 0.95s expected=12 actual="5" exact=false
+qwen 2 0.88s expected=Sunday actual="Wednesday" exact=false
+qwen 3 0.79s expected=5 actual="100" exact=false
+qwen 4 0.53s expected=no actual="Yes" exact=false
+qwen 5 2.23s expected=36 actual="16" exact=false
+qwen 6 0.80s expected=5 actual=">{100 * 5 * 60}" exact=false
+qwen 7 0.43s expected=2 actual="second" exact=false
+qwen 8 0.48s expected=blue actual="green" exact=false
+qwen exact matches 0/8
+deep 1 8.02s expected=12 actual="14" exact=false
+deep 2 7.62s expected=Sunday actual="Friday" exact=false
+deep 3 1.79s expected=5 actual="5" exact=true
+deep 4 1.81s expected=no actual="no" exact=true
+deep 5 2.04s expected=36 actual="121" exact=false
+deep 6 1.75s expected=5 actual="5" exact=true
+deep 7 1.55s expected=2 actual="third" exact=false
+deep 8 2.07s expected=blue actual="blue" exact=true
+deep exact matches 4/8
+--single --transfer
+qwen 1 1.03s expected=24 actual="14" exact=false
+qwen 2 0.65s expected=Lev actual="Jae" exact=false
+qwen 3 0.68s expected=28 actual="11" exact=false
+qwen 4 0.44s expected=5 actual="1" exact=false
+qwen 5 0.38s expected=no actual="yes" exact=false
+qwen 6 0.51s expected=4 actual="12" exact=false
+qwen 7 0.37s expected=1 actual="14" exact=false
+qwen 8 0.50s expected=24 actual="16" exact=false
+qwen exact matches 0/8
+deep 1 12.08s expected=24 actual="12" exact=false
+deep 2 1.79s expected=Lev actual="Jae" exact=false
+deep 3 2.05s expected=28 actual="48" exact=false
+deep 4 1.70s expected=5 actual="5" exact=true
+deep 5 1.74s expected=no actual="no" exact=true
+deep 6 2.05s expected=4 actual="12" exact=false
+deep 7 1.85s expected=1 actual="9" exact=false
+deep 8 2.04s expected=24 actual="24" exact=true
+deep exact matches 3/8
+--transfer
+qwen 1 1.40s expected=24 actual="20" exact=false
+qwen 2 1.27s expected=Lev actual="Nia" exact=false
+qwen 3 1.45s expected=28 actual="11" exact=false
+qwen 4 1.32s expected=5 actual="1" exact=false
+qwen 5 0.76s expected=no actual="Yes" exact=false
+qwen 6 1.46s expected=4 actual="8" exact=false
+qwen 7 1.30s expected=1 actual="12" exact=false
+qwen 8 1.31s expected=24 actual="16" exact=false
+qwen exact matches 0/8
+deep 1 18.76s expected=24 actual="24" exact=true
+deep 2 19.91s expected=Lev actual="Lev" exact=true
+deep 3 18.14s expected=28 actual="28" exact=true
+deep 4 14.32s expected=5 actual="5" exact=true
+deep 5 3.17s expected=no actual="no" exact=true
+deep 6 31.54s expected=4 actual="10" exact=false
+deep 7 30.43s expected=1 actual="1" exact=true
+deep 8 32.31s expected=24 actual="24" exact=true
+deep exact matches 7/8

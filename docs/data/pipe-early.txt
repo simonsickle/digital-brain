@@ -1,0 +1,10 @@
+    Finished `release` profile [optimized] target(s) in 0.09s
+     Running tests/runtime.rs (target/release/build/brain/410adb17ad131588/out/runtime-410adb17ad131588)
+
+running 1 test
+reflex roundtrip ns p50=16004 p95=34402 p99=108833 max=6104721 over_1ms=7
+limbic roundtrip ns p50=26059 p95=56265 p99=151507 max=6137560 over_1ms=11
+test pipe_roundtrip ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.38s
+

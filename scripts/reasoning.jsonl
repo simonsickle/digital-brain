@@ -1,0 +1,7 @@
+{"op":"say","text":"Solve 0.3x + 1/2 = 2"}
+{"op":"grade","correct":true}
+{"op":"say","text":"What is 12.5% of 320?"}
+{"op":"say","text":"All robins are birds. Some birds are pets. Must some robins be pets?"}
+{"op":"say","text":"Pia arrived before Jae but after Lev. Nia arrived before Lev. Who arrived second?"}
+{"op":"say","text":"A train leaves every 18 minutes starting at 09:00. Arriving at 10:08, how many minutes must I wait for the next departure?"}
+{"op":"plan","problem":{"start":["garden"],"goal":["observatory"],"actions":[{"name":"Direct path","requires":["garden"],"add":["observatory"],"cost":8},{"name":"Library path","requires":["garden"],"add":["library"],"cost":2},{"name":"Hill path","requires":["library"],"add":["observatory"],"cost":3}]}}

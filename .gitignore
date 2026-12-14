@@ -1,1 +1,12 @@
 /target
+/.local
+*.brain
+*.brain.tmp
+/bin/
+/dist/
+*.part
+*.gguf
+*.safetensors
+.env
+.env.*
+*.log

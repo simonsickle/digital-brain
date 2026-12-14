@@ -1,0 +1,12 @@
+{"op":"say","text":"My dog is called Juniper."}
+{"op":"sense","stimulus":{"text":"A loud bell startled me.","cue":"bell","threat":0.9}}
+{"op":"advance","minutes":120}
+{"op":"sense","stimulus":{"text":"There is the bell again.","cue":"bell"}}
+{"op":"say","text":"We are safe now. Thank you, friend."}
+{"op":"advance","minutes":440}
+{"op":"care","action":"eat"}
+{"op":"care","action":"drink"}
+{"op":"advance","minutes":460}
+{"op":"say","text":"This should not reach the cortex."}
+{"op":"advance","minutes":450}
+{"op":"say","text":"What is my dog called?"}

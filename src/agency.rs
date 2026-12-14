@@ -1,0 +1,235 @@
+//! A closed virtual environment with measured outcomes. Generated speech is never its own reward.
+use crate::{
+    Action, Brain, Stage, Stimulus, Turn, clamp,
+    cortex::{Context, Cortex, Proposal},
+};
+use serde::{Deserialize, Serialize};
+
+pub const PLASTIC_ACTIONS: [Action; 13] = [
+    Action::Respond,
+    Action::Reflect,
+    Action::Soothe,
+    Action::Connect,
+    Action::Explore,
+    Action::Eat,
+    Action::Drink,
+    Action::Rest,
+    Action::Orient,
+    Action::Mourn,
+    Action::Repair,
+    Action::Create,
+    Action::Propagate,
+];
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct Adapter {
+    pub coefficients: [f64; 13],
+    pub previous: Option<[f64; 13]>,
+    pub updates: u64,
+}
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct Reward {
+    pub external: f64,
+    pub relief: f64,
+    pub novelty: f64,
+    pub social: f64,
+    pub cost: f64,
+    pub total: f64,
+    pub prediction_error: f64,
+    pub dopamine_pulse: f64,
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Agency {
+    pub cycles: u64,
+    pub visits: [u64; 3],
+    pub estimates: [f64; 3],
+    pub payoffs: [f64; 3],
+    pub last_outcome: String,
+    pub reward: Reward,
+    pub adapter: Adapter,
+    #[serde(skip)]
+    pub plastic: bool,
+}
+impl Default for Agency {
+    fn default() -> Self {
+        Self {
+            cycles: 0,
+            visits: [0; 3],
+            estimates: [0.; 3],
+            payoffs: [0.55, -0.45, 0.15],
+            last_outcome: String::new(),
+            reward: Reward::default(),
+            adapter: Adapter::default(),
+            plastic: false,
+        }
+    }
+}
+impl Agency {
+    /// Upper confidence bound search. Payoffs are hidden from this policy.
+    pub fn choose(&self) -> usize {
+        if let Some(i) = self.visits.iter().position(|v| *v == 0) {
+            return i;
+        }
+        let log = (self.visits.iter().sum::<u64>() as f64).ln();
+        let score = |i: usize| self.estimates[i] + (1.4 * log / self.visits[i] as f64).sqrt();
+        (0..3)
+            .max_by(|&i, &j| score(i).total_cmp(&score(j)))
+            .unwrap()
+    }
+    pub(crate) fn explore(&mut self) -> (String, f64, f64) {
+        let i = self.choose();
+        let value = self.payoffs[i];
+        self.visits[i] += 1;
+        self.estimates[i] += 0.35 * (value - self.estimates[i]);
+        let place = ["garden", "noisy street", "library"][i];
+        (
+            format!("Visited the {place} ({value:+.2})"),
+            value,
+            0.24 / (self.visits[i] as f64).sqrt(),
+        )
+    }
+}
+impl Brain {
+    pub(crate) fn learn(&mut self, action: Action, mut r: Reward) {
+        r.total = (r.external + r.relief + r.novelty + r.social - r.cost).clamp(-1., 1.);
+        let q = self.learning.habits.entry(action).or_default();
+        r.prediction_error = r.total - *q;
+        // Signed phasic signal, separate from tonic concentration and cue prediction.
+        r.dopamine_pulse = (0.55 * r.prediction_error).clamp(-0.4, 0.6);
+        self.chemistry.dopamine = clamp(0.4 + r.dopamine_pulse);
+        self.learning.reward_error = r.prediction_error;
+        *q += self.wiring.limbic.habit_rate * r.prediction_error;
+        self.affect.mood = (0.8 * self.affect.mood + 0.2 * r.total).clamp(-1., 1.);
+        // Sparse reward-modulated update of the selected output direction, with hard bounds.
+        if self.agency.plastic && r.dopamine_pulse.abs() > 0.01 {
+            let adapter = &mut self.agency.adapter;
+            let id = PLASTIC_ACTIONS.iter().position(|a| *a == action).unwrap();
+            adapter.previous = Some(adapter.coefficients);
+            let w = &mut adapter.coefficients[id];
+            *w = (*w * 0.995 + self.wiring.limbic.adapter_rate * r.dopamine_pulse).clamp(-3., 3.);
+            adapter.updates += 1;
+        }
+        self.experience.mastery = clamp(self.experience.mastery + 0.06 * r.prediction_error);
+        self.agency.reward = r;
+    }
+    /// One unprompted deliberation. No fake external message is added to episodic memory.
+    pub fn think(&mut self, cortex: &dyn Cortex) -> Option<Turn> {
+        if self.body.stage != Stage::Awake {
+            return None;
+        }
+        self.learning.active_features.clear();
+        let s = Stimulus::default();
+        self.integrate(None, None);
+        let decision = self.wiring.limbic.autonomous(self);
+        let mut context = Context::new(
+            self,
+            &s,
+            decision.preferred,
+            decision.allowed.clone(),
+            2,
+            0.,
+        );
+        context.autonomous = true;
+        context.goal = self.goal.clone();
+        context.input = format!(
+            "No user is speaking. Last observation: {}. Select an allowed action. Give a short intention in the first person.",
+            self.agency.last_outcome
+        );
+        if decision.allowed.contains(&Action::Explore) {
+            context.input.push_str(&format!(
+                " If exploring, the next destination is the {}.",
+                ["garden", "noisy street", "library"][self.agency.choose()]
+            ));
+        }
+        if decision.preferred == Action::Create {
+            context.input="Make an original two-line poem inspired by today's sensations. Put the finished work in reply.".into();
+        }
+        if decision.preferred == Action::Mourn {
+            context.input =
+                "Take a moment to remember a loss gently. Do not invent details.".into();
+        }
+        context.signals["last_reward"] =
+            serde_json::json!((self.agency.reward.total * 100.).round());
+        if self.workspace.has(crate::Origin::Recall) {
+            context.recalled = self.memory.recall(&self.goal, self.affect.mood, 2);
+        }
+        context.recent.clear();
+        let (Proposal { action, reply }, source, warning, audit) = crate::resolve(cortex, &context);
+        let before = self.body.clone();
+        let distress = self.affect.fear + self.affect.anger + self.affect.sadness;
+        let old_works = self.experience.works.last().cloned();
+        self.remember_intention(action);
+        let pre = self.predict_action(action);
+        self.enact(action);
+        self.express(action, &reply);
+        let mut r = Reward::default();
+        let outcome = match action {
+            Action::Create => {
+                r.novelty = if old_works != self.experience.works.last().cloned() {
+                    0.36
+                } else {
+                    0.
+                };
+                "Created a work".into()
+            }
+            Action::Mourn => "Made time to remember a loss".into(),
+            Action::Propagate => "Passed a work and learned values to a virtual descendant".into(),
+            Action::Repair => "Attempted social repair".into(),
+            Action::Explore => {
+                let (event, value, novelty) = self.agency.explore();
+                r.external = value;
+                r.novelty = novelty;
+                if value < 0. {
+                    self.affect.fear = clamp(self.affect.fear - 0.4 * value);
+                } else {
+                    self.affect.joy = clamp(self.affect.joy + 0.25 * value);
+                }
+                event
+            }
+            Action::Reflect => {
+                if let Some(trace) = self
+                    .memory
+                    .long_term
+                    .iter_mut()
+                    .find(|t| context.recalled.contains(&t.gist))
+                {
+                    r.novelty = (1. - trace.strength) * 0.25;
+                    trace.strength = clamp(trace.strength + 0.08);
+                    self.attention.reflection = trace.gist.clone();
+                } else {
+                    self.attention.reflection = self.goal.clone();
+                }
+                self.attention.reflections += 1;
+                "Rehearsed a goal or memory".into()
+            }
+            Action::Connect => {
+                // Initiating contact is not evidence that someone answered.
+                self.body.loneliness = before.loneliness;
+                "Initiated contact, awaiting feedback".into()
+            }
+            _ => format!("Performed {action:?}"),
+        };
+        r.relief = (before.thirst - self.body.thirst)
+            + (before.hunger - self.body.hunger)
+            + (self.body.energy - before.energy).max(0.)
+            + 0.5 * (distress - self.affect.fear - self.affect.anger - self.affect.sadness).max(0.);
+        r.social = (before.loneliness - self.body.loneliness).max(0.);
+        r.cost = (before.energy - self.body.energy).max(0.) * 8. + 0.02 * self.body.pain;
+        self.learn(action, r);
+        self.agency.last_outcome = outcome;
+        self.agency.cycles += 1;
+        self.last_action = Some(action);
+        self.refresh();
+        self.observe_action(pre);
+        Some(Turn {
+            audit: Some(audit),
+            reflex: self.wiring.reflex.decide(&s),
+            decision: Some(decision),
+            context: Some(context),
+            source,
+            action,
+            reply,
+            warning,
+        })
+    }
+}

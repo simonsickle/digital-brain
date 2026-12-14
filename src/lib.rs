@@ -1,68 +1,523 @@
-//! # Digital Brain
-//!
-//! An elegant, modular simulation of consciousness.
-//!
-//! This crate provides the foundational types and traits for building
-//! a digital brain architecture. The design philosophy:
-//!
-//! - **Modularity**: Each brain region is independent
-//! - **Safety**: Rust's type system encodes invariants
-//! - **Concurrency**: Modules process signals in parallel
-//! - **Elegance**: Capture principles, not neurons
-//!
-//! ## Architecture
-//!
-//! ```text
-//! ┌─────────────────────────────────────────────────────────────────┐
-//! │                     CONSCIOUSNESS LAYER                         │
-//! │            (Global Workspace / Attention Routing)               │
-//! ├─────────────┬─────────────┬─────────────┬─────────────┬────────┤
-//! │  PREFRONTAL │  HIPPOCAMPUS│   AMYGDALA  │  THALAMUS   │  DMN   │
-//! │   Working   │   Memory    │  Emotional  │  Attention  │  Self  │
-//! │   Memory    │ Consolidate │   Valence   │   Router    │ Model  │
-//! └─────────────┴─────────────┴─────────────┴─────────────┴────────┘
-//! ```
-//!
-//! ## Core Components
-//!
-//! - **Signal Protocol**: Universal inter-module communication
-//! - **Hippocampus**: Long-term memory with valence-weighted retrieval
-//! - **Prediction Engine**: Dopamine-like surprise and learning modulation
-//! - **Global Workspace**: Consciousness layer with attention competition
+#![recursion_limit = "256"]
+//! Deterministic embodied cognitive simulation with a replaceable language cortex.
+mod agency;
+mod embodiment;
+pub use embodiment::*;
+mod access;
+pub use access::*;
+pub mod deduction;
+pub mod exact;
+pub mod planning;
+pub mod probes;
+pub mod reason;
+pub mod sensors;
+mod verification;
+pub use agency::*;
+mod affect;
+mod body;
+pub mod cortex;
+mod decision;
+mod experience;
+mod memory;
+pub mod monitor;
+pub use experience::*;
+pub use monitor::*;
+mod perception;
+pub use affect::*;
+use anyhow::{Result, ensure};
+pub use body::*;
+use cortex::{Context, Cortex, Proposal};
+pub use decision::*;
+pub use memory::*;
+pub use perception::*;
+use serde::{Deserialize, Serialize};
 
-pub mod agent;
-pub mod brain;
-pub mod core;
-pub mod error;
-pub mod regions;
-pub mod signal;
+fn full() -> f64 {
+    1.
+}
+fn clamp(x: f64) -> f64 {
+    x.clamp(0., 1.)
+}
+fn approach(x: &mut f64, target: f64, tau: f64) {
+    *x += (target - *x) / tau;
+}
 
-pub use agent::{AgentConfig, AgentCycleResult, AgentLoop, AgentState, Percept, PerceptType};
-pub use brain::{Brain, BrainConfig, BrainStats, ProcessingResult, SleepReport};
-pub use core::{
-    ActiveInferencePolicy, ActiveInferenceProposal, BrainRegion, Broadcast, GabaSystem,
-    GlobalWorkspace, ImaginationPlanner, ImaginationPlannerConfig, InhibitionResult, NervousSystem,
-    NervousSystemConfig, NervousSystemStats, NeuromodulatorState, NeuromodulatorySystem,
-    OxytocinSystem, Pathway, PlasticityConfig, PlasticityEngine, PlasticityMechanism,
-    PlasticityStats, PlanningSuggestion, Prediction, PredictionContext, PredictionEngine,
-    PredictionError, PredictionLayer, PredictionState, RewardCategory, RewardQuality, SignalTrace,
-    StrategyNarrative, StrategyProfile, StrategyRegulator, StrategySignal, StrategyUpdate,
-    TrustLevel,
-};
-pub use error::{BrainError, Result};
-pub use signal::{Arousal, BrainSignal, MemoryTrace, Salience, SignalType, Valence};
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Action {
+    Orient,
+    Soothe,
+    Connect,
+    Explore,
+    Reflect,
+    Rest,
+    Eat,
+    Drink,
+    Respond,
+    Create,
+    Propagate,
+    Mourn,
+    Repair,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Brain {
+    pub version: u8,
+    #[serde(default)]
+    pub monitor: Monitor,
+    #[serde(default)]
+    pub embodiment: Embodiment,
+    #[serde(default)]
+    pub workspace: Workspace,
+    #[serde(default)]
+    pub experience: Experience,
+    #[serde(default)]
+    pub agency: Agency,
+    pub body: Body,
+    #[serde(default)]
+    pub wiring: Wiring,
+    pub attention: Attention,
+    pub chemistry: Chemistry,
+    pub affect: Affect,
+    pub learning: Learning,
+    pub control: f64,
+    pub memory: Memory,
+    pub goal: String,
+    pub last_action: Option<Action>,
+    pub turns: u64,
+}
+impl Default for Brain {
+    fn default() -> Self {
+        let mut b = Self {
+            version: 1,
+            monitor: Monitor::default(),
+            embodiment: Embodiment::default(),
+            workspace: Workspace::default(),
+            experience: Experience::default(),
+            agency: Agency::default(),
+            body: Body::default(),
+            wiring: Wiring::default(),
+            attention: Attention::default(),
+            chemistry: Chemistry::default(),
+            affect: Affect::default(),
+            learning: Learning::default(),
+            control: 0.,
+            memory: Memory::default(),
+            goal: String::new(),
+            last_action: None,
+            turns: 0,
+        };
+        b.refresh();
+        b
+    }
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Transition {
+    pub minute: u64,
+    pub stage: Stage,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Turn {
+    #[serde(default)]
+    pub audit: Option<Audit>,
+    pub reflex: ReflexDecision,
+    pub decision: Option<Decision>,
+    pub source: String,
+    pub context: Option<Context>,
+    pub action: Action,
+    pub reply: String,
+    pub warning: Option<String>,
+}
+#[derive(Clone, Debug, Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Command {
+    Say {
+        text: String,
+    },
+    Sense {
+        stimulus: Stimulus,
+    },
+    Scene {
+        items: Vec<Stimulus>,
+    },
+    Attend {
+        channel: Option<Channel>,
+    },
+    Imagine {
+        text: String,
+        #[serde(default = "full")]
+        vividness: f64,
+    },
+    Report,
+    Probe {
+        mask: f64,
+        #[serde(default)]
+        seed: u32,
+    },
+    Plan {
+        problem: Box<planning::Problem>,
+    },
+    Advance {
+        minutes: u32,
+    },
+    Light {
+        level: Option<f64>,
+    },
+    Goal {
+        text: String,
+    },
+    Feedback {
+        reward: f64,
+    },
+    Grade {
+        correct: bool,
+    },
+    Care {
+        action: Action,
+    },
+    Status,
+    Think,
+    Rollback,
+}
+impl Command {
+    pub fn asks_for_report(text: &str) -> bool {
+        matches!(
+            text.trim()
+                .trim_end_matches('?')
+                .to_ascii_lowercase()
+                .as_str(),
+            "what are you aware of"
+                | "how do you feel"
+                | "what do you feel"
+                | "what are you experiencing"
+                | "what are you paying attention to"
+        )
+    }
+}
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct Outcome {
+    pub turn: Option<Turn>,
+    pub report: Option<Report>,
+    pub plan: Option<planning::Plan>,
+    pub probe: Option<Vec<probes::Arm>>,
+    pub transitions: Vec<Transition>,
+}
+impl Brain {
+    pub fn advance(&mut self, minutes: u32) -> Vec<Transition> {
+        let mut changes = vec![];
+        for _ in 0..minutes {
+            let old = self.body.stage;
+            self.tick();
+            if self.body.stage != old {
+                changes.push(Transition {
+                    minute: self.body.minute,
+                    stage: self.body.stage,
+                });
+            }
+        }
+        changes
+    }
+    pub fn execute(&mut self, command: Command, cortex: &dyn Cortex) -> Result<Outcome> {
+        use Command::*;
+        let mut out = Outcome::default();
+        match command {
+            Say { text } if Command::asks_for_report(&text) => out.report = Some(self.introspect()),
+            Say { text } => out.turn = Some(self.perceive(Stimulus::parse(&text), cortex)?),
+            Report => out.report = Some(self.introspect()),
+            Probe { mask, seed } => out.probe = Some(self.probe(mask, seed)?),
+            Plan { problem } => {
+                ensure!(self.body.stage == Stage::Awake, "asleep");
+                out.plan = Some(problem.solve(16384)?);
+            }
+            Scene { items } => out.turn = Some(self.perceive_scene(items, cortex)?),
+            Attend { channel } => self.attend(channel),
+            Imagine { text, vividness } => {
+                ensure!(self.body.stage == Stage::Awake, "asleep");
+                ensure!(
+                    !text.trim().is_empty()
+                        && text.chars().count() <= 160
+                        && (0.0..=1.0).contains(&vividness),
+                    "expected 1–160 characters and vividness in [0,1]"
+                );
+                self.integrate(None, Some((&text, vividness)));
+                if self.workspace.has(Origin::Imagination) {
+                    self.experience.creativity =
+                        clamp(self.experience.creativity + 0.15 * vividness);
+                }
+                out.report = Some(self.introspect());
+                out.transitions = self.advance(1);
+            }
+            Sense { stimulus } => out.turn = Some(self.perceive(stimulus, cortex)?),
+            Advance { minutes } => {
+                ensure!(minutes <= 43200, "maximum advance is 30 days");
+                out.transitions = self.advance(minutes);
+            }
+            Light { level } => {
+                ensure!(
+                    level.is_none_or(|v| (0.0..=1.0).contains(&v)),
+                    "invalid light"
+                );
+                self.body.light_override = level;
+            }
+            Goal { text } => {
+                ensure!(text.chars().count() <= 180, "goal too long");
+                self.goal = text;
+            }
+            Grade { correct } => self.monitor.grade(correct)?,
+            Feedback { reward } => {
+                ensure!((-1.0..=1.0).contains(&reward), "invalid reward");
+                let action = self
+                    .last_action
+                    .take()
+                    .ok_or_else(|| anyhow::anyhow!("no pending action"))?;
+                self.learning
+                    .reinforce(reward, self.body.minute, self.wiring.limbic.reward_rate);
+                self.learn(
+                    action,
+                    Reward {
+                        external: reward,
+                        ..Default::default()
+                    },
+                );
+            }
+            Care { action } => {
+                ensure!(
+                    matches!(
+                        action,
+                        Action::Eat | Action::Drink | Action::Soothe | Action::Rest
+                    ),
+                    "invalid care action"
+                );
+                ensure!(self.body.stage == Stage::Awake, "asleep");
+                self.act(action);
+                self.advance(1);
+            }
+            Think => {
+                out.turn = self.think(cortex);
+                out.transitions = self.advance(1);
+            }
+            Rollback => {
+                let a = &mut self.agency.adapter;
+                a.coefficients = a
+                    .previous
+                    .take()
+                    .ok_or_else(|| anyhow::anyhow!("no adapter checkpoint"))?;
+            }
+            Status => {}
+        }
+        Ok(out)
+    }
+    fn enact(&mut self, action: Action) {
+        let b = &mut self.body;
+        let a = &mut self.affect;
+        let c = &mut self.chemistry;
+        let effort = match action {
+            Action::Orient => {
+                c.norepinephrine = clamp(c.norepinephrine + 0.12);
+                0.8
+            }
+            Action::Soothe => {
+                let factor = 0.83 - 0.28 * self.control;
+                a.fear *= factor;
+                a.anger *= factor;
+                a.sadness *= 0.88;
+                c.adrenaline *= 0.76;
+                0.25
+            }
+            Action::Connect => {
+                b.loneliness *= 0.64;
+                c.oxytocin = clamp(c.oxytocin + 0.07);
+                0.35
+            }
+            Action::Explore => {
+                a.interest *= 0.88;
+                0.65
+            }
+            Action::Reflect => {
+                a.anger *= 0.84;
+                0.55
+            }
+            Action::Rest => {
+                b.energy = clamp(b.energy + 0.035);
+                c.adrenaline *= 0.82;
+                0.08
+            }
+            Action::Drink => {
+                b.thirst *= 0.12;
+                0.24
+            }
+            Action::Eat => {
+                b.hunger *= 0.14;
+                b.energy = clamp(b.energy + 0.08);
+                0.42
+            }
+            Action::Create => {
+                self.experience.creativity *= 0.16;
+                0.7
+            }
+            Action::Propagate => 0.6,
+            Action::Mourn => {
+                let x = &mut self.experience;
+                x.last_ritual = Some(b.minute);
+                x.rituals += 1;
+                x.yearning *= 0.72;
+                a.sadness *= 0.95;
+                0.3
+            }
+            Action::Repair => {
+                self.experience.shame *= 0.64;
+                self.experience.social_pain *= 0.9;
+                0.48
+            }
+            Action::Respond => 0.4,
+        };
+        let l = &mut self.learning;
+        l.motor_error = effort - l.motor_estimate;
+        l.motor_estimate += 0.3 * l.motor_error;
+        b.energy = clamp(b.energy - 0.002 * (effort + l.motor_error.abs()));
+        self.refresh();
+    }
+    pub fn perceive(&mut self, s: Stimulus, cortex: &dyn Cortex) -> Result<Turn> {
+        self.perceive_scene(vec![s], cortex)
+    }
+    pub fn perceive_scene(
+        &mut self,
+        mut scene: Vec<Stimulus>,
+        cortex: &dyn Cortex,
+    ) -> Result<Turn> {
+        let reflex = self.wiring.reflex.scene(&scene)?;
+        if self.body.stage != Stage::Awake {
+            if !reflex.interrupts {
+                self.advance(1);
+                return Ok(Turn {
+                    source: "sleep gate".into(),
+                    audit: None,
+                    reflex,
+                    decision: None,
+                    context: None,
+                    action: Action::Rest,
+                    reply: String::new(),
+                    warning: None,
+                });
+            }
+            self.body.alarm = 1.;
+            self.switch(Stage::Awake);
+        }
+        if reflex.interrupts {
+            self.body.alarm = 1.;
+        }
+        // Fast somatic effects of every input survive selection. No unselected
+        // text, speaker or cue identifier crosses into semantic memory.
+        for v in &scene {
+            self.body.pain = self.body.pain.max(v.pain);
+        }
+        let Some(winner) = self.admit(&scene) else {
+            self.attention.startle = reflex.intensity;
+            self.attention.focus = if reflex.interrupts {
+                "alarm"
+            } else {
+                "unresolved"
+            }
+            .into();
+            self.attention.goal_match = 0.;
+            self.attention.salience = reflex.intensity;
+            self.learning.active_features.clear();
+            self.experience.last_sensation.clear();
+            self.refresh();
+            let action = if reflex.interrupts {
+                Action::Orient
+            } else {
+                Action::Rest
+            };
+            if reflex.interrupts {
+                self.act(action);
+            }
+            self.advance(1);
+            return Ok(Turn {
+                source: "access gate".into(),
+                audit: None,
+                reflex,
+                decision: None,
+                context: None,
+                action,
+                reply: String::new(),
+                warning: None,
+            });
+        };
+        let mut s = scene.swap_remove(winner);
+        self.transduce(&mut s);
+        if self.last_action == Some(Action::Connect) && s.social != 0. {
+            self.learn(
+                Action::Connect,
+                Reward {
+                    social: s.social,
+                    ..Default::default()
+                },
+            );
+        }
+        self.interpret(&s);
+        let salience = clamp(
+            self.appraise(&s) + 0.13 * self.attention.salience + 0.16 * self.attention.goal_match,
+        );
+        self.integrate(Some(&s), None);
+        let salience = clamp(
+            salience * (1. - 0.55 * s.mask)
+                + 0.13 * f64::from(self.workspace.has(Origin::Recall))
+                + 0.08 * f64::from(self.workspace.has(Origin::Goal)),
+        );
+        let decision = self.wiring.limbic.decide(self, &s);
+        let capacity = 2 + (self.control * 4. + self.chemistry.acetylcholine).floor() as usize;
+        let context = Context::new(
+            self,
+            &s,
+            decision.preferred,
+            decision.allowed.clone(),
+            capacity,
+            salience,
+        );
+        let (proposal, source, warning, audit) = resolve(cortex, &context);
+        let audit = Some(self.monitor.record(audit));
+        let Proposal { action, reply } = proposal;
+        self.remember_intention(action);
+        self.act(action);
+        self.express(action, &reply);
+        self.last_action = Some(action);
+        self.turns += 1;
+        self.memory.encode(
+            Episode {
+                minute: self.body.minute,
+                text: s.text,
+                reply: reply.clone(),
+                salience,
+                valence: self.affect.mood,
+                index: Default::default(),
+            },
+            capacity,
+        );
+        self.advance(1);
+        Ok(Turn {
+            source,
+            audit,
+            reflex,
+            decision: Some(decision),
+            context: Some(context),
+            action,
+            reply,
+            warning,
+        })
+    }
+}
 
-/// Prelude for convenient imports
-pub mod prelude {
-    pub use crate::core::{
-        ActiveInferencePolicy, ActiveInferenceProposal, Broadcast, GabaSystem, GlobalWorkspace,
-        ImaginationPlanner, ImaginationPlannerConfig, InhibitionResult, NeuromodulatorState,
-        NeuromodulatorySystem, OxytocinSystem, PlanningSuggestion, Prediction, PredictionContext,
-        PredictionEngine, PredictionLayer, PredictionState, RewardCategory, RewardQuality,
-        StrategyNarrative, StrategyProfile, StrategyRegulator, StrategySignal, StrategyUpdate,
-        TrustLevel,
-    };
-    pub use crate::error::*;
-    pub use crate::regions::hippocampus::HippocampusStore;
-    pub use crate::signal::*;
+fn resolve(cortex: &dyn Cortex, context: &Context) -> (Proposal, String, Option<String>, Audit) {
+    match cortex
+        .infer(context)
+        .and_then(|a| Ok((a.proposal.checked(context)?, a.audit)))
+    {
+        Ok((p, audit)) => (p, cortex.source(context).to_owned(), None, audit),
+        Err(e) => (
+            Proposal::fallback(context),
+            "reflex".into(),
+            Some(format!("{e:#}")),
+            Audit::new("fallback", Evidence::Fallback, 0),
+        ),
+    }
 }

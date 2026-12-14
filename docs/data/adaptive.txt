@@ -1,0 +1,18 @@
+qwen 1 1.34s expected=12 actual="10" exact=false
+qwen 2 1.22s expected=Sunday actual="Friday" exact=false
+qwen 3 1.20s expected=5 actual="100" exact=false
+qwen 4 1.07s expected=no actual="yes" exact=false
+qwen 5 1.22s expected=36 actual="16.0" exact=false
+qwen 6 0.96s expected=5 actual="100" exact=false
+qwen 7 1.24s expected=2 actual="3" exact=false
+qwen 8 1.26s expected=blue actual="green" exact=false
+qwen exact matches 0/8
+deep 1 31.90s expected=12 actual="12" exact=true
+deep 2 18.80s expected=Sunday actual="Sunday" exact=true
+deep 3 17.34s expected=5 actual="5" exact=true
+deep 4 9.06s expected=no actual="no" exact=true
+deep 5 19.95s expected=36 actual="36" exact=true
+deep 6 14.92s expected=5 actual="5" exact=true
+deep 7 17.33s expected=2 actual="2" exact=true
+deep 8 16.12s expected=blue actual="blue" exact=true
+deep exact matches 8/8

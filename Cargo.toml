@@ -1,78 +1,21 @@
 [package]
-name = "digital_brain"
-version = "0.1.0"
+name = "brain"
+version = "0.2.0"
 edition = "2024"
-authors = ["Rata <rata@openclaw.ai>", "Simon Sickle <simon@sickle.dev>"]
-description = "An elegant, modular simulation of consciousness"
-license = "MIT"
+description = "A Rust cognitive simulator with local language models and testable mechanisms for attention, learning and reasoning"
 repository = "https://github.com/simonsickle/digital-brain"
-keywords = ["consciousness", "ai", "brain", "memory", "cognition"]
-categories = ["science", "simulation"]
-
-[lib]
-name = "digital_brain"
-crate-type = ["cdylib", "rlib"]
+license = "MIT"
 
 [dependencies]
-# Serialization
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
-
-# Time handling
-chrono = { version = "0.4", features = ["serde"] }
-
-# Unique IDs
-uuid = { version = "1.0", features = ["v4", "serde"] }
-
-# Async runtime for concurrent modules
-tokio = { version = "1.0", features = ["full"] }
-
-# Database for memory persistence
-rusqlite = { version = "0.32", features = ["bundled"] }
-
-# Python bindings
-pyo3 = { version = "0.22", features = ["extension-module"], optional = true }
-
-# Error handling
-thiserror = "2.0"
-
-# Logging
-tracing = "0.1"
-
-# Async trait support
-async-trait = "0.1"
-
-# File system watching
-notify = "6.1"
-
-# Glob patterns
-glob = "0.3"
-
-# HTTP client for API calls (using rustls to avoid openssl dependency)
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
-
-# Human-readable duration serialization
-humantime-serde = "1.1"
-
-[dev-dependencies]
-tokio-test = "0.4"
-
-[features]
-default = []
-python = ["pyo3"]
-
-[[example]]
-name = "memory_demo"
-path = "examples/memory_demo.rs"
-
-[[example]]
-name = "semantic_search_demo"
-path = "examples/semantic_search_demo.rs"
-
-[[example]]
-name = "brain_repl"
-path = "examples/brain_repl.rs"
-
-[[bench]]
-name = "agent_bench"
-harness = false
+serde = { version = "1", features = ["derive"] }
+serde_json = {version="1",features=["float_roundtrip"]}
+anyhow = "1"
+ureq = {version="3",features=["json"]}
+clap = {version="4",features=["derive","env"]}
+tiny_http = "0.12"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "pnm"] }
+hound = "3"
+num-bigint = "0.4"
+num-rational = "0.4"
+num-traits = "0.2"
+regex = "1"

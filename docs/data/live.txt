@@ -1,0 +1,11 @@
+    Finished `release` profile [optimized] target(s) in 0.23s
+     Running tests/runtime.rs (target/release/build/brain/410adb17ad131588/out/runtime-410adb17ad131588)
+
+running 2 tests
+test live_adapter ... P(respond) 0.00091494 -> 0.00130763 -> 0.00091494
+ok
+test live_nonblocking ... interrupt while generating speech 261.571µs
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 1.21s
+

@@ -1,0 +1,9 @@
+{"op":"attend","channel":"sound"}
+{"op":"scene","items":[{"text":"A green lantern","channel":"sight"},{"text":"A distant melody","channel":"sound","mask":0.18}]}
+{"op":"scene","items":[{"text":"A green lantern","channel":"sight"},{"text":"A distant melody","channel":"sound","mask":0.18}]}
+{"op":"report"}
+{"op":"imagine","text":"A silver river under the lantern"}
+{"op":"report"}
+{"op":"sense","stimulus":{"text":"A fully masked flash","mask":1,"senses":{"sight":1}}}
+{"op":"report"}
+{"op":"probe","mask":0.2,"seed":15}

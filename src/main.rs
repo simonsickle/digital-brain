@@ -1,0 +1,431 @@
+use anyhow::{Context, Result, bail, ensure};
+use brain::{
+    Brain, Command, Outcome,
+    cortex::{Chat, Cortex, Reflex},
+};
+use clap::{Parser, Subcommand};
+use serde_json::{Value, json};
+use std::{
+    fs,
+    io::{self, BufRead, Write},
+    path::{Path, PathBuf},
+};
+mod adapter;
+mod bench;
+mod server;
+mod stream;
+
+#[derive(Parser)]
+#[command(
+    version,
+    about = "Run a simulated brain with an optional language cortex"
+)]
+struct Options {
+    /// Enable bounded updates of the local Qwen adapter
+    #[arg(long, global = true)]
+    plastic: bool,
+    /// Override reflex and limbic parameters with a JSON file
+    #[arg(long, global = true)]
+    wiring: Option<PathBuf>,
+    /// Persist local memories after each command (plaintext JSON)
+    #[arg(long, global = true)]
+    state: Option<PathBuf>,
+    /// Route questions and complex tasks to a second, larger local model
+    #[arg(long, global = true)]
+    deep: bool,
+    /// Include all signals in fast model requests
+    #[arg(long, global = true)]
+    full_context: bool,
+    /// Enable the chat completions backend instead of deterministic reflexes
+    #[arg(long, global = true)]
+    llm: bool,
+    #[arg(
+        long,
+        global = true,
+        env = "BRAIN_ENDPOINT",
+        default_value = "http://127.0.0.1:8099/v1/chat/completions"
+    )]
+    endpoint: String,
+    #[arg(long, global = true, env = "BRAIN_MODEL", default_value = "qwen")]
+    model: String,
+    /// Omit response_format for servers without schema support
+    #[arg(long, global = true)]
+    plain: bool,
+    #[command(subcommand)]
+    mode: Option<Mode>,
+}
+#[derive(Subcommand)]
+enum Mode {
+    /// Line-oriented conversation
+    Chat,
+    /// Generate Qwen adapter bases in this directory
+    Adapters { directory: PathBuf },
+    /// Autonomous cycles without user messages
+    Live {
+        #[arg(long, default_value_t = 12)]
+        steps: u32,
+        #[arg(long, default_value_t = 15)]
+        minutes: u32,
+        #[arg(long, default_value_t = 0)]
+        interval_ms: u64,
+    },
+    /// Process a local PNG, JPEG, PNM or WAV file
+    Observe { file: PathBuf },
+    /// Print effective decision parameters as JSON
+    Wiring,
+    /// Emit reflex and limbic events immediately. Speech runs on a separate worker.
+    Stream {
+        /// Think after this many quiet milliseconds (minimum 50, default off)
+        #[arg(long)]
+        idle_ms: Option<u64>,
+    },
+    /// Benchmark local decision time in nanoseconds
+    Bench {
+        #[arg(long, default_value_t = 50000)]
+        samples: usize,
+    },
+    /// One command per line, one JSON result per line
+    Run,
+    /// Demonstrate emotional conditioning, sleep and recall
+    Demo,
+    /// Open the interactive lab on loopback
+    Serve {
+        #[arg(long, default_value_t = 3030)]
+        port: u16,
+    },
+}
+struct Session {
+    brain: Brain,
+    cortex: Box<dyn Cortex>,
+    path: Option<PathBuf>,
+}
+fn load(path: &Path) -> Result<Brain> {
+    let file = fs::File::open(path)?;
+    ensure!(file.metadata()?.len() < 8 * 1024 * 1024, "state too large");
+    let b: Brain = serde_json::from_reader(file)?;
+    ensure!(b.version == 1, "unsupported state version");
+    ensure!(
+        b.body.minute < u64::MAX / 2
+            && b.body.phase_minutes <= b.body.minute
+            && b.body.sleep_minutes <= b.body.minute,
+        "invalid clock"
+    );
+    ensure!(
+        b.memory.working.len() <= 7
+            && b.memory.episodic.len() < 64
+            && b.memory.long_term.len() <= 128,
+        "invalid memory size"
+    );
+    Ok(b)
+}
+fn save(b: &Brain, path: &Path) -> Result<()> {
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(format!(".{}.tmp", std::process::id()));
+    let mut opts = fs::OpenOptions::new();
+    opts.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    let mut f = opts.open(&tmp)?;
+    let result = (|| -> Result<()> {
+        serde_json::to_writer(&mut f, b)?;
+        f.sync_all()?;
+        fs::rename(&tmp, path)?;
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(tmp);
+    }
+    result
+}
+impl Session {
+    fn step(&mut self, cmd: Command) -> Result<Outcome> {
+        let read_only = matches!(
+            cmd,
+            Command::Probe { .. } | Command::Report | Command::Status | Command::Plan { .. }
+        ) || matches!(&cmd,Command::Say{text} if Command::asks_for_report(text));
+        let mut next = self.brain.clone();
+        let out = next.execute(cmd, &*self.cortex)?;
+        if read_only {
+            return Ok(out);
+        }
+        if let Some(path) = &self.path {
+            save(&next, path).context("saving state")?;
+        }
+        self.brain = next;
+        Ok(out)
+    }
+    fn json(&mut self, cmd: Command) -> Result<Value> {
+        let out = self.step(cmd)?;
+        Ok(
+            json!({"brain":self.brain,"outcome":out,"backend":self.cortex.name(),"plastic":self.brain.agency.plastic,"tone":self.brain.experience.tone(),"blend":self.brain.experience.blend(),"adapter_actions":brain::PLASTIC_ACTIONS}),
+        )
+    }
+    fn show(&mut self, cmd: Command) -> Result<()> {
+        let autonomous = matches!(cmd, Command::Think);
+        let out = self.step(cmd)?;
+        for t in out.transitions {
+            println!("  {}  → {:?}", clock(t.minute), t.stage);
+        }
+        if let Some(arms) = out.probe {
+            for arm in arms {
+                println!(
+                    "  {} · {} / {} selections · {} reports · mean boost {:.1}%",
+                    arm.name,
+                    arm.hits,
+                    arm.trials.len(),
+                    arm.reports,
+                    100. * arm.mean_gain
+                );
+            }
+        }
+        if let Some(plan) = out.plan {
+            println!("  {}", plan.summary());
+        }
+        if let Some(r) = out.report {
+            println!("  [simulated report] {}", r.description);
+            for note in r.uncertainty {
+                println!("  {note}");
+            }
+        }
+        if let Some(t) = out.turn {
+            if let Some(a) = &t.audit {
+                println!("  {} · {:?} · {} model calls", a.route, a.evidence, a.calls);
+                if let Some(translation) = &a.translation {
+                    println!("  {}", serde_json::to_string(translation)?);
+                }
+                for check in &a.checks {
+                    println!("  {check}");
+                }
+            }
+            if let Some(w) = t.warning {
+                eprintln!("Model fallback: {w}");
+            }
+            println!("  [{} · {:?}] {}", t.source, t.action, t.reply);
+            if autonomous {
+                let a = &self.brain.agency;
+                println!(
+                    "  {} · reward {:+.3} · dopamine pulse {:+.3} · updates {}",
+                    a.last_outcome, a.reward.total, a.reward.dopamine_pulse, a.adapter.updates
+                );
+            }
+            if let Some(c) = t.context
+                && !c.recalled.is_empty()
+            {
+                println!("  recalled {:?}", c.recalled);
+            }
+        }
+        let b = &self.brain;
+        let d = &b.body;
+        println!(
+            "{} {:?} · {} · drive {:.2} · melatonin {:.2} · pulse {:.0} · control {:.2} · memories {}/{}/{}",
+            clock(d.minute),
+            d.stage,
+            b.affect.dominant(),
+            d.sleep_drive,
+            b.chemistry.melatonin,
+            d.heart_bpm,
+            b.control,
+            b.memory.working.len(),
+            b.memory.episodic.len(),
+            b.memory.long_term.len()
+        );
+        Ok(())
+    }
+}
+fn clock(t: u64) -> String {
+    format!("D{} {:02}:{:02}", 1 + t / 1440, t % 1440 / 60, t % 60)
+}
+fn parse(line: &str) -> Result<Command> {
+    let (verb, arg) = line.split_once(' ').unwrap_or((line, ""));
+    Ok(match verb {
+        "/time" => Command::Advance {
+            minutes: arg.parse()?,
+        },
+        "/goal" => Command::Goal { text: arg.into() },
+        "/grade" => Command::Grade {
+            correct: match arg {
+                "correct" => true,
+                "wrong" => false,
+                _ => bail!("expected correct or wrong"),
+            },
+        },
+        "/reward" => Command::Feedback {
+            reward: arg.parse()?,
+        },
+        "/light" => Command::Light {
+            level: if arg == "auto" {
+                None
+            } else {
+                Some(arg.parse()?)
+            },
+        },
+        "/care" => Command::Care {
+            action: serde_json::from_value(json!(arg))?,
+        },
+        "/sense" => Command::Sense {
+            stimulus: serde_json::from_str(arg)?,
+        },
+        "/report" => Command::Report,
+        "/probe" => Command::Probe {
+            mask: if arg.is_empty() { 0.20 } else { arg.parse()? },
+            seed: 0,
+        },
+        "/plan" => Command::Plan {
+            problem: serde_json::from_str(arg)?,
+        },
+        "/attend" => Command::Attend {
+            channel: if arg == "auto" {
+                None
+            } else {
+                Some(serde_json::from_value(json!(arg))?)
+            },
+        },
+        "/imagine" => Command::Imagine {
+            text: arg.into(),
+            vividness: 1.,
+        },
+        "/scene" => Command::Scene {
+            items: serde_json::from_str(arg)?,
+        },
+        "/think" => Command::Think,
+        "/rollback" => Command::Rollback,
+        "/observe" => Command::Sense {
+            stimulus: brain::sensors::read(Path::new(arg))?,
+        },
+        "/status" => Command::Status,
+        _ if verb.starts_with('/') => bail!("unknown command"),
+        _ => Command::Say { text: line.into() },
+    })
+}
+fn main() -> Result<()> {
+    let opts = Options::parse();
+    let mut brain = match &opts.state {
+        Some(p) if p.try_exists()? => load(p).context("loading state")?,
+        _ => Brain::default(),
+    };
+    if let Some(path) = opts.wiring {
+        brain.wiring = serde_json::from_reader(fs::File::open(path)?)?;
+    }
+    brain.wiring.validate()?;
+    brain.agency.plastic = opts.plastic;
+    ensure!(
+        brain
+            .agency
+            .adapter
+            .coefficients
+            .iter()
+            .all(|v| (-3.0..=3.0).contains(v)),
+        "invalid adapter"
+    );
+    let enabled = opts.llm || opts.deep;
+    if opts.plastic && enabled {
+        ensure!(
+            opts.model == "qwen",
+            "plastic mode requires the pinned Qwen server"
+        );
+        Chat::check_adapters(&opts.endpoint)?;
+    }
+    let fast: Box<dyn Cortex> = if enabled {
+        let mut model = Chat::new(opts.endpoint, opts.model, !opts.plain)?;
+        model.detailed = opts.full_context;
+        Box::new(model)
+    } else {
+        Box::new(Reflex)
+    };
+    let deep = if opts.deep {
+        let mut model = Chat::new(
+            "http://127.0.0.1:8101/v1/chat/completions".into(),
+            "deep".into(),
+            true,
+        )?;
+        model.detailed = true;
+        Some(model)
+    } else {
+        None
+    };
+    let cortex = Box::new(brain::reason::Router { fast, deep });
+    let mut session = Session {
+        brain,
+        cortex,
+        path: opts.state,
+    };
+    match opts.mode.unwrap_or(Mode::Chat) {
+        Mode::Adapters { directory } => adapter::write(&directory)?,
+        Mode::Observe { file } => session.show(Command::Sense {
+            stimulus: brain::sensors::read(&file)?,
+        })?,
+        Mode::Wiring => println!("{}", serde_json::to_string_pretty(&session.brain.wiring)?),
+        Mode::Live {
+            steps,
+            minutes,
+            interval_ms,
+        } => {
+            ensure!(
+                steps > 0 && (1..=1440).contains(&minutes),
+                "expected nonzero steps and 1–1440 minutes"
+            );
+            for i in 0..steps {
+                if i > 0 && interval_ms > 0 {
+                    std::thread::sleep(std::time::Duration::from_millis(interval_ms));
+                }
+                session.show(Command::Think)?;
+                if minutes > 1 {
+                    session.step(Command::Advance {
+                        minutes: minutes - 1,
+                    })?;
+                }
+            }
+        }
+        Mode::Stream { idle_ms } => stream::run(session, enabled, idle_ms)?,
+        Mode::Bench { samples } => bench::run(session.brain, samples)?,
+        Mode::Run => {
+            for line in io::stdin().lock().lines() {
+                let line = line?;
+                if line.trim().is_empty() {
+                    continue;
+                }
+                let result = serde_json::from_str(&line)
+                    .map_err(anyhow::Error::from)
+                    .and_then(|c| session.json(c))
+                    .unwrap_or_else(|e| json!({"error":format!("{e:#}")}));
+                println!("{result}");
+            }
+        }
+        Mode::Serve { port } => server::serve(session, port)?,
+        Mode::Demo => {
+            for line in include_str!("../scripts/demo.jsonl").lines() {
+                println!("\n{line}");
+                session.show(serde_json::from_str(line)?)?;
+            }
+        }
+        Mode::Chat => {
+            println!(
+                "Cortex: {} · /time MIN · /light 0..1|auto · /goal TEXT · /grade correct|wrong · /reward -1..1 · /care eat|drink|soothe|rest · /sense JSON · /scene JSON · /attend CHANNEL|auto · /imagine TEXT · /plan JSON · /probe MASK · /report · /think · /rollback · /status · /inspect · /quit",
+                session.cortex.name()
+            );
+            session.show(Command::Status)?;
+            loop {
+                print!("> ");
+                io::stdout().flush()?;
+                let mut line = String::new();
+                if io::stdin().read_line(&mut line)? == 0 {
+                    break;
+                }
+                match line.trim() {
+                    "" => continue,
+                    "/quit" => break,
+                    "/inspect" => println!("{}", serde_json::to_string_pretty(&session.brain)?),
+                    text => {
+                        if let Err(e) = parse(text).and_then(|c| session.show(c)) {
+                            eprintln!("{e:#}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}

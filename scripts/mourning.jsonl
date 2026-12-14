@@ -1,0 +1,8 @@
+{"op":"sense","stimulus":{"text":"Ash is here","speaker":"Ash","social":1}}
+{"op":"sense","stimulus":{"text":"Ash came home","speaker":"Ash","social":1}}
+{"op":"advance","minutes":120}
+{"op":"sense","stimulus":{"text":"Ash died","cue":"Ash","speaker":"Ash","loss":1}}
+{"op":"advance","minutes":500}
+{"op":"say","text":"I found a photograph of Ash"}
+{"op":"advance","minutes":960}
+{"op":"think"}
