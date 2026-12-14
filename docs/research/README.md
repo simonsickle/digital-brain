@@ -348,3 +348,19 @@ cargo test --locked --test retrieval
 ```
 
 The [extractive reader](reader.md) includes the model attribution, CPU implementation checks, calibration and reproduction commands.
+
+### Reading the held-out articles
+
+The [test questions](protocol.md) come from 12 articles, all 3,883 questions including 2,037 deliberately unanswerable ones. There were 4,048 inference windows and no truncated items. The calibration and primary decision rule were frozen before accessing these annotations. The underlying model was pretrained and fine-tuned by others on SQuAD 2.0 and previously evaluated on the public development set. The holdout applies to this project's engineering and calibration.
+
+| Answerability estimator | AUROC | Brier | Precision at 0.80 | Coverage at 0.80 |
+|---|---:|---:|---:|---:|
+| Development frequency | 0.500 | 0.251 | — | 0% |
+| [Lexical features](support-test.json) | 0.683 | 0.224 | 1/4 | 0.1% |
+| [MiniLM margin](minilm-test.json) | 0.938 | 0.102 | 1,432/1,606 | 41.4% |
+
+The reader's **positive-margin** answer rule scored 3,010/3,883 exact matches (77.5%) and 80.5% token F1. Always abstaining scored 52.5% on both measures. Always returning the highest-scoring span scored 40.7% exact match and 43.9% F1. Correct abstentions count in these comparisons.
+
+The **probability of a correct span** is a separate, harder forecast with AUROC 0.918 and Brier 0.115. At the live threshold of 0.80 it offered 995 extracts, 860 correct, for 86.4% precision at 25.6% coverage. At 0.90 the reader offered only 253 extracts, 235 correct. This is a precision and coverage tradeoff. The other questions need more evidence or a different method. An independent scorer re-read UTF-8 spans and reproduced both splits' exact, F1 and 0.80 extraction counts. The held-out prediction file has SHA-256 `49ac81d34d36061f0e9978b80691896affe96e560cbd22680818ccfdb0e25e37`.
+
+These results assume the supplied paragraph. They do not measure the whole search pipeline, the trustworthiness of a source, or performance on autonomous research goals.

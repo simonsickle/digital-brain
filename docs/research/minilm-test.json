@@ -1,0 +1,83 @@
+{
+  "always_abstain": {
+    "exact_count": 2037,
+    "exact_match": 0.5245943857841875,
+    "f1": 0.5245943857841875
+  },
+  "always_answer": {
+    "exact_count": 1579,
+    "exact_match": 0.4066443471542622,
+    "f1": 0.438810938239774
+  },
+  "answerable": {
+    "auc": 0.9379301183787898,
+    "brier": 0.10179366448824081,
+    "count": 1846.0,
+    "cuts": [
+      {
+        "balanced_accuracy": 0.864920822848803,
+        "coverage": 0.5526654648467679,
+        "emitted": 2146,
+        "positive": 1727,
+        "precision": 0.8047530288909599,
+        "threshold": 0.5
+      },
+      {
+        "balanced_accuracy": 0.8451557880191538,
+        "coverage": 0.41359773371104813,
+        "emitted": 1606,
+        "positive": 1432,
+        "precision": 0.8916562889165629,
+        "threshold": 0.8
+      },
+      {
+        "balanced_accuracy": 0.7582106437195736,
+        "coverage": 0.283801184651043,
+        "emitted": 1102,
+        "positive": 1024,
+        "precision": 0.9292196007259528,
+        "threshold": 0.9
+      }
+    ]
+  },
+  "articles": 12,
+  "positive_margin": {
+    "exact_count": 3010,
+    "exact_match": 0.7751738346639196,
+    "f1": 0.805367988366228
+  },
+  "questions": 3883,
+  "span_correct": {
+    "auc": 0.9176629514548589,
+    "brier": 0.11491305452714054,
+    "count": 1579.0,
+    "cuts": [
+      {
+        "balanced_accuracy": 0.847555508277039,
+        "coverage": 0.4862219933041463,
+        "emitted": 1888,
+        "positive": 1419,
+        "precision": 0.7515889830508474,
+        "threshold": 0.5
+      },
+      {
+        "balanced_accuracy": 0.743027380858138,
+        "coverage": 0.25624517125933555,
+        "emitted": 995,
+        "positive": 860,
+        "precision": 0.864321608040201,
+        "threshold": 0.8
+      },
+      {
+        "balanced_accuracy": 0.5705079361937936,
+        "coverage": 0.06515580736543909,
+        "emitted": 253,
+        "positive": 235,
+        "precision": 0.9288537549407114,
+        "threshold": 0.9
+      }
+    ]
+  },
+  "truncated": 0,
+  "windows": 4048
+}

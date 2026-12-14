@@ -1,0 +1,50 @@
+{
+  "answerable": 1846,
+  "base_rate": 0.5108886107634543,
+  "constant": {
+    "at_50": {
+      "answerable": 1846,
+      "balanced_accuracy": 0.5,
+      "coverage": 1.0,
+      "precision": 0.4754056142158125,
+      "quote_contains_answer": 1525,
+      "selected": 3883,
+      "threshold": 0.5
+    },
+    "at_80": {
+      "answerable": 0,
+      "balanced_accuracy": 0.5,
+      "coverage": 0.0,
+      "precision": null,
+      "quote_contains_answer": 0,
+      "selected": 0,
+      "threshold": 0.8
+    },
+    "auc": 0.5,
+    "brier": 0.2506541592319111
+  },
+  "quoted": 1525,
+  "total": 3883,
+  "trained": {
+    "at_50": {
+      "answerable": 1297,
+      "balanced_accuracy": 0.6311233778563531,
+      "coverage": 0.5650270409477208,
+      "precision": 0.5911577028258888,
+      "quote_contains_answer": 1119,
+      "selected": 2194,
+      "threshold": 0.5
+    },
+    "at_80": {
+      "answerable": 1,
+      "balanced_accuracy": 0.4995344788796219,
+      "coverage": 0.0010301313417460727,
+      "precision": 0.25,
+      "quote_contains_answer": 1,
+      "selected": 4,
+      "threshold": 0.8
+    },
+    "auc": 0.6832050989521586,
+    "brier": 0.22387375005865737
+  }
+}
