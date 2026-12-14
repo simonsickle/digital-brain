@@ -27,6 +27,8 @@ pub mod self_model;
 pub mod semantics;
 pub use self_model::{Aspect, SelfModel, SelfReport};
 pub mod sensors;
+pub mod social;
+pub use social::{Expression, Situation, Subject};
 mod verification;
 pub use agency::*;
 mod affect;

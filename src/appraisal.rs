@@ -13,6 +13,8 @@ pub struct Feelings {
     pub shame: f64,
     pub grief: f64,
     pub yearning: f64,
+    #[serde(default)]
+    pub concern: f64,
 }
 
 impl From<&Experience> for Feelings {
@@ -25,12 +27,13 @@ impl From<&Experience> for Feelings {
             shame: x.shame,
             grief: x.grief,
             yearning: x.yearning,
+            concern: x.concern,
         }
     }
 }
 
 impl Feelings {
-    pub fn values(self) -> [f64; 7] {
+    pub fn values(self) -> [f64; 8] {
         [
             self.valence,
             self.activation,
@@ -39,6 +42,7 @@ impl Feelings {
             self.shame,
             self.grief,
             self.yearning,
+            self.concern,
         ]
     }
     fn accumulate(&mut self, with: Self, without: Self, weight: f64) {
@@ -50,6 +54,7 @@ impl Feelings {
             &mut self.shame,
             &mut self.grief,
             &mut self.yearning,
+            &mut self.concern,
         ];
         for ((out, a), b) in components
             .into_iter()
@@ -93,7 +98,7 @@ impl Factor {
             Self::Body => "body signals",
             Self::History => "learned expectations",
             Self::Mood => "prior mood and affection",
-            Self::Social => "social feedback",
+            Self::Social => "social cues",
             Self::Loss => "loss or a reminder",
             Self::Threat => "threat, disgust or obstruction",
             Self::Reward => "reward and pleasantness",
@@ -117,6 +122,8 @@ struct Signals {
     mood: f64,
     affection: f64,
     social: f64,
+    #[serde(default)]
+    other: f64,
     embarrassment: f64,
     loss: f64,
     reminder: bool,
@@ -151,6 +158,7 @@ impl Signals {
             }
             Factor::Social => {
                 self.social = 0.;
+                self.other = 0.;
                 self.embarrassment = 0.;
             }
             Factor::Loss => {
@@ -183,6 +191,8 @@ pub struct AppraisalTrace {
     self_worth: f64,
     belonging: f64,
     control: f64,
+    #[serde(default)]
+    disclosure: bool,
     signals: Signals,
 }
 
@@ -192,6 +202,7 @@ pub(crate) struct Reading {
     belonging: f64,
     prediction: f64,
     mismatch: f64,
+    resonance: f64,
     pub(crate) observed: f64,
 }
 
@@ -205,6 +216,8 @@ impl Reading {
         x.shame = f.shame;
         x.grief = f.grief;
         x.yearning = f.yearning;
+        x.concern = f.concern;
+        x.resonance = self.resonance;
         x.prediction = self.prediction;
         x.mismatch = self.mismatch;
         x.belonging = self.belonging;
@@ -238,7 +251,9 @@ impl AppraisalTrace {
             self_worth: x.self_worth,
             belonging: x.belonging,
             control: brain.control,
+            disclosure: s.expression.is_some() && s.social == 0.,
             signals: Signals {
+                other: s.expression.map_or(0., |e| e.valence()) * brain.wiring.limbic.empathy_gain,
                 body_pain: b.pain,
                 body_sleep_drive: b.sleep_drive,
                 body_hunger: b.hunger,
@@ -305,6 +320,7 @@ impl AppraisalTrace {
                     .all(|v| (0.0..=1.).contains(&v))
                 && signed.into_iter().all(|v| (-1.0..=1.).contains(&v))
                 && (-2.0..=1.).contains(&s.history)
+                && (-3.0..=3.).contains(&s.other)
                 && !(s.reminder && s.loss > 0.),
             "invalid appraisal trace"
         );
@@ -338,7 +354,17 @@ impl AppraisalTrace {
             + 0.17 * s.mood)
             .clamp(-1., 1.);
         let rejection = clamp(-s.social + 0.32 * previous_trust * (-s.social).max(0.));
-        let social_gap = (previous_trust - s.social).max(0.);
+        // Hearing a disclosure from someone trusted need not imply they
+        // evaluated me less positively than I expected.
+        let social_gap = if self.disclosure {
+            0.
+        } else {
+            (previous_trust - s.social).max(0.)
+        };
+        let relationship = 0.39 + 0.25 * previous_trust + 0.18 * s.affection + 0.16 * belonging;
+        let resonance = (s.other * relationship * (1. - 0.35 * s.body_sympathetic)).clamp(-1., 1.);
+        x.concern =
+            clamp(x.concern + (1. - x.concern) * clamp(-resonance) - 0.2 * clamp(resonance));
         // Being negatively evaluated after taking a social risk carries more weight.
         let exposed = self.exposed;
         let blow = clamp(
@@ -370,7 +396,8 @@ impl AppraisalTrace {
         let appraisal = observed + 0.55 * prediction + 0.18 * mismatch + 0.24 * s.mood
             - body_cost
             - 0.48 * x.social_pain
-            - 0.39 * x.yearning;
+            - 0.39 * x.yearning
+            + 0.72 * resonance;
         x.valence = (0.38 * x.valence + 0.62 * appraisal).clamp(-1., 1.);
         x.activation = clamp(
             0.32 * x.activation
@@ -391,6 +418,7 @@ impl AppraisalTrace {
             belonging,
             prediction,
             mismatch,
+            resonance,
             observed,
         }
     }
@@ -471,7 +499,7 @@ pub struct FeelingReport {
 
 impl FeelingReport {
     pub fn describe(&self) -> String {
-        const NAMES: [&str; 7] = [
+        const NAMES: [&str; 8] = [
             "valence",
             "activation",
             "sense of control",
@@ -479,6 +507,7 @@ impl FeelingReport {
             "shame",
             "grief",
             "yearning",
+            "concern",
         ];
         let (effect, dim, share) = self
             .factors

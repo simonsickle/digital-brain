@@ -81,7 +81,14 @@ impl Context {
  "control":pct(b.control),"salience":pct(salience),"mood":pct(a.mood),"fear":pct(a.fear),"anger":pct(a.anger),"joy":pct(a.joy),"sadness":pct(a.sadness),"affection":pct(a.affection),"disgust":pct(a.disgust),"curiosity":pct(a.interest),"surprise":pct(a.surprise),
  "melatonin":pct(c.melatonin),"cortisol":pct(c.cortisol),"dopamine":pct(c.dopamine),"oxytocin":pct(c.oxytocin),"serotonin":pct(c.serotonin),"norepinephrine":pct(c.norepinephrine),"orexin":pct(c.orexin),"adrenaline":pct(c.adrenaline),"acetylcholine":pct(c.acetylcholine),"endorphins":pct(c.endorphins),
  "expected_danger":pct(b.learning.predicted_danger),"reward_error":pct(b.learning.reward_error),"trust":pct(b.learning.trust.get(&s.speaker).copied().unwrap_or(0.))});
-        if x.prediction.abs() > 0.2 || x.yearning > 0.2 || x.shame > 0.2 {
+        if !orient && let Some(other) = s.expression {
+            signals["other"] = json!(other);
+            signals["resonance"] = json!(pct(x.resonance));
+        }
+        if x.concern > 0.01 {
+            signals["concern"] = json!(pct(x.concern));
+        }
+        if x.prediction.abs() > 0.2 || x.yearning > 0.2 || x.shame > 0.2 || x.concern > 0.12 {
             signals["feelings"] = json!(
                 x.blend()
                     .into_iter()
@@ -156,6 +163,12 @@ impl Context {
         }
     }
     pub fn instruction(&self) -> &'static str {
+        if self.signals.get("other").is_some()
+            && self.preferred != Action::Orient
+            && !self.autonomous
+        {
+            return "The other person's experience is separate from yours. Respond to what they said with care. Their feelings are estimates. Avoid assumptions.";
+        }
         match self.preferred {
             Action::Mourn => "Acknowledge grief compassionately. Avoid assumptions.",
             Action::Repair => "Acknowledge awkwardness and respond with tact.",
@@ -236,8 +249,17 @@ impl Proposal {
                 },
             };
         }
+        if c.preferred != Action::Orient
+            && let Some(value) = c.signals.get("other")
+            && let Ok(event) = serde_json::from_value::<crate::Expression>(value.clone())
+        {
+            return Self {
+                action: c.preferred,
+                reply: event.reply().into(),
+            };
+        }
         let reply = match c.preferred {
-            Action::Mourn => "I’m sorry for your loss. What would you like to remember about them?",
+            Action::Mourn => "I want to take a moment with that memory.",
             Action::Repair => "That came out awkwardly. Let me try again.",
             Action::Create | Action::Propagate => "I want to pass something on.",
             Action::Orient => "I’m on alert. Are you somewhere safe?",
@@ -388,6 +410,9 @@ impl Chat {
                 matches!(
                     k.as_str(),
                     "feelings"
+                        | "other"
+                        | "resonance"
+                        | "concern"
                         | "access"
                         | "body_surprise"
                         | "clarity"

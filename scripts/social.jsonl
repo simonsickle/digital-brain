@@ -1,0 +1,11 @@
+{"op":"say","text":"I lost my keys."}
+{"op":"self_report","aspect":"feelings"}
+{"op":"say","text":"I lost my sister."}
+{"op":"say","text":"Why did you feel that way?"}
+{"op":"sense","stimulus":{"text":"My presentation didn't go well.","speaker":"guest","expression":{"subject":"speaker","situation":"embarrassment","intensity":0.62}}}
+{"op":"sense","stimulus":{"text":"That joke landed badly.","speaker":"guest","embarrassment":0.75,"social":-0.6}}
+{"op":"self_report","aspect":"feelings"}
+{"op":"sense","stimulus":{"text":"A close companion died.","loss":0.98,"cue":"winter-garden"}}
+{"op":"advance","minutes":240}
+{"op":"sense","stimulus":{"text":"The first snow.","cue":"winter-garden"}}
+{"op":"self_report","aspect":"feelings"}

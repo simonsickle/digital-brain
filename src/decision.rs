@@ -98,6 +98,7 @@ pub struct LimbicModel {
     pub alarm_threshold: f64,
     pub distress_gain: f64,
     pub affiliation_gain: f64,
+    pub empathy_gain: f64,
     pub curiosity_gain: f64,
     pub conditioning_rate: f64,
     pub extinction_rate: f64,
@@ -114,6 +115,7 @@ impl Default for LimbicModel {
             alarm_threshold: 0.65,
             distress_gain: 1.,
             affiliation_gain: 1.,
+            empathy_gain: 1.,
             curiosity_gain: 1.,
             conditioning_rate: 0.55,
             extinction_rate: 0.22,
@@ -160,9 +162,14 @@ impl Wiring {
             "rates must be in [0,1]"
         );
         ensure!(
-            [l.distress_gain, l.affiliation_gain, l.curiosity_gain]
-                .into_iter()
-                .all(|x| (0.0..=3.0).contains(&x)),
+            [
+                l.distress_gain,
+                l.affiliation_gain,
+                l.curiosity_gain,
+                l.empathy_gain
+            ]
+            .into_iter()
+            .all(|x| (0.0..=3.0).contains(&x)),
             "gains must be in [0,3]"
         );
         ensure!(
@@ -272,7 +279,15 @@ impl LimbicModel {
             (
                 Connect,
                 self.affiliation_gain
-                    * (0.85 * a.affection + 0.42 * b.loneliness + 0.18 * c.oxytocin),
+                    * (0.85 * a.affection
+                        + 0.42 * b.loneliness
+                        + 0.18 * c.oxytocin
+                        + 0.18 * x.concern
+                        + if s.expression.is_some() {
+                            1.25 * x.resonance.abs()
+                        } else {
+                            0.
+                        }),
             ),
             (
                 Explore,

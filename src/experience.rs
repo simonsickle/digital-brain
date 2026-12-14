@@ -21,6 +21,10 @@ pub struct Experience {
     pub prediction: f64,
     pub mismatch: f64,
     pub social_pain: f64,
+    #[serde(default)]
+    pub concern: f64,
+    #[serde(default)]
+    pub resonance: f64,
     pub shame: f64,
     pub grief: f64,
     pub yearning: f64,
@@ -45,6 +49,8 @@ impl Default for Experience {
             prediction: 0.,
             mismatch: 0.,
             social_pain: 0.,
+            concern: 0.,
+            resonance: 0.,
             shame: 0.,
             grief: 0.,
             yearning: 0.,
@@ -61,12 +67,13 @@ impl Default for Experience {
 }
 impl Experience {
     /// Independent, overlapping intensities. They do not sum to a probability.
-    pub fn blend(&self) -> [(&'static str, f64); 10] {
+    pub fn blend(&self) -> [(&'static str, f64); 11] {
         let approach = clamp(self.valence);
         let aversion = clamp(-self.valence);
         let tension = aversion * self.activation;
         [
             ("settled", 0.12),
+            ("concerned", self.concern * (0.75 + 0.25 * self.belonging)),
             ("embarrassed", self.shame * (1. - self.belonging * 0.45)),
             ("bereft", self.yearning * (0.65 + 0.35 * aversion)),
             ("apprehensive", tension * (1. - self.agency)),
@@ -122,8 +129,13 @@ impl Brain {
         }
         // Predictions can evoke feelings without any new reinforcement.
         let a = &mut self.affect;
-        a.joy = clamp(a.joy + 0.42 * clamp(x.valence) * x.agency);
-        a.sadness = clamp(a.sadness + 0.32 * x.yearning + 0.32 * x.social_pain * (1. - x.agency));
+        // Shared affect can change mood even in the absence of personal
+        // reinforcement. Its magnitude comes from the social appraisal.
+        let shared = 0.64 * x.resonance;
+        a.joy = clamp(a.joy + 0.42 * clamp(x.valence) * x.agency + clamp(shared));
+        a.sadness = clamp(
+            a.sadness + 0.32 * x.yearning + 0.32 * x.social_pain * (1. - x.agency) + clamp(-shared),
+        );
         a.fear = clamp(
             a.fear
                 + 0.46 * clamp(-implicit)
@@ -137,6 +149,8 @@ impl Brain {
         let b = &self.body;
         approach(&mut x.social_pain, 0., 150. + 110. * x.shame);
         approach(&mut x.shame, 0., 270.);
+        approach(&mut x.concern, 0., 90.);
+        approach(&mut x.resonance, 0., 15.);
         approach(&mut x.grief, 0., 1440. * 12.);
         approach(&mut x.yearning, 0., 280.);
         if b.minute.is_multiple_of(1440) && x.grief > 0.05 {

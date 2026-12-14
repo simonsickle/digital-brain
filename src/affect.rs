@@ -23,6 +23,9 @@ pub struct Stimulus {
     pub urgency: f64,
     pub cue: String,
     pub speaker: String,
+    /// A perceived experience of someone else, separate from direct feedback.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub expression: Option<crate::Expression>,
 }
 impl Stimulus {
     pub fn parse(text: &str) -> Self {
@@ -58,18 +61,11 @@ impl Stimulus {
         if any("hate insult betrayed cruel") {
             s.social = -0.8;
         }
-        if any("lost died grieving bereaved") {
-            s.loss = 0.83;
-        }
         if any("sad lonely miss") {
             s.reward = -0.72;
         }
         if any("unfair stuck angry blocked frustrated") {
             s.obstacle = 0.82;
-        }
-        if any("cringe embarrassing awkward humiliated") {
-            s.embarrassment = 0.84;
-            s.social = -0.5;
         }
         if any("gross disgusting rotten") {
             s.disgust = 0.88;
@@ -77,11 +73,14 @@ impl Stimulus {
         if any("surprise new discover curious why") || text.contains('?') {
             s.novelty = 0.67;
         }
+        crate::social::interpret(&mut s);
         s
     }
     pub fn validate(&self) -> anyhow::Result<()> {
         anyhow::ensure!(
-            self.senses.valid()
+            self.expression
+                .is_none_or(|e| (0.0..=1.).contains(&e.intensity))
+                && self.senses.valid()
                 && !self.text.trim().is_empty()
                 && self.text.chars().count() <= 1200,
             "expected normalized senses and 1–1200 characters"
@@ -204,7 +203,10 @@ impl Brain {
             p.exposures += 1;
         }
         let mut trust = 0.;
-        if !s.speaker.is_empty() && (l.trust.len() < 64 || l.trust.contains_key(&s.speaker)) {
+        if (s.expression.is_none() || s.social != 0.)
+            && !s.speaker.is_empty()
+            && (l.trust.len() < 64 || l.trust.contains_key(&s.speaker))
+        {
             let t = l.trust.entry(s.speaker.clone()).or_default();
             *t += 0.22 * (s.social - *t);
             trust = *t;

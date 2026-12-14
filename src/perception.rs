@@ -93,6 +93,7 @@ impl Brain {
             ("pain", s.pain),
             ("alarm", s.urgency.max(s.threat)),
             ("social", s.social.abs()),
+            ("other", s.expression.map_or(0., |v| v.valence().abs())),
             ("reward", s.reward.abs()),
             ("loss", s.loss),
             ("thirst", self.body.thirst.powi(4)),

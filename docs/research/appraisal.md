@@ -13,7 +13,7 @@ In the lab, open **Self-awareness & research** after a stimulus and choose **Why
 
 A fresh brain hears “That was so awkward.” In the default configuration its simulated social pain reaches 1.00. With the social input removed from that same appraisal, it would have reached 0.00. The repair action and one minute of recovery have already brought it down to about 0.90 by the time you ask. These are normalized model values.
 
-The JSON path is `outcome.self_report.explanation`. Seven dimensions track valence (unpleasant to pleasant), activation, agency, social pain, shame, grief and yearning. Valence runs from −1 to 1. The others run from 0 to 1. Four readings keep time and comparison separate.
+The JSON path is `outcome.self_report.explanation`. Eight dimensions track valence (unpleasant to pleasant), activation, agency, social pain, shame, grief, yearning and concern for others. Valence runs from −1 to 1. The others run from 0 to 1. Four readings keep time and comparison separate.
 
 | Reading | Meaning |
 | --- | --- |
@@ -22,7 +22,7 @@ The JSON path is `outcome.self_report.explanation`. Seven dimensions track valen
 | `experienced` | Appraisal using the actual inputs, before action or decay |
 | `current` | State at report time, `elapsed` simulated minutes after `minute` |
 
-The neutral comparison keeps prior feelings, belonging, self-worth, mastery, control, goal match and whether the last action involved social exposure. For example, grief can persist with every input zeroed. A familiar cue can increase yearning without creating new grief.
+The neutral comparison keeps prior feelings, belonging, self-worth, mastery, control, goal match whether the last action involved social exposure and whether the event is a disclosure without an evaluation. For example, grief can persist with every input zeroed. A familiar cue can increase yearning without creating new grief.
 
 ## Which comparisons can I make?
 
@@ -33,7 +33,7 @@ For each entry in `factors`, `without` answers what the model would have compute
 | Body | Current and incoming pain, sleep pressure, hunger, thirst, loneliness and sympathetic activity |
 | History | Cue reward and danger, learned word associations and prior trust in the speaker |
 | Mood | Background mood and affection |
-| Social | Social feedback and embarrassment |
+| Social | Social feedback, embarrassment and [expressions by others](social.md) |
 | Loss | New loss or activation of a stored reminder |
 | Threat | Threat, disgust and obstruction |
 | Reward | Reward and pleasantness |
@@ -47,7 +47,7 @@ The numeric snapshot stores just the most recent admitted appraisal. It has no t
 
 The interventions start **after** sensory processing and attention. For example, removing a social signal does not undo any prior change in trust. The comparison says what influenced this simulation under a defined reference. It cannot establish what caused a person's feelings or whether a simulation has subjective experience.
 
-The tests check all seven reconstruction identities in 128 mixed conditions, compare the social intervention to a separate actual run, condition two agents in opposite directions, and check a reminder after a loss. They also verify that requesting an explanation leaves pending speech, grading, learning, time and the stored state alone. A report reuses the same transition as a live event. Only a live event commits state or updates associations.
+The tests check all eight reconstruction identities in 128 mixed conditions, compare the social intervention to a separate actual run, condition two agents in opposite directions, and check a reminder after a loss. They also verify that requesting an explanation leaves pending speech, grading, learning, time and the stored state alone. A report reuses the same transition as a live event. Only a live event commits state or updates associations.
 
 ## Reading
 

@@ -82,6 +82,10 @@ The `personal` route recognizes short direct English statements about names, pre
 
 Set `stimulus.speaker` in `sense` or `scene` to distinguish people. Ordinary chat uses the empty speaker label. Labels support attribution. Anyone with access to the full simulation, lab, logs or saved state can read all speakers' data.
 
+## Distinguish another person’s experience from its own
+
+Try “I felt embarrassed at work” and “Your joke was embarrassing” from the same starting point. The first can evoke concern. The second can lead to social pain and an attempt at repair. A speaker's distress can affect how the agent feels without counting as a personal loss or a punishment. See [the social examples and controls](docs/research/social.md).
+
 ## Ask the brain about itself
 
 Try “Why did you do that?”, “How confident are you?”, “What have you learned?” and “What would change your mind?” in chat or the REPL. These read recorded state and preserve the current grade. The brain can compare its previous decision with the same scores after removing neural-link contributions. To inspect the forecast for a question before making an attempt, use `/know Where is Lima?`. A weak record in the relevant area can increase the thinking budget.
@@ -131,6 +135,7 @@ $B --state trial.brain chat
 $B --plastic --state world.brain live --steps 100 --minutes 15
 $B observe picture.png
 $B run < scripts/mourning.jsonl
+$B run < scripts/social.jsonl
 $B run < scripts/access.jsonl
 $B run < scripts/reasoning.jsonl
 $B run < scripts/beliefs.jsonl
@@ -177,7 +182,7 @@ Keep stdin open and send newline-delimited JSON. Each quiet interval triggers an
 {"op":"status"}
 ```
 
-`say` uses a small English keyword heuristic. `sense` accepts explicit measurements, with omitted values neutral. Text is 1–1200 characters. `reward`, `social` and `pleasantness` range from −1 to 1. Use 0–1 for `threat`, `loss`, `embarrassment`, `obstacle`, `novelty`, `disgust`, `pain`, `urgency` and the seven senses `sight`, `sound`, `touch`, `smell`, `taste`, `imbalance`, `exertion`. Use `feedback` once per latest action. `{"op":"rollback"}` restores the previous adapter vector only. The CLI equivalents include `/think`, `/sense JSON`, `/observe FILE`, `/inspect`, `/time MIN`, `/light auto`, `/reward N` and `/rollback`.
+`say` uses a small English rule set. `sense` accepts explicit measurements, with omitted values neutral. Text is 1–1200 characters. `reward`, `social` and `pleasantness` range from −1 to 1. Use 0–1 for `threat`, `loss`, `embarrassment`, `obstacle`, `novelty`, `disgust`, `pain`, `urgency` and the seven senses `sight`, `sound`, `touch`, `smell`, `taste`, `imbalance`, `exertion`. Use `feedback` once per latest action. `{"op":"rollback"}` restores the previous adapter vector only. The CLI equivalents include `/think`, `/sense JSON`, `/observe FILE`, `/inspect`, `/time MIN`, `/light auto`, `/reward N` and `/rollback`.
 
 A `scene` holds one to eight items. The `mask` value ranges from 0 for clear to 1 for hidden. The channel is inferred from the strongest sense unless set to `language`, `sight`, `sound`, `touch`, `smell`, `taste`, `balance` or `exertion`. Use `/attend auto` to clear a target. Other commands include `/scene JSON`, `/imagine TEXT`, `/source TEXT`, `/report`, `/probe 0.2`, `/plan JSON` and `/grade correct|wrong`.
 
