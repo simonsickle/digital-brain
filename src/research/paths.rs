@@ -72,7 +72,7 @@ pub struct Connection {
     pub quote: String,
 }
 
-fn named(origin: Origin) -> bool {
+pub(super) fn named(origin: Origin) -> bool {
     matches!(
         origin,
         Origin::Reference | Origin::Wikipedia | Origin::EuropePmc

@@ -220,7 +220,7 @@ impl Effort {
                 + 0.36 * f64::from(skill.weak())
                 + 0.34 * b.wiring.limbic.curiosity_gain * curiosity
                 + 0.23 * b.monitor.recent_error
-                + 0.12 * f64::from(b.monitor.unresolved)
+                + 0.12 * f64::from(b.needs_check())
                 + 0.13 * f64::from(b.workspace.has(crate::Origin::Conflict))
                 + 0.22 * s.mask
                 + 0.17 * f64::from(b.source_uncertainty() > 0.65),

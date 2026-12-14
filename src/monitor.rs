@@ -192,7 +192,18 @@ impl crate::Brain {
     // The original question must still be in working memory. Never feed its
     // previous answer to the blind pass. At most one retry for that question.
     pub(crate) fn to_review(&self) -> Option<&crate::Episode> {
-        if !self.monitor.unresolved || self.monitor.review.is_some() {
+        if !self.needs_check() || self.monitor.review.is_some() {
+            return None;
+        }
+        // An unresolved lookup already read the available sources. Its
+        // agenda will wake up on new evidence. Blind repetition here would
+        // also replace the grade target with the same unsupported answer.
+        if self
+            .monitor
+            .pending
+            .as_ref()
+            .is_some_and(|a| a.finding.is_some())
+        {
             return None;
         }
         let e = self.memory.working.last()?;

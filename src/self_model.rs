@@ -425,26 +425,36 @@ pub struct SelfReport {
 impl Brain {
     /// A later research result can qualify an answer without rewriting its
     /// original assessment or taking ownership of the user's next grade.
-    pub fn assessment(&self) -> Option<Confidence> {
+    fn later_finding(&self) -> Option<&crate::research::Finding> {
         let a = self.self_model.latest.as_ref()?;
-        if a.graded.is_none()
-            && a.evidence != Evidence::Deferred
-            && let Some(f) = self
-                .notebook
-                .findings()
-                .iter()
-                .rev()
-                .find(|f| f.minute > a.minute && f.question.eq_ignore_ascii_case(&a.question))
-        {
+        if a.graded.is_some() || a.evidence == Evidence::Deferred {
+            return None;
+        }
+        self.notebook
+            .findings()
+            .iter()
+            .rev()
+            .find(|f| f.minute > a.minute && f.question.eq_ignore_ascii_case(&a.question))
+    }
+    pub fn needs_check(&self) -> bool {
+        self.later_finding().map_or(self.monitor.unresolved, |f| {
+            f.verdict != crate::research::Verdict::Supported
+        })
+    }
+    pub fn assessment(&self) -> Option<Confidence> {
+        if let Some(f) = self.later_finding() {
             return Some(Confidence::finding(f));
         }
-        a.current()
+        self.self_model.latest.as_ref()?.current()
     }
     fn curiosity(&self) -> String {
         if let Some(goal) = self.notebook.goals().first() {
             return format!("I want to investigate “{}”", goal.question);
         }
         if let Some(g) = self.notebook.focus() {
+            if let Some(q) = self.notebook.follow_up(&g.question) {
+                return format!("{} My next question is “{q}”", g.describe());
+            }
             return g.describe();
         }
         if let Some(study) = self.science.learner() {
@@ -518,7 +528,7 @@ impl Brain {
             ));
         }
         let research_gap = self.notebook.gap();
-        if self.monitor.unresolved
+        if self.needs_check()
             && let Some(a) = &m.latest
             && !research_gap
                 .as_ref()
@@ -564,6 +574,9 @@ impl Brain {
                 s.push_str(&j.describe());
                 s.push(' ');
             }
+            if self.later_finding().is_some() {
+                s.push_str("This assessment comes from a later source check. The original response is still the one you can grade. ");
+            }
             s.push_str(&a.forecast.describe());
             match a.evidence {
                 Evidence::Deferred => {
@@ -572,7 +585,7 @@ impl Brain {
                 Evidence::Fallback => s.push_str(" I could not complete the requested inference."),
                 _ => {
                     s.push_str(&format!(
-                        " The method was {} with {:?} evidence.",
+                        " The response used {} with {:?} evidence.",
                         a.method, a.evidence
                     ));
                     if let Some(p) = a.post_answer {

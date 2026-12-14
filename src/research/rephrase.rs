@@ -107,6 +107,14 @@ impl Property {
         }
         None
     }
+    pub(super) fn question(self, n: &str) -> String {
+        match self {
+            Self::Birthplace => format!("Where was {n} born?"),
+            Self::BirthDate => format!("When was {n} born?"),
+            Self::DeathPlace => format!("Where did {n} die?"),
+            Self::DeathDate => format!("When did {n} die?"),
+        }
+    }
     fn reword(self, n: &str) -> String {
         match self {
             Self::Birthplace => format!("What is the birthplace of {n}?"),

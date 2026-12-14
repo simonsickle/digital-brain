@@ -33,6 +33,8 @@ An ordinary question with a relevant library entry can trigger lookup on its own
 
 If a passage mentions the title of another document, the two can appear together in the reading list. Run `target/release/brain run < scripts/connections.jsonl` for an example. The reference is shown with an exact quotation. A title alone cannot confirm a claim. See [following a reference](connections.md) for assumptions, tests and evaluation.
 
+For a question like “Where was the designer of the copper barometer born?”, the agent can identify a name and pursue a [specific second question](two-questions.md). The required name in a new source can reactivate that follow-up.
+
 ## Returning to unfinished work
 
 [Einstein and colleagues](https://doi.org/10.1037/0096-3445.134.3.327) tested how a cue can bring a prior intention back to mind during another task. The simulator borrows this distinction between maintaining a goal and responding to an event. A queue holds eight explicit requests. A separate list holds up to twelve unresolved knowledge or recall questions. Examples include a failed search, disagreement or a negative correctness grade. Both lists survive sleep and saving.

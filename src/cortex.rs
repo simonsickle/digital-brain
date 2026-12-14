@@ -153,7 +153,7 @@ impl Context {
         {
             signals["open_question"] = json!({"level":j.level,"curiosity":pct(j.curiosity),"new_source":g.triggered_by.is_some()});
         }
-        if b.monitor.unresolved {
+        if b.needs_check() {
             signals["previous_answer_unresolved"] = json!(true);
         }
         Self {

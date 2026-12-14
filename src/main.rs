@@ -306,6 +306,12 @@ impl Session {
                     println!("  {}", serde_json::to_string(translation)?);
                 }
                 if let Some(f) = &a.finding {
+                    if let Some(chain) = &f.chain {
+                        println!("  First · {}", chain.first_question);
+                        if let Some(q) = &chain.follow_up {
+                            println!("  Follow-up · {q}");
+                        }
+                    }
                     for (i, s) in f.citations.iter().enumerate() {
                         println!(
                             "  [{}] {:?} · {} · {}",

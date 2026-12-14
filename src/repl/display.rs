@@ -57,6 +57,12 @@ pub(super) fn outcome(
         }
         if let Some(audit) = &t.audit {
             if let Some(f) = &audit.finding {
+                if let Some(chain) = &f.chain {
+                    writeln!(text, "  First · {:?}", chain.first_question)?;
+                    if let Some(q) = &chain.follow_up {
+                        writeln!(text, "  Follow-up · {q:?}")?;
+                    }
+                }
                 for (i, c) in f.citations.iter().enumerate() {
                     let tag = if c.indirect { " (linked)" } else { "" };
                     writeln!(text, "  [{}] {}{} · {:?}", i + 1, c.title, tag, c.quote)?;

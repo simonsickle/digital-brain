@@ -1,6 +1,8 @@
 //! Prospective memory. A changed source can reinstate an unresolved intention.
 //! There is no timer and the system never retries just because time passed.
-use super::{Document, Notebook, Origin, Verdict, index::keywords, validate_question};
+use super::{
+    Document, Finding, Notebook, Origin, Verdict, index::keywords, rephrase, validate_question,
+};
 use crate::{
     Audit, Confidence, ConfidenceLevel, Evidence,
     self_model::{Attempt, Domain},
@@ -89,7 +91,42 @@ fn matches(q: &str, d: &Document) -> bool {
     count >= 2 || (count == 1 && need.len() <= 2)
 }
 
+fn follow_up<'a>(findings: &'a [Finding], question: &str) -> Option<&'a str> {
+    let f = findings
+        .iter()
+        .rev()
+        .find(|f| f.question.eq_ignore_ascii_case(question))?;
+    if f.verdict == Verdict::Supported {
+        return None;
+    }
+    f.chain.as_ref()?.follow_up.as_deref()
+}
+
+fn relevant(findings: &[Finding], q: &str, doc: &Document) -> bool {
+    matches(q, doc)
+        || follow_up(findings, q)
+            .and_then(rephrase::Property::parse)
+            .is_some_and(|(_, name)| rephrase::contains(&doc.text, name))
+}
+
 impl Notebook {
+    pub fn follow_up(&self, question: &str) -> Option<&str> {
+        follow_up(&self.findings, question)
+    }
+    /// The name in a follow-up is only available while its supporting
+    /// finding is retained. Revalidate any outstanding cues on eviction.
+    pub(super) fn reconcile_cues(&mut self) {
+        for g in &mut self.gaps {
+            if let Some(title) = &g.triggered_by
+                && !self
+                    .sources
+                    .iter()
+                    .any(|d| d.title == *title && relevant(&self.findings, &g.question, d))
+            {
+                g.triggered_by = None;
+            }
+        }
+    }
     pub fn gaps(&self) -> &[Gap] {
         &self.gaps
     }
@@ -108,7 +145,7 @@ impl Notebook {
             return;
         };
         for g in &mut self.gaps {
-            if matches(&g.question, doc) {
+            if relevant(&self.findings, &g.question, doc) {
                 g.triggered_by = Some(title.to_owned())
             }
         }
@@ -142,6 +179,7 @@ impl Notebook {
     pub(crate) fn ask_once(&mut self) -> Option<String> {
         let q = self.question_to_ask()?.question.clone();
         self.gaps.iter_mut().find(|g| g.question == q)?.asked = true;
+        let q = self.follow_up(&q).unwrap_or(&q);
         Some(format!(
             "I’m still unsure about “{q}” What source or observation could I use to check it?"
         ))
@@ -258,7 +296,7 @@ impl Notebook {
                         self.sources.iter().any(|s| {
                             s.origin == Origin::Reference
                                 && s.title == *name
-                                && matches(&g.question, s)
+                                && relevant(&self.findings, &g.question, s)
                         })
                     })
             })

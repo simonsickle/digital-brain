@@ -100,3 +100,166 @@ fn a_rewording_may_confirm_the_same_span_but_never_promote_a_negation() {
         assert!(f.citations.iter().all(|c| c.answer.is_none()));
     }
 }
+
+#[test]
+#[ignore = "run scripts/reader.sh first and test in release mode"]
+fn a_named_lead_can_resolve_after_sleep_without_grading_the_initial_response() {
+    use brain::{
+        Aspect, Brain, Command, ConfidenceLevel as Level, confidence::Basis, cortex::Reflex,
+        research::Verdict,
+    };
+    let model = equipped();
+    let mut b = Brain::default();
+    let commands: Vec<Command> = include_str!("../scripts/curious-reader.jsonl")
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    let q = "Where was the designer of the copper barometer born?";
+    let follow = "Where was Maren Voss born?";
+    for (i, cmd) in commands.into_iter().enumerate() {
+        let out = b.execute(cmd, &model).unwrap();
+        b.notebook.validate().unwrap();
+        match i {
+            1 => {
+                let f = b.notebook.latest().unwrap();
+                assert_eq!(f.verdict, Verdict::Related);
+                assert_eq!(b.notebook.follow_up(q), Some(follow));
+                assert_eq!(b.assessment().unwrap().level, Level::Partial);
+                assert_eq!(b.assessment().unwrap().score, None);
+                assert_eq!(f.chain.as_ref().unwrap().name_citation, Some(0));
+                assert!(f.summary().contains(follow));
+                let mut bad = f.clone();
+                bad.verdict = Verdict::Supported;
+                assert!(bad.validate().is_err());
+            }
+            2 => assert!(out.self_report.unwrap().description.contains(follow)),
+            3 => {
+                let t = out.turn.unwrap();
+                assert_eq!(t.source, "curiosity");
+                assert!(t.reply.contains(follow));
+                assert_eq!(b.notebook.findings().len(), 1);
+            }
+            4 => {
+                assert!(b.memory.compactions > 0);
+                b = serde_json::from_str(&serde_json::to_string(&b).unwrap()).unwrap();
+            }
+            5 => assert_eq!(b.notebook.ready(), 0),
+            6 => {
+                assert_eq!(b.notebook.ready(), 1);
+                let mut forgotten = b.clone();
+                forgotten.notebook.forget("Instrument catalogue").unwrap();
+                assert_eq!(forgotten.notebook.ready(), 0);
+                assert_eq!(forgotten.notebook.follow_up(q), None);
+                assert!(
+                    !forgotten
+                        .self_report(Aspect::Curiosity, None)
+                        .description
+                        .contains("Maren Voss")
+                );
+                forgotten.notebook.validate().unwrap();
+            }
+            8 => {
+                let t = out.turn.unwrap();
+                assert_eq!(t.source, "research");
+                let f = b.notebook.latest().unwrap();
+                assert_eq!(f.verdict, Verdict::Supported);
+                assert_eq!(f.question, q);
+                assert_eq!(f.citations[0].answer.as_deref(), Some("Ghent"));
+                assert_eq!(f.citations[1].answer.as_deref(), Some("Maren Voss"));
+                assert_eq!(f.chain.as_ref().unwrap().name_citation, Some(1));
+                assert!(f.citations[0].recheck.is_some());
+                assert!(
+                    f.summary().contains("Ghent [1]") && f.summary().contains("Maren Voss [2]")
+                );
+                assert!(f.public_topic.is_none() && b.notebook.gaps().is_empty());
+                let estimate = b.assessment().unwrap();
+                assert_eq!(estimate.basis, Basis::TwoPassages);
+                assert!(!b.needs_check());
+                assert!(
+                    b.self_report(Aspect::Gaps, None)
+                        .gaps
+                        .iter()
+                        .all(|v| !v.contains(q))
+                );
+                assert!(f.citations.iter().all(|c| estimate.score < c.exact));
+                assert_eq!(
+                    b.self_model
+                        .latest
+                        .as_ref()
+                        .unwrap()
+                        .assessment
+                        .unwrap()
+                        .level,
+                    Level::Partial
+                );
+                assert_eq!(
+                    b.monitor
+                        .pending
+                        .as_ref()
+                        .unwrap()
+                        .finding
+                        .as_ref()
+                        .unwrap()
+                        .verdict,
+                    Verdict::Related
+                );
+                let mut fake = f.clone();
+                fake.chain.as_mut().unwrap().follow_up = Some("Where was Eva Voss born?".into());
+                assert!(fake.validate().is_err());
+                fake = f.clone();
+                fake.chain.as_mut().unwrap().name_citation = Some(70);
+                assert!(fake.validate().is_err());
+            }
+            _ => {}
+        }
+    }
+    b.execute(Command::Grade { correct: true }, &Reflex)
+        .unwrap();
+    assert_eq!(
+        b.self_model.recent[0].assessment.unwrap().level,
+        Level::Partial
+    );
+}
+
+#[test]
+#[ignore = "run scripts/reader.sh first and test in release mode"]
+fn the_reader_checks_both_relations_and_retains_disputes_at_either_step() {
+    use brain::research::Verdict;
+    let model = equipped();
+    let q = "Where was the designer of the copper barometer born?";
+    let first = "The copper barometer was designed by Maren Voss.";
+    let bio = "Maren Voss was born in Ghent in 1954.";
+    for (catalogue, person) in [
+        ("The copper barometer was not designed by Maren Voss.", bio),
+        (
+            first,
+            "Maren Voss is an engineer. Cora Voss was born in Ghent.",
+        ),
+        (first, "Maren Voss was not born in Ghent."),
+        (first, "Maren Voss died in Ghent."),
+        (first, "Cora Voss was born in Ghent."),
+    ] {
+        let mut b = brain::Brain::default();
+        b.notebook.read("Catalogue", catalogue).unwrap();
+        b.notebook.read("Biography", person).unwrap();
+        let f = research(&mut b, &model, q);
+        assert_ne!(f.verdict, Verdict::Supported, "{catalogue} {person}");
+    }
+    for (other, step) in [
+        ("The copper barometer was designed by Cora Hann.", 1),
+        ("Maren Voss was born in London in 1954.", 2),
+    ] {
+        let mut b = brain::Brain::default();
+        b.notebook.read("Catalogue", first).unwrap();
+        b.notebook.read("Biography", bio).unwrap();
+        b.notebook.read("Other", other).unwrap();
+        let f = research(&mut b, &model, q);
+        assert_eq!(f.verdict, Verdict::Conflict);
+        assert_eq!(f.chain.as_ref().unwrap().follow_up.is_some(), step == 2);
+        assert_eq!(f.citations.len(), step + 1);
+        assert_eq!(
+            b.assessment().unwrap().level,
+            brain::ConfidenceLevel::Conflicted
+        );
+    }
+}

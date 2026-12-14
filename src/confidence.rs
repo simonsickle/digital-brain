@@ -33,6 +33,7 @@ pub enum Basis {
     Review,
     Interpretation,
     Passage,
+    TwoPassages,
     Record,
     Verification,
     Grade,
@@ -90,12 +91,27 @@ impl Confidence {
                 Self::new(
                     ConfidenceLevel::Partial,
                     None,
-                    0.42 + 0.38 * lead,
+                    if f.chain.as_ref().is_some_and(|c| c.follow_up.is_some()) {
+                        0.92
+                    } else {
+                        0.42 + 0.38 * lead
+                    },
                     Basis::Lead,
                 )
             }
             Verdict::Supported => {
                 let estimate = f.citations.first().and_then(|c| c.exact).unwrap_or(0.8);
+                if let Some(other) = f
+                    .chain
+                    .as_ref()
+                    .and_then(|c| c.name_citation)
+                    .and_then(|i| f.citations.get(i))
+                    .and_then(|c| c.exact)
+                {
+                    // Charge both estimated reading errors without assuming
+                    // that two spans extracted by the same model are independent.
+                    return Self::candidate((estimate + other - 1.).max(0.), Basis::TwoPassages);
+                }
                 Self::candidate(estimate, Basis::Passage)
             }
         }
@@ -188,6 +204,9 @@ impl Confidence {
             Basis::Agreement => "The answers agreed. They could share a mistake.",
             Basis::Review => "I reviewed the answer without an independent check.",
             Basis::Interpretation => "The result depends on how I interpreted the question.",
+            Basis::TwoPassages => {
+                "I need both readings to hold. My estimate allows for an error in either passage."
+            }
             Basis::Passage => {
                 "My estimate concerns reading the passage. The source itself could be wrong."
             }

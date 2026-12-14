@@ -616,6 +616,11 @@ $('fill-example').onclick=()=>{
 const labelOrigin={europe_pmc:'Europe PMC',wikipedia:'Wikipedia',reference:'Library',observation:'Observation',gist:'Compressed memory'};
 function showEvidence(box,f){
  node(box,'p',f.question,'prompt');
+ if(f.chain){
+    const k=f.chain.name_citation, n=k==null?null:f.citations[k].answer;
+    node(box,'p','First · '+f.chain.first_question+(n?'  '+n+' ['+(k+1)+']':''),'note');
+    if(f.chain.follow_up)node(box,'p','Follow-up · '+f.chain.follow_up+(f.verdict==='supported'?'  '+f.citations[0].answer+' [1]':''),'note');
+ }
  node(box,'p',f.documents+(f.documents===1?' source considered · ':' sources considered · ')+f.citations.length+' quoted'+(f.public_topic?' · topic “'+f.public_topic+'”':''),'note');
  for(const msg of f.notes)node(box,'p',msg,'note');
  function excerpt(el,quote,hit){

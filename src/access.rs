@@ -564,7 +564,7 @@ impl Brain {
             x.tone().to_owned(),
             0.13 + 0.60 * intensity,
         ));
-        if self.monitor.unresolved {
+        if self.needs_check() {
             pool.push(Candidate::inner(
                 Origin::Conflict,
                 "the previous answer".into(),
@@ -726,7 +726,7 @@ impl Brain {
                         uncertainty.push("My success and my sense of control disagree.".into());
                     }
                 }
-                if self.monitor.unresolved {
+                if self.needs_check() {
                     uncertainty.push("The last answer needs checking.".into());
                 }
             }

@@ -167,6 +167,7 @@ impl Notebook {
                 .iter()
                 .any(|s| s.origin == Origin::Reference && s.title.eq_ignore_ascii_case(title))
         });
+        self.reconcile_cues();
         self.revision = self.revision.wrapping_add(1);
         self.open = None;
     }
@@ -379,6 +380,7 @@ impl Notebook {
             self.findings.remove(0);
         }
         self.findings.push((**f).clone());
+        self.reconcile_cues();
     }
     pub(crate) fn gap(&self) -> Option<String> {
         if let Some(goal) = self.goals.first() {
@@ -409,6 +411,7 @@ impl Notebook {
                 "The sources for “{}” differ. I need an independent check.",
                 f.question
             )),
+            Verdict::Related if self.follow_up(&f.question).is_some() => Some(f.summary()),
             Verdict::Related => Some(format!(
                 "I have related material for “{}” but no reliable answer yet.",
                 f.question

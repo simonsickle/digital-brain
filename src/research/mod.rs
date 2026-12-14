@@ -9,6 +9,8 @@ pub mod support;
 
 mod agenda;
 mod assess;
+mod chain;
+pub use chain::Chain;
 mod notebook;
 pub use agenda::{Gap, Reason};
 mod web;
@@ -119,6 +121,8 @@ pub struct Finding {
     pub verdict: Verdict,
     pub notes: Vec<String>,
     pub citations: Vec<Citation>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chain: Option<Chain>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub connections: Vec<paths::Connection>,
     #[serde(skip)]
@@ -140,12 +144,19 @@ impl Finding {
         if let Some(t) = &self.public_topic {
             Permission::new(t, Provider::Wikipedia)?;
         }
+        if let Some(c) = &self.chain {
+            c.validate(self)?;
+        }
         for connection in &self.connections {
             connection.validate(&self.citations)?;
         }
         for (i, s) in self.citations.iter().enumerate() {
             if let Some(recheck) = &s.recheck {
-                recheck.validate(&self.question, s)?;
+                let q = self
+                    .chain
+                    .as_ref()
+                    .map_or(self.question.as_str(), |c| c.question_for(i));
+                recheck.validate(q, s)?;
             }
             if s.indirect {
                 ensure!(
@@ -179,6 +190,11 @@ impl Finding {
         Ok(())
     }
     pub fn summary(&self) -> String {
+        if let Some(chain) = &self.chain
+            && let Some(text) = chain.summary(self)
+        {
+            return text;
+        }
         let Some(first) = self.citations.first() else {
             return "I couldn’t find evidence for that question. I need a relevant source or a more specific observation.".into();
         };

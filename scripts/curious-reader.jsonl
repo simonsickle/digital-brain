@@ -1,0 +1,10 @@
+{"op":"read","title":"Instrument catalogue","text":"The copper barometer was designed by Maren Voss."}
+{"op":"research","question":"Where was the designer of the copper barometer born?"}
+{"op":"self_report","aspect":"curiosity"}
+{"op":"think"}
+{"op":"advance","minutes":1500}
+{"op":"read","title":"School register","text":"Eva Voss was born in Prague in 1952."}
+{"op":"read","title":"Maren Voss (engineer)","text":"Maren Voss was born in Ghent in 1954."}
+{"op":"self_report","aspect":"curiosity"}
+{"op":"think"}
+{"op":"self_report","aspect":"confidence"}

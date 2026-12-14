@@ -173,9 +173,23 @@ pub(super) fn find(
     req: &Request,
     docs: &[Document],
     reader: Option<&Extractor>,
-    mut notes: Vec<String>,
+    notes: Vec<String>,
 ) -> Finding {
-    let q = &req.question;
+    if let Some(plan) = super::chain::Plan::parse(&req.question) {
+        return plan.read(req, docs, reader, notes);
+    }
+    direct(req, &req.question, docs, reader, notes).0
+}
+
+/// Return source positions along with the citations so a composite answer
+/// can rebuild its cross-references after sorting and de-duplication.
+pub(super) fn direct(
+    req: &Request,
+    q: &str,
+    docs: &[Document],
+    reader: Option<&Extractor>,
+    mut notes: Vec<String>,
+) -> (Finding, Vec<usize>) {
     let method = paths::strategy(q);
     let candidates = paths::select(q, docs, req.permission.is_some(), method);
     if method == paths::Method::Coverage && !candidates.is_empty() && notes.len() < 5 {
@@ -249,18 +263,22 @@ pub(super) fn find(
             "A source mentions another title. Check the relationship before relying on it.".into(),
         );
     }
-    Finding {
-        connections,
-        minute: req.minute,
-        question: q.to_owned(),
-        public_topic: req.public_topic().map(String::from),
-        documents: docs.len(),
-        verdict,
-        notes,
-        citations,
-        revision: req.revision,
-        background: req.background,
-    }
+    (
+        Finding {
+            chain: None,
+            connections,
+            minute: req.minute,
+            question: q.to_owned(),
+            public_topic: req.public_topic().map(String::from),
+            documents: docs.len(),
+            verdict,
+            notes,
+            citations,
+            revision: req.revision,
+            background: req.background,
+        },
+        order,
+    )
 }
 
 #[cfg(test)]

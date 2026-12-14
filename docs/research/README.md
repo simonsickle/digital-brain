@@ -4,6 +4,8 @@ The research question is which changes let this agent use information more accur
 
 [Confidence and curiosity](confidence.md) tests how an uncertain answer or a surprising correction can drive the next question.
 
+[A question that creates its own follow-up](two-questions.md) follows a partial answer across sleep and verifies two separate passages.
+
 [Following a reference](connections.md) measures when a mention in one source can help locate a second passage.
 
 [Exact operations](operations.md) demonstrates Unicode text tasks, Boolean evaluation, delimiter completion and navigation without inference.
