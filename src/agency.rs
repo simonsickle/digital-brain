@@ -177,6 +177,7 @@ impl Brain {
             None
         };
         let (Proposal { action, reply }, source, warning, audit) = if let Some(q) = &question {
+            let forecast = self.self_model.forecast(&q.text, true);
             let previous = Stimulus {
                 text: q.text.clone(),
                 ..Stimulus::default()
@@ -201,6 +202,8 @@ impl Brain {
             let audit =
                 self.monitor
                     .record_review(audit, q.minute, self.body.minute, &q.reply, &p.reply);
+            self.self_model
+                .begin(self.body.minute, &q.text, forecast, &audit);
             (p, source, warning, audit)
         } else if let Some(request) = &inquiry {
             context.allowed = vec![Action::Reflect];
@@ -335,6 +338,13 @@ impl Brain {
         self.learn(action, r);
         self.circuit
             .reinforce(action, self.agency.reward.dopamine_pulse);
+        self.self_model.choice = Some(crate::self_model::Choice::capture(
+            self.body.minute,
+            true,
+            action,
+            &decision,
+            Some(outcome.clone()),
+        ));
         self.agency.last_outcome = outcome;
         self.agency.cycles += 1;
         self.last_action = Some(action);

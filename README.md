@@ -47,6 +47,21 @@ With a model connected, **Live reactions** is on by default. The local policy co
 
 The browser measures a different path from a reflex. It includes HTTP, a forecast, layout and drawing. For latency-sensitive input use the newline-delimited stream interface.
 
+## Ask the brain about itself
+
+Try “Why did you do that?”, “How confident are you?”, “What have you learned?” and “What would change your mind?” in chat or the REPL. These read recorded state and preserve the current grade. The brain can compare its previous decision with the same scores after removing neural-link contributions. To inspect the forecast for a question before making an attempt, use `/know Where is Lima?`. A weak record in the relevant area can increase the thinking budget.
+
+```jsonl
+{"op":"know","question":"Where is Lima?"}
+{"op":"self_report","aspect":"choice"}
+{"op":"self_report","aspect":"confidence"}
+{"op":"self_report","aspect":"learning"}
+{"op":"self_report","aspect":"gaps"}
+{"op":"self_report","aspect":"intent"}
+```
+
+The same reports are available as `/self`, `/self choice`, `/self gaps` and the other aspect names. [How the self-model is tested](docs/research/self-model.md).
+
 ## Change a neural link
 
 Start `target/release/brain repl` or `bin/brain repl`. Enter these lines to test a change on the very same decision, discard it and let the brain grow connections from feedback.
@@ -84,6 +99,7 @@ $B run < scripts/reaching.jsonl
 $B run < scripts/proof.jsonl
 $B run < scripts/notes.jsonl
 $B run < scripts/discovery.jsonl
+$B run < scripts/self.jsonl
 $B wiring > wiring.json
 $B --wiring wiring.json bench --samples 100000
 ```

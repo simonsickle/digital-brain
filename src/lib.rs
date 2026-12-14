@@ -20,7 +20,9 @@ pub mod proof;
 pub mod reason;
 pub mod repl;
 pub mod research;
+pub mod self_model;
 pub mod semantics;
+pub use self_model::{Aspect, SelfModel, SelfReport};
 pub mod sensors;
 mod verification;
 pub use agency::*;
@@ -78,6 +80,8 @@ pub struct Brain {
     #[serde(default)]
     pub circuit: repl::Circuit,
     #[serde(default)]
+    pub self_model: SelfModel,
+    #[serde(default)]
     pub monitor: Monitor,
     #[serde(default)]
     pub embodiment: Embodiment,
@@ -117,6 +121,7 @@ impl Default for Brain {
         let mut b = Self {
             version: 1,
             circuit: Default::default(),
+            self_model: Default::default(),
             monitor: Monitor::default(),
             embodiment: Embodiment::default(),
             motor: Default::default(),
@@ -190,6 +195,13 @@ pub enum Command {
         observation: motor::Contact,
     },
     Report,
+    SelfReport {
+        #[serde(default)]
+        aspect: Aspect,
+    },
+    Know {
+        question: String,
+    },
     Source {
         text: String,
     },
@@ -259,11 +271,13 @@ impl Command {
             Self::Probe { .. }
                 | Self::Source { .. }
                 | Self::Report
+                | Self::Know { .. }
+                | Self::SelfReport { .. }
                 | Self::Status
                 | Self::Prove { .. }
                 | Self::Causal { .. }
                 | Self::Plan { .. }
-        ) || matches!(self,Self::Say{text} if Self::asks_for_report(text) || Self::source_question(text).is_some())
+        ) || matches!(self,Self::Say{text} if Aspect::detect(text).is_some() || Self::asks_for_report(text) || Self::source_question(text).is_some())
     }
     pub fn source_question(text: &str) -> Option<&str> {
         let line = text.trim().trim_end_matches('?');
@@ -304,6 +318,7 @@ impl Command {
 pub struct Outcome {
     pub turn: Option<Turn>,
     pub report: Option<Report>,
+    pub self_report: Option<SelfReport>,
     pub attribution: Option<Attribution>,
     pub reach: Option<motor::Reach>,
     pub movement: Option<motor::Movement>,
@@ -335,13 +350,23 @@ impl Brain {
         match command {
             Say { text } if Command::asks_for_report(&text) => out.report = Some(self.introspect()),
             Say { text } => {
-                if let Some(query) = Command::source_question(&text) {
+                if let Some(aspect) = Aspect::detect(&text) {
+                    out.self_report = Some(self.self_report(aspect, None));
+                } else if let Some(query) = Command::source_question(&text) {
                     out.attribution = Some(self.attribute(query)?);
                 } else {
                     out.turn = Some(self.perceive(Stimulus::parse(&text), cortex)?);
                 }
             }
             Report => out.report = Some(self.introspect()),
+            SelfReport { aspect } => out.self_report = Some(self.self_report(aspect, None)),
+            Know { question } => {
+                ensure!(
+                    !question.trim().is_empty() && question.chars().count() <= 1024,
+                    "expected a question of 1 to 1024 characters"
+                );
+                out.self_report = Some(self.self_report(Aspect::Confidence, Some(&question)));
+            }
             Reach { target, rig } => {
                 let (attempt, motion) = self.perform_reach(target, rig)?;
                 out.reach = Some(attempt);
@@ -449,6 +474,7 @@ impl Brain {
             }
             Grade { correct } => {
                 self.monitor.grade(correct)?;
+                self.self_model.grade(correct);
                 if correct
                     && let Some(review) = &self.monitor.review
                     && let Some(e) = self.memory.working.last_mut()
@@ -673,6 +699,7 @@ impl Brain {
             capacity,
             salience,
         );
+        let forecast = self.self_model.forecast(&s.text, false);
         let (proposal, source, warning, audit) = if let Some(answer) = self
             .investigate(&context)
             .or_else(|| self.story_input(&context))
@@ -686,9 +713,19 @@ impl Brain {
         } else {
             resolve(cortex, &context)
         };
-        let audit = Some(self.monitor.record(audit));
+        let audit = self.monitor.record(audit);
+        self.self_model
+            .begin(self.body.minute, &s.text, forecast, &audit);
+        let audit = Some(audit);
         self.monitor.answered_at = Some(self.body.minute);
         let Proposal { action, reply } = proposal;
+        self.self_model.choice = Some(self_model::Choice::capture(
+            self.body.minute,
+            false,
+            action,
+            &decision,
+            None,
+        ));
         self.circuit.select(action, decision.links.as_ref());
         self.remember_intention(action);
         if let Some(row) = self.perspective.impressions.last_mut()

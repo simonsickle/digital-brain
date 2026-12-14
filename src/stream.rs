@@ -25,6 +25,9 @@ fn parse(line: &str) -> Result<Command> {
     let cmd: Command = serde_json::from_str(line)?;
     Ok(match cmd {
         Command::Say { text } if Command::asks_for_report(&text) => Command::Report,
+        Command::Say { text } if brain::Aspect::detect(&text).is_some() => Command::SelfReport {
+            aspect: brain::Aspect::detect(&text).unwrap(),
+        },
         Command::Say { text } => match Command::source_question(&text) {
             Some(query) => Command::Source { text: query.into() },
             None => Command::Sense {
@@ -137,7 +140,7 @@ pub fn run(session: Session, llm: bool, idle_ms: Option<u64>) -> Result<()> {
             }
         } else {
             emit(
-                json!({"id":id,"phase":"state","minute":brain.body.minute,"stage":brain.body.stage,"transitions":out.transitions,"report":out.report,"plan":out.plan,"proof":out.proof,"probe":out.probe,"attribution":out.attribution,"reach":out.reach,"movement":out.movement,"causal":out.causal,"reading":out.reading,"study":brain.science.learner()}),
+                json!({"id":id,"phase":"state","minute":brain.body.minute,"stage":brain.body.stage,"transitions":out.transitions,"report":out.report,"self_report":out.self_report,"plan":out.plan,"proof":out.proof,"probe":out.probe,"attribution":out.attribution,"reach":out.reach,"movement":out.movement,"causal":out.causal,"reading":out.reading,"study":brain.science.learner()}),
             )?;
         }
     }

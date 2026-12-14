@@ -109,6 +109,7 @@ fn load(path: &Path) -> Result<Brain> {
     ensure!(b.version == 1, "unsupported state version");
     b.reader.validate()?;
     b.circuit.validate()?;
+    b.self_model.validate()?;
     b.science.validate()?;
     ensure!(
         b.body.minute < u64::MAX / 2
@@ -243,6 +244,9 @@ impl Session {
                 r.matches, r.description
             );
         }
+        if let Some(r) = out.self_report {
+            println!("  {}", r.description);
+        }
         if let Some(r) = out.report {
             println!("  [simulated report] {}", r.description);
             for note in r.uncertainty {
@@ -328,6 +332,16 @@ fn parse(line: &str) -> Result<Command> {
             stimulus: serde_json::from_str(arg)?,
         },
         "/report" => Command::Report,
+        "/self" => Command::SelfReport {
+            aspect: if arg.is_empty() {
+                brain::Aspect::Overview
+            } else {
+                serde_json::from_value(json!(arg))?
+            },
+        },
+        "/know" => Command::Know {
+            question: arg.into(),
+        },
         "/source" => Command::Source { text: arg.into() },
         "/reach" => {
             let (target, rig) = match arg.split_once(' ') {
@@ -506,7 +520,7 @@ fn main() -> Result<()> {
         }
         Mode::Chat => {
             println!(
-                "Cortex: {} · /time MIN · /light 0..1|auto · /goal TEXT · /grade correct|wrong · /reward -1..1 · /care eat|drink|soothe|rest · /sense JSON · /scene JSON · /attend CHANNEL|auto · /imagine TEXT · /plan JSON · /prove JSON · /vocab JSON · /teach JSON · /causal JSON · /study JSON · /result JSON · /end-study · /probe MASK · /source TEXT · /reach TARGET [JSON] · /predict TARGET · /contact JSON · /report · /think · /rollback · /status · /inspect · /quit",
+                "Cortex: {} · /time MIN · /light 0..1|auto · /goal TEXT · /grade correct|wrong · /reward -1..1 · /care eat|drink|soothe|rest · /sense JSON · /scene JSON · /attend CHANNEL|auto · /imagine TEXT · /plan JSON · /prove JSON · /vocab JSON · /teach JSON · /causal JSON · /study JSON · /result JSON · /end-study · /probe MASK · /source TEXT · /reach TARGET [JSON] · /predict TARGET · /contact JSON · /report · /self [choice|learning|confidence|gaps|intent] · /know QUESTION · /think · /rollback · /status · /inspect · /quit",
                 session.cortex.name()
             );
             session.show(Command::Status)?;

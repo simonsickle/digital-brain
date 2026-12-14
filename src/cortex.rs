@@ -122,6 +122,12 @@ impl Context {
             // include the environment's seed or hidden probabilities.
             signals["experiment"] = json!({"trials":study.completed(),"leading":study.leading(),"waiting":study.pending().is_some(),"model_conflict":study.contradicted(),"last_reading":study.last().map(|r|r.value)});
         }
+        if !orient && !s.text.trim().is_empty() {
+            let skill = b.self_model.forecast(&s.text, false);
+            if skill.examples > 0 {
+                signals["prior_skill"] = json!({"domain":skill.domain,"graded":skill.examples,"correct":skill.correct,"forecast_percent":pct(skill.probability),"needs_check":skill.weak()});
+            }
+        }
         if b.monitor.unresolved {
             signals["previous_answer_unresolved"] = json!(true);
         }

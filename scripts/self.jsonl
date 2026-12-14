@@ -1,0 +1,8 @@
+{"op":"know","question":"What is a moonbow?"}
+{"op":"say","text":"What is a moonbow?"}
+{"op":"grade","correct":false}
+{"op":"say","text":"How confident are you?"}
+{"op":"say","text":"What would change your mind?"}
+{"op":"think"}
+{"op":"say","text":"Why did you do that?"}
+{"op":"self_report","aspect":"learning"}

@@ -243,6 +243,7 @@ impl Live {
             }
             _ => return false,
         }
+        brain.self_model.delivered(&speech.audit);
         brain.monitor.pending.is_some()
     }
 }

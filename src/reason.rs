@@ -168,6 +168,7 @@ impl Effort {
             .split_whitespace()
             .filter(|w| w.contains(|c: char| c.is_ascii_digit()))
             .count();
+        let skill = b.self_model.forecast(&s.text, false);
         let difficulty = crate::clamp(
             0.0035 * text.chars().count() as f64
                 + 0.09 * demands as f64
@@ -176,6 +177,7 @@ impl Effort {
                 + 0.1 * b.attention.goal_match
                 + 0.15 * f64::from(action == Action::Create)
                 + f64::from(explicit)
+                + 0.36 * f64::from(skill.weak())
                 + 0.23 * b.monitor.recent_error
                 + 0.12 * f64::from(b.monitor.unresolved)
                 + 0.13 * f64::from(b.workspace.has(crate::Origin::Conflict))
