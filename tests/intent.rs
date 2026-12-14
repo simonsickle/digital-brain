@@ -46,8 +46,13 @@ fn uncertainty_about_the_question_can_drive_clarification_without_grading_an_ans
     let first = b.assessment().unwrap();
     assert_eq!(first.level, ConfidenceLevel::Unknown);
     assert_eq!(other.assessment(), Some(first));
+    assert!(b.experience.information_gap > other.experience.information_gap);
+    assert!(b.affect.interest > other.affect.interest);
+    assert!(b.memory.working[0].salience > other.memory.working[0].salience);
     assert!(!other.notebook.focus().unwrap().needs_detail());
     assert!(b.notebook.focus().unwrap().needs_detail());
+    assert_eq!(b.clarification_interest(), Some(0.93));
+    assert_eq!(other.clarification_interest(), None);
     assert_eq!(Signal::read(&b, true)[&Signal::Curiosity], 0.93);
     let question = b.self_report(Aspect::Curiosity, None).description;
     assert!(question.contains("season or episode"), "{question}");
@@ -62,9 +67,12 @@ fn uncertainty_about_the_question_can_drive_clarification_without_grading_an_ans
     assert_ne!(muted.think(&Reflex).unwrap().source, "curiosity");
     let turn = b.think(&Reflex).unwrap();
     assert_eq!(turn.source, "curiosity", "{turn:?}");
+    assert_eq!(turn.audit.as_ref().unwrap().route, "clarification");
+    assert_eq!(b.agency.last_outcome, "Asked what the speaker meant");
     assert!(turn.reply.contains(QUESTION) && turn.reply.contains("season or episode"));
     assert!(!turn.reply.contains("source or observation"));
     assert!(b.notebook.focus().unwrap().asked);
+    assert_eq!(b.clarification_interest(), None);
     assert_eq!(b.assessment(), Some(first));
     assert_eq!(b.self_model.latest.as_ref().unwrap().graded, None);
     assert_eq!(b.memory.working.len(), 1);
@@ -225,6 +233,27 @@ fn the_wording_model_can_flag_an_unspecified_release_without_an_llm() {
     assert_eq!(b.self_model.latest.as_ref().unwrap().ambiguity, Some(a));
     let report = b.self_report(Aspect::Confidence, None);
     assert!(report.description.contains("interpretations"));
+}
+
+#[test]
+fn a_link_can_use_ambiguity_without_making_an_answer_more_credible() {
+    use brain::{Action, repl::Link};
+    let mut b = heard(0.92);
+    let first = b.assessment();
+    b.circuit
+        .link(Link {
+            from: Signal::Ambiguity,
+            to: Action::Reflect,
+            weight: 0.25,
+            plastic: false,
+        })
+        .unwrap();
+    let traced = b.wiring.limbic.autonomous(&b).links.unwrap();
+    assert!((traced.bias(Action::Reflect) - 0.23).abs() < 1e-12);
+    assert_eq!(traced.signals[&Signal::Confidence], 0.);
+    assert_eq!(b.assessment(), first);
+    b.notebook.dismiss(QUESTION);
+    assert_eq!(Signal::read(&b, true)[&Signal::Ambiguity], 0.);
 }
 
 #[test]

@@ -57,6 +57,8 @@ Use plain text to talk, slash commands from [chat](../README.md#rust-interface) 
 
 For social experiments, try `:link concern connect 0.5 plastic`. The circuit also exposes `social_pain`, `shame`, `grief`, `yearning` and `agency`. Test changes against [the same initial state](research/social.md) with `:checkpoint` and `:restore`.
 
+For a [question with several possible meanings](research/intent.md), try `:link ambiguity reflect 0.3` and inspect `:why now`. The `ambiguity` signal estimates how likely a reader is to find multiple interpretations of the question in focus. It is zero when no such estimate is available. The `confidence` signal tracks the last answer's own score. The `curiosity` signal includes any additional interest in asking what the speaker meant. A link can influence a decision. It cannot change the assessment or supply evidence.
+
 A run is one reversible edit. It accepts 1–128 steps and 1–1440 minutes per step, up to 30 days total. The default spacing is one minute. Sleep and hard physical needs still apply. The elapsed time includes the final step. A current ranking uses present signals. The next full thought can change them before ranking.
 
 Replay changes no live clock, evidence, weights or history. It repeats already decoded measurements, including inputs from `/observe`. The starting snapshot supplies the wiring, memories, learned habits and adapter. The current circuit supplies its links and learning setting. Replaying with a connected model makes fresh inference requests and may produce different results. External calls cannot be undone.

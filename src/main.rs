@@ -276,6 +276,8 @@ impl Session {
             "assessment":visible.then(|| self.brain.assessment()).flatten(),
             "clarification_titles":self.brain.clarification_titles(),
             "focus_question":visible.then(|| self.brain.notebook.focus().map(|g| &g.question)).flatten(),
+            "focus_interest":visible.then(||self.brain.notebook.focus().map(|g|g.interest())).flatten(),
+            "clarification_interest":visible.then(||self.brain.clarification_interest()).flatten(),
             "search_history":visible.then(||self.brain.notebook.next_history()).flatten(),
             "resources":{"listener":self.brain.listener.is_some(),"reader":reader,"vision":self.brain.sight.encoder.is_some(),"web":web,"investigating":self.brain.notebook.pending(),"library":self.brain.notebook.library().map(|lib|lib.stats().entries)},
             "backend":self.cortex.name(),"plastic":self.brain.agency.plastic,
@@ -442,6 +444,12 @@ impl Session {
                     .filter(|r| r.flagged())
                 {
                     println!("  {}", risk.describe());
+                    if let Some(level) = self.brain.clarification_interest() {
+                        println!(
+                            "  Interest in clarifying the question · {:.0}%",
+                            100. * level
+                        );
+                    }
                 }
             }
             if autonomous {

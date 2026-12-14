@@ -489,6 +489,18 @@ impl Brain {
         }
         self.self_model.latest.as_ref()?.current()
     }
+    /// Additional interest in clarifying the last question. The original
+    /// answer, its assessment and the grade target stay untouched.
+    pub fn clarification_interest(&self) -> Option<f64> {
+        let a = self.self_model.latest.as_ref()?;
+        let g = self
+            .notebook
+            .gaps()
+            .iter()
+            .find(|g| g.question.eq_ignore_ascii_case(a.question.trim()))?;
+        let interest = g.interest();
+        (g.needs_detail() && interest > self.assessment()?.curiosity).then_some(interest)
+    }
     fn curiosity(&self) -> String {
         if let Some(view) = self.sight.current()
             && view.recognition.confidence.score.is_none_or(|p| p < 0.85)
@@ -641,6 +653,12 @@ impl Brain {
             if let Some(risk) = a.ambiguity {
                 s.push_str(&risk.describe());
                 s.push(' ');
+                if let Some(level) = self.clarification_interest() {
+                    s.push_str(&format!(
+                        "Clarifying the question raises my interest to {}. ",
+                        crate::confidence::percentage(level)
+                    ));
+                }
             }
             if self.later_finding().is_some() {
                 s.push_str("This assessment comes from a later source check. ");

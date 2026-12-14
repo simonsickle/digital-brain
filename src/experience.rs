@@ -134,16 +134,21 @@ impl Brain {
         let open_view = a.forecast.domain == crate::self_model::Domain::Vision
             && j.basis == crate::confidence::Basis::Appearance
             && self.sight.current().is_some();
-        if !open_view
-            && !self
-                .notebook
-                .gaps()
-                .iter()
-                .any(|g| g.question.eq_ignore_ascii_case(a.question.trim()))
+        let interest = if open_view {
+            j.curiosity
+        } else if let Some(g) = self
+            .notebook
+            .gaps()
+            .iter()
+            .find(|g| g.question.eq_ignore_ascii_case(a.question.trim()))
         {
+            // A missing detail can make even an unanswered question
+            // salient. This must not change the original answer score.
+            g.interest()
+        } else {
             return;
-        }
-        let intensity = self.encoding_interest(j.curiosity);
+        };
+        let intensity = self.encoding_interest(interest);
         let Some(e) = self.memory.working.last_mut() else {
             return;
         };

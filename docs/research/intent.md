@@ -21,6 +21,10 @@ You can also restate the question, for example `I meant, When did the harbor ser
 
 The program can ask once about an unresolved, ungraded question. An urgent need, a more useful local search or a competing action can take precedence. A real collision between two article names has its own [title selection](archive.md). Only an actual lookup can offer specific article choices. Ambiguity by itself has no effect on the confidence assigned to an answer, the reward signal from a grade or the size of a language model's prompt.
 
+### How it changes interest
+
+The last answer keeps its own curiosity signal. A useful clarification can separately raise interest in the question to the estimated probability of ambiguity. The larger signal wins. That increases the chance of reflecting on the question. It can also increase the salience of the original memory and the agent’s simulated feeling of interest. The additional drive to ask is spent after one request. It cannot add a positive grade, invent an observation or strengthen the original answer.
+
 ## Measurement
 
 We used [AmbigNQ light](https://nlp.cs.washington.edu/ambigqa/) from Min, Michael, Hajishirzi and Zettlemoyer, [*AmbigQA: Answering Ambiguous Open-domain Questions*](https://arxiv.org/abs/2004.10645), 2020. The original data and annotations are [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). We transform each question's annotation types into a fraction and report aggregate measurements. No questions, answers or rewrites from the dataset are bundled with the fit.

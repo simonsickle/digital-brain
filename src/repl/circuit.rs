@@ -38,6 +38,7 @@ pub enum Signal {
     GoalMatch,
     Confidence,
     Curiosity,
+    Ambiguity,
     Internal,
     External,
 }
@@ -51,6 +52,7 @@ impl Signal {
         let a = &brain.affect;
         let b = &brain.body;
         let c = &brain.chemistry;
+        let focus = brain.notebook.focus();
         [
             (Fear, a.fear),
             (Anger, a.anger),
@@ -82,7 +84,18 @@ impl Signal {
                 Confidence,
                 brain.assessment().and_then(|j| j.score).unwrap_or_default(),
             ),
-            (Curiosity, brain.notebook.curiosity()),
+            (
+                Curiosity,
+                focus
+                    .filter(|g| g.assessment.is_some())
+                    .map_or(0., |g| g.interest()),
+            ),
+            (
+                Ambiguity,
+                focus
+                    .and_then(|g| g.ambiguity)
+                    .map_or(0., |v| v.probability),
+            ),
             (Internal, f64::from(internal)),
             (External, f64::from(!internal)),
         ]

@@ -289,6 +289,20 @@ impl Proposal {
                 reply: event.reply().into(),
             };
         }
+        if matches!(
+            c.preferred,
+            Action::Explore | Action::Respond | Action::Reflect
+        ) && c.input.trim_end().ends_with('?')
+            && crate::self_model::Domain::of(&c.input) == crate::self_model::Domain::Knowledge
+        {
+            return Self {
+                action: c.preferred,
+                reply: format!(
+                    "I don’t yet have an answer to “{}”",
+                    clip(c.input.trim(), 240)
+                ),
+            };
+        }
         let reply = match c.preferred {
             Action::Mourn => "I want to take a moment with that memory.",
             Action::Repair => "That came out awkwardly. Let me try again.",

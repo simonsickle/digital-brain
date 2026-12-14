@@ -275,10 +275,21 @@ impl Brain {
             )
         } else if decision.preferred == Action::Reflect
             && self.wiring.limbic.curiosity_gain > 0.
-            && let Some(reply) = self.notebook.ask_once(self.body.minute)
+            && let Some((reply, clarify)) = self.notebook.ask_once(self.body.minute)
         {
             context.allowed = vec![Action::Reflect];
             context.input = "Request information about an unresolved question.".into();
+            let (route, reason) = if clarify {
+                (
+                    "clarification",
+                    "Asked which interpretation was intended. No evidence was added.",
+                )
+            } else {
+                (
+                    "curiosity",
+                    "Asked once. The original answer is still awaiting evidence.",
+                )
+            };
             (
                 Proposal {
                     action: Action::Reflect,
@@ -286,8 +297,7 @@ impl Brain {
                 },
                 "curiosity".into(),
                 None,
-                crate::Audit::new("curiosity", crate::Evidence::Insufficient, 0)
-                    .checked("Asked once. The original answer is still awaiting evidence."),
+                crate::Audit::new(route, crate::Evidence::Insufficient, 0).checked(reason),
             )
         } else if let Some(e) = &experiment {
             context.allowed = vec![Action::Explore];
@@ -367,7 +377,11 @@ impl Brain {
             }
             Action::Reflect if source == "curiosity" => {
                 self.attention.reflections += 1;
-                "Requested evidence for a tentative answer".into()
+                if audit.route == "clarification" {
+                    "Asked what the speaker meant".into()
+                } else {
+                    "Requested evidence for a tentative answer".into()
+                }
             }
             Action::Reflect if inquiry.is_some() => {
                 self.attention.reflections += 1;

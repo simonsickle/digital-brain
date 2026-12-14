@@ -300,7 +300,7 @@ impl Notebook {
         }
         self.best(Gap::can_ask)
     }
-    pub(crate) fn ask_once(&mut self, minute: u64) -> Option<String> {
+    pub(crate) fn ask_once(&mut self, minute: u64) -> Option<(String, bool)> {
         let g = self.question_to_ask()?;
         let detail = g.needs_detail();
         let q = g.question.clone();
@@ -309,11 +309,14 @@ impl Notebook {
         g.asked = true;
         if clarify {
             g.detail_requested = Some(minute);
-            return Some(super::intent::ask(&q));
+            return Some((super::intent::ask(&q), true));
         }
         let q = self.follow_up(&q).unwrap_or(&q);
-        Some(format!(
-            "I’m still unsure about “{q}” What source or observation could I use to check it?"
+        Some((
+            format!(
+                "I’m still unsure about “{q}” What source or observation could I use to check it?"
+            ),
+            false,
         ))
     }
     pub fn focus(&self) -> Option<&Gap> {

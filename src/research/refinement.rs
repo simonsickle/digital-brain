@@ -80,31 +80,57 @@ fn numbered(original: &str, reply: &str) -> Option<String> {
     let range = part.get(0)?.range();
     let prefix = &original[..range.start];
     let tail = &original[range.end..];
-    // Avoid silently replacing or appending to a supplied number.
-    if !tail.is_empty() && !tail.starts_with([' ', '?', ','])
-        || tail.trim_start().starts_with(char::is_numeric)
-        || words(tail).next().is_some_and(|t| {
-            matches!(
-                t.as_str(),
-                "one"
-                    | "two"
-                    | "three"
-                    | "four"
-                    | "five"
-                    | "six"
-                    | "seven"
-                    | "eight"
-                    | "nine"
-                    | "ten"
-                    | "number"
+    // Only fill a plain slot in a familiar construction. Trying to list
+    // every way of writing an ordinal or a title loses information.
+    if !prefix.ends_with(' ')
+        || !matches!(
+            words(prefix).last().as_deref(),
+            Some(
+                "does"
+                    | "do"
+                    | "did"
+                    | "will"
+                    | "would"
+                    | "is"
+                    | "was"
+                    | "has"
+                    | "had"
+                    | "watch"
+                    | "see"
+                    | "find"
+                    | "stream"
+                    | "in"
+                    | "on"
+                    | "for"
+                    | "of"
+                    | "from"
+                    | "during"
             )
-        })
-        || words(prefix).last().is_some_and(|t| {
-            matches!(
-                t.as_str(),
-                "first" | "second" | "third" | "fourth" | "fifth" | "final"
-            ) || t.chars().any(char::is_numeric)
-        })
+        )
+        || !matches!(tail.trim(), "" | "?")
+            && (!tail.starts_with(' ')
+                || !matches!(
+                    tail.trim_start()
+                        .split([' ', '?', ','])
+                        .next()?
+                        .to_ascii_lowercase()
+                        .as_str(),
+                    "of" | "come"
+                        | "start"
+                        | "end"
+                        | "begin"
+                        | "air"
+                        | "out"
+                        | "on"
+                        | "in"
+                        | "available"
+                        | "released"
+                        | "premiere"
+                        | "be"
+                        | "from"
+                        | "about"
+                        | "for"
+                ))
     {
         return None;
     }
@@ -159,6 +185,11 @@ fn details_cannot_change_a_number_already_present() {
     }
     for q in [
         "When was the first season of the show?",
+        "When was the sixth season of the show?",
+        "When was season eleven of the show?",
+        "When was season VII of the show?",
+        "When was the season finale of the show?",
+        "What season of the show was the finale?",
         "Which season succeeded season 5?",
         "Where can I find season 2 of the show?",
     ] {
