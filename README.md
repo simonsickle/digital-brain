@@ -64,6 +64,7 @@ $B run < scripts/beliefs.jsonl
 $B run < scripts/reaching.jsonl
 $B run < scripts/proof.jsonl
 $B run < scripts/notes.jsonl
+$B run < scripts/discovery.jsonl
 $B wiring > wiring.json
 $B --wiring wiring.json bench --samples 100000
 ```
@@ -149,6 +150,29 @@ Notes: @Iris is #rested. #alert talek #rested. Is Iris alert?
 ```
 
 In a fresh brain the initial reading leaves the question unresolved. After teaching and resubmitting, the answer is yes. A lesson changes a bounded set of word weights across problems. A grade or reward never trains this reader. Already accepted premises remain stable. To reuse unmarked symbols, set a saved vocabulary with `/vocab {"names":["Iris"],"properties":["alert","rested"]}`. Inline symbols replace the vocabulary for that turn only. See [the JSON commands](scripts/notes.jsonl) and [paraphrase experiments](docs/research/README.md#interpreting-paraphrased-rules).
+
+## Causal discovery
+
+In the lab open **Discover what controls the light**, choose the hidden switch, then **Start study**. The learner gets a list of possible explanations and a fixed menu of virtual tests. Each time it chooses to explore, it selects the test with the largest expected reduction in uncertainty. Only a reading changes its beliefs. Try **Observation or intervention?** to see why observing a weather signal and forcing it can give different predictions.
+
+Run the complete demonstration with `brain run < scripts/discovery.jsonl`. For a custom model, use `/causal` with the object inside `case`, or submit a JSON line.
+
+```json
+{"op":"causal","case":{"model":{"nodes":[{"name":"front","p":[0.5]},{"name":"wind","parents":["front"],"p":[0.1,0.9]},{"name":"rain","parents":["front"],"p":[0.1,0.9]}]},"query":{"target":"rain","observed":{"wind":true},"set":{"wind":false}},"contrast":"wind"}}
+```
+
+Each node has a table of probabilities of being true. List parents in binary order, with the first parent as the most significant bit. For two parents, the rows are 00, 01, 10 and 11. The input node order is arbitrary. The network must be acyclic and contain at most ten nodes. The four answers in this example have different meanings.
+
+| Output | Meaning | Probability of rain |
+|---|---|---:|
+| `prior` | All cases | 50% |
+| `observed` | Cases with wind | 82% |
+| `intervened` | Set wind off across the population | 50% |
+| `counterfactual` | Set wind off in the originally windy cases | 82% |
+
+The model assumes one independent, uniformly distributed latent number per node, reused across worlds. Other structural assumptions can produce different counterfactuals from identical observational data. Impossible evidence gives null conditional estimates. The optional `contrast` compares setting a treatment on versus off, independent of the query's evidence. Specify a `mediators` list for additional direct and indirect effects.
+
+Use `/study` with a design as in [the example](scripts/discovery.jsonl). The optional `world` is a virtual simulator. Omit it for manual observations. A `/think` action can reserve a trial. Reply once with `/result {"serial":1,"value":true}`, using the actual serial. End a study with `/end-study`. JSON commands are `study`, `think`, `trial_result` and `end_study`. A study has 2–16 hypotheses, 1–16 tests, and 1–4,096 independent measurements. Each test either observes a subpopulation or forces variables. A manual result is credited to exploration even if other actions intervened. See [methods and results](docs/research/README.md#learning-through-intervention).
 
 ## Predicting a movement
 

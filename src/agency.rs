@@ -171,6 +171,11 @@ impl Brain {
             } else {
                 None
             };
+        let experiment = if decision.preferred == Action::Explore {
+            self.science.try_study()
+        } else {
+            None
+        };
         let (Proposal { action, reply }, source, warning, audit) = if let Some(q) = &question {
             let previous = Stimulus {
                 text: q.text.clone(),
@@ -233,6 +238,19 @@ impl Brain {
                     "Compared first-person observations in the story. No character was informed.",
                 ),
             )
+        } else if let Some(e) = &experiment {
+            context.allowed = vec![Action::Explore];
+            context.input = "Choose a virtual experiment from the active study.".into();
+            (
+                Proposal {
+                    action: Action::Explore,
+                    reply: e.text.clone(),
+                },
+                "experiment".into(),
+                None,
+                crate::Audit::new("experiment", crate::Evidence::Unchecked, 0)
+                    .checked(e.note.clone()),
+            )
         } else {
             crate::resolve(cortex, &context)
         };
@@ -257,6 +275,10 @@ impl Brain {
             Action::Mourn => "Made time to remember a loss".into(),
             Action::Propagate => "Passed a work and learned values to a virtual descendant".into(),
             Action::Repair => "Attempted social repair".into(),
+            Action::Explore if let Some(ref study) = experiment => {
+                r.novelty = study.novelty;
+                study.text.clone()
+            }
             Action::Explore => {
                 let (event, value, novelty) = self.agency.explore();
                 r.external = value;

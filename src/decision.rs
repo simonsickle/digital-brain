@@ -294,7 +294,10 @@ impl LimbicModel {
                 v + if internal {
                     match k {
                         Respond => -10.,
-                        Explore => 0.34 / (1. + 0.015 * brain.agency.cycles as f64),
+                        Explore => {
+                            0.34 / (1. + 0.015 * brain.agency.cycles as f64)
+                                + self.curiosity_gain * brain.science.curiosity()
+                        }
                         Reflect
                             if brain.to_review().is_some()
                                 || brain.inquiry().is_some()

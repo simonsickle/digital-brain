@@ -6,6 +6,7 @@ pub use embodiment::*;
 mod access;
 pub use access::*;
 pub mod belief;
+pub mod causal;
 pub mod deduction;
 pub mod exact;
 mod investigation;
@@ -89,6 +90,8 @@ pub struct Brain {
     #[serde(default)]
     pub reader: semantics::Reader,
     #[serde(default)]
+    pub science: causal::experiment::Lab,
+    #[serde(default)]
     pub experience: Experience,
     #[serde(default)]
     pub agency: Agency,
@@ -117,6 +120,7 @@ impl Default for Brain {
             story: Default::default(),
             investigation: None,
             reader: Default::default(),
+            science: Default::default(),
             experience: Experience::default(),
             agency: Agency::default(),
             body: Body::default(),
@@ -197,6 +201,21 @@ pub enum Command {
         sentence: String,
         consequence: String,
     },
+    Causal {
+        case: Box<causal::Case>,
+    },
+    Study {
+        design: Box<causal::experiment::Design>,
+        #[serde(default)]
+        world: Option<Box<causal::Model>>,
+        #[serde(default)]
+        seed: u64,
+    },
+    TrialResult {
+        serial: u64,
+        value: bool,
+    },
+    EndStudy,
     Prove {
         theory: String,
         query: String,
@@ -237,6 +256,7 @@ impl Command {
                 | Self::Report
                 | Self::Status
                 | Self::Prove { .. }
+                | Self::Causal { .. }
                 | Self::Plan { .. }
         ) || matches!(self,Self::Say{text} if Self::asks_for_report(text) || Self::source_question(text).is_some())
     }
@@ -284,6 +304,8 @@ pub struct Outcome {
     pub movement: Option<motor::Movement>,
     pub plan: Option<planning::Plan>,
     pub proof: Option<proof::Report>,
+    pub causal: Option<causal::Analysis>,
+    pub reading: Option<causal::experiment::Reading>,
     pub probe: Option<Vec<probes::Arm>>,
     pub transitions: Vec<Transition>,
 }
@@ -338,6 +360,34 @@ impl Brain {
             } => {
                 ensure!(self.body.stage == Stage::Awake, "asleep");
                 self.reader.teach(&sentence, &consequence)?;
+            }
+            Causal { case } => {
+                ensure!(self.body.stage == Stage::Awake, "asleep");
+                out.causal = Some(case.run()?);
+            }
+            Study {
+                design,
+                world,
+                seed,
+            } => {
+                ensure!(self.body.stage == Stage::Awake, "asleep");
+                self.science.start(*design, world.as_deref(), seed)?;
+            }
+            EndStudy => self.science.clear(),
+            TrialResult { serial, value } => {
+                ensure!(self.body.stage == Stage::Awake, "asleep");
+                let r = self.science.observe(serial, value)?;
+                if let Some(bits) = r.learned_bits {
+                    self.learn(
+                        Action::Explore,
+                        Reward {
+                            novelty: causal::experiment::reward(bits),
+                            ..Default::default()
+                        },
+                    );
+                }
+                out.reading = Some(r);
+                out.transitions = self.advance(1);
             }
             Prove {
                 theory,

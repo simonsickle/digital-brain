@@ -117,6 +117,11 @@ impl Context {
         if !orient && let Some(m) = b.motor.recent(body.minute) {
             signals["movement"] = json!({"sight_touch_agreement":pct(m.common_cause),"control":pct(m.control),"goal_match":pct(m.goal_match),"position":pct(m.estimate),"target":pct(m.reach.target),"change_estimate":pct(b.motor.recent_change)});
         }
+        if !orient && let Some(study) = b.science.learner() {
+            // Expose only the agent's belief and observed result. Never
+            // include the environment's seed or hidden probabilities.
+            signals["experiment"] = json!({"trials":study.completed(),"leading":study.leading(),"waiting":study.pending().is_some(),"model_conflict":study.contradicted(),"last_reading":study.last().map(|r|r.value)});
+        }
         if b.monitor.unresolved {
             signals["previous_answer_unresolved"] = json!(true);
         }
@@ -354,6 +359,7 @@ impl Chat {
                         | "previous_answer_unresolved"
                         | "source_uncertain"
                         | "movement"
+                        | "experiment"
                         | "perspective"
                         | "sensation"
                         | "focus"

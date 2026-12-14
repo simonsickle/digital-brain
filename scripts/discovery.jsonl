@@ -1,0 +1,13 @@
+{"op":"causal","case":{"model":{"nodes":[{"name":"front","p":[0.5]},{"name":"wind","parents":["front"],"p":[0.1,0.9]},{"name":"rain","parents":["front"],"p":[0.1,0.9]}]},"query":{"target":"rain","observed":{"wind":true},"set":{"wind":false}},"contrast":"wind"}}
+{"op":"study","design":{"hypotheses":[{"label":"A","model":{"nodes":[{"name":"switches","p":[0.5]},{"name":"A","parents":["switches"],"p":[0,1]},{"name":"B","parents":["switches"],"p":[0,1]},{"name":"C","parents":["switches"],"p":[0,1]},{"name":"light","parents":["A"],"p":[0.1,0.9]}]}},{"label":"B","model":{"nodes":[{"name":"switches","p":[0.5]},{"name":"A","parents":["switches"],"p":[0,1]},{"name":"B","parents":["switches"],"p":[0,1]},{"name":"C","parents":["switches"],"p":[0,1]},{"name":"light","parents":["B"],"p":[0.1,0.9]}]}},{"label":"C","model":{"nodes":[{"name":"switches","p":[0.5]},{"name":"A","parents":["switches"],"p":[0,1]},{"name":"B","parents":["switches"],"p":[0,1]},{"name":"C","parents":["switches"],"p":[0,1]},{"name":"light","parents":["C"],"p":[0.1,0.9]}]}}],"tests":[{"target":"light"},{"target":"light","set":{"A":true,"B":false,"C":false}},{"target":"light","set":{"A":false,"B":true,"C":false}},{"target":"light","set":{"A":false,"B":false,"C":true}}],"budget":10},"world":{"nodes":[{"name":"switches","p":[0.5]},{"name":"A","parents":["switches"],"p":[0,1]},{"name":"B","parents":["switches"],"p":[0,1]},{"name":"C","parents":["switches"],"p":[0,1]},{"name":"light","parents":["B"],"p":[0.1,0.9]}]},"seed":235}
+{"op":"think"}
+{"op":"think"}
+{"op":"think"}
+{"op":"think"}
+{"op":"think"}
+{"op":"think"}
+{"op":"think"}
+{"op":"think"}
+{"op":"think"}
+{"op":"think"}
+{"op":"end_study"}

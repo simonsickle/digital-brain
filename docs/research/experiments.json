@@ -1,0 +1,248 @@
+{
+  "0.00": {
+    "cycle": {
+      "3": {
+        "n": 512,
+        "correct": 512,
+        "brier": 0.0,
+        "measurements": 1536
+      },
+      "6": {
+        "n": 512,
+        "correct": 512,
+        "brier": 0.0,
+        "measurements": 3072
+      },
+      "12": {
+        "n": 512,
+        "correct": 512,
+        "brier": 0.0,
+        "measurements": 6144
+      }
+    },
+    "information": {
+      "3": {
+        "n": 512,
+        "correct": 512,
+        "brier": 0.0,
+        "measurements": 1536
+      },
+      "6": {
+        "n": 512,
+        "correct": 512,
+        "brier": 0.0,
+        "measurements": 1536
+      },
+      "12": {
+        "n": 512,
+        "correct": 512,
+        "brier": 0.0,
+        "measurements": 1536
+      }
+    },
+    "passive": {
+      "3": {
+        "n": 512,
+        "correct": 64,
+        "brier": 0.875,
+        "measurements": 1536
+      },
+      "6": {
+        "n": 512,
+        "correct": 64,
+        "brier": 0.875,
+        "measurements": 3072
+      },
+      "12": {
+        "n": 512,
+        "correct": 64,
+        "brier": 0.875,
+        "measurements": 6144
+      }
+    },
+    "random": {
+      "3": {
+        "n": 512,
+        "correct": 378,
+        "brier": 0.2548828124999997,
+        "measurements": 1536
+      },
+      "6": {
+        "n": 512,
+        "correct": 500,
+        "brier": 0.019531250000000007,
+        "measurements": 3072
+      },
+      "12": {
+        "n": 512,
+        "correct": 512,
+        "brier": 0.0,
+        "measurements": 6144
+      }
+    }
+  },
+  "0.15": {
+    "cycle": {
+      "3": {
+        "n": 512,
+        "correct": 311,
+        "brier": 0.5932670624999999,
+        "measurements": 1536
+      },
+      "6": {
+        "n": 512,
+        "correct": 322,
+        "brier": 0.4171311104509731,
+        "measurements": 3072
+      },
+      "12": {
+        "n": 512,
+        "correct": 437,
+        "brier": 0.1639762203289467,
+        "measurements": 6144
+      }
+    },
+    "information": {
+      "3": {
+        "n": 512,
+        "correct": 311,
+        "brier": 0.5932670624999999,
+        "measurements": 1536
+      },
+      "6": {
+        "n": 512,
+        "correct": 407,
+        "brier": 0.31482334277842566,
+        "measurements": 3072
+      },
+      "12": {
+        "n": 512,
+        "correct": 486,
+        "brier": 0.06762964883806333,
+        "measurements": 6144
+      }
+    },
+    "passive": {
+      "3": {
+        "n": 512,
+        "correct": 64,
+        "brier": 0.875,
+        "measurements": 1536
+      },
+      "6": {
+        "n": 512,
+        "correct": 64,
+        "brier": 0.875,
+        "measurements": 3072
+      },
+      "12": {
+        "n": 512,
+        "correct": 64,
+        "brier": 0.875,
+        "measurements": 6144
+      }
+    },
+    "random": {
+      "3": {
+        "n": 512,
+        "correct": 256,
+        "brier": 0.6295656129009304,
+        "measurements": 1536
+      },
+      "6": {
+        "n": 512,
+        "correct": 369,
+        "brier": 0.37106037697858396,
+        "measurements": 3072
+      },
+      "12": {
+        "n": 512,
+        "correct": 462,
+        "brier": 0.146219624669504,
+        "measurements": 6144
+      }
+    }
+  },
+  "0.30": {
+    "cycle": {
+      "3": {
+        "n": 512,
+        "correct": 175,
+        "brier": 0.8017213750000007,
+        "measurements": 1536
+      },
+      "6": {
+        "n": 512,
+        "correct": 181,
+        "brier": 0.7441273992929595,
+        "measurements": 3072
+      },
+      "12": {
+        "n": 512,
+        "correct": 235,
+        "brier": 0.6314496108616211,
+        "measurements": 6144
+      }
+    },
+    "information": {
+      "3": {
+        "n": 512,
+        "correct": 175,
+        "brier": 0.8017213750000007,
+        "measurements": 1536
+      },
+      "6": {
+        "n": 512,
+        "correct": 226,
+        "brier": 0.7162195264477477,
+        "measurements": 3072
+      },
+      "12": {
+        "n": 512,
+        "correct": 285,
+        "brier": 0.5501152148637759,
+        "measurements": 6144
+      }
+    },
+    "passive": {
+      "3": {
+        "n": 512,
+        "correct": 64,
+        "brier": 0.875,
+        "measurements": 1536
+      },
+      "6": {
+        "n": 512,
+        "correct": 64,
+        "brier": 0.875,
+        "measurements": 3072
+      },
+      "12": {
+        "n": 512,
+        "correct": 64,
+        "brier": 0.875,
+        "measurements": 6144
+      }
+    },
+    "random": {
+      "3": {
+        "n": 512,
+        "correct": 144,
+        "brier": 0.8086684439481924,
+        "measurements": 1536
+      },
+      "6": {
+        "n": 512,
+        "correct": 204,
+        "brier": 0.7428820960053677,
+        "measurements": 3072
+      },
+      "12": {
+        "n": 512,
+        "correct": 265,
+        "brier": 0.6045331231744393,
+        "measurements": 6144
+      }
+    }
+  }
+}

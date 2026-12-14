@@ -183,6 +183,17 @@ footer{padding:20px 0 30px;color:var(--muted);font-size:12px}
 <form id="lesson"><input required id="expression" value="#warm talek #sunny" maxlength="240" aria-label="New expression"><input required id="consequent" value="warm" maxlength="32" aria-label="Conclusion"><button>Teach</button></form>
 <p class="note" id="lesson-result" aria-live="polite"></p>
 </details>
+<details id="experiment"><summary>Discover what controls the light</summary>
+<p class="note">Three switches move together. Watching them does not reveal which switch controls the light. Choose the hidden cause, then let the brain test its own hypotheses. Readings are wrong 10% of the time.</p>
+<div class="row"><label for="true-switch">Hidden cause</label><select id="true-switch"><option>A</option><option selected>B</option><option>C</option></select>
+<button id="set-study">Start study</button></div>
+<div id="predictions"></div>
+<div class="controls"><button class="primary" id="run-trial">Think</button><button id="end-study">End study</button></div>
+<p class="note" id="trial-info" aria-live="polite"></p>
+<details><summary>Observation or intervention?</summary>
+<p class="note">A weather front makes wind and rain more likely. Does setting wind to false in the model make rain less likely?</p>
+<button id="rain">Compare predictions</button><p class="note" id="weather"></p>
+</details></details>
 <details id="views"><summary>Who knows what?</summary>
 <p class="note">Mara and Leon see a key in a bowl. Leon moves it to a desk. Start a new story by choosing whether Mara sees the move.</p>
 <div class="controls"><button data-witness="yes">Mara stays</button><button data-witness="no">Mara leaves</button></div>
@@ -365,6 +376,39 @@ $('rig').onchange();
 $('aim').oninput=()=>put('target',signed(+$('aim').value));
 $('mirror').onclick=()=>{$('aim').value=-$('aim').value;$('aim').oninput()};
 $('reach').onclick=()=>send({op:'reach',target:+$('aim').value,rig:rigs[$('rig').value][0]});
+function renderExperiment(b){
+ const study=b.science.learner;
+ put('predictions','');
+ if(!study){put('trial-info','No study in progress. Each trial costs one action.');return}
+ const wrap=$('predictions');
+ for(let i=0;i<study.labels.length;i++){
+    const line=node(wrap,'div','','row');
+    node(line,'span',study.labels[i]);node(line,'strong',percentage(study.posterior[i]));
+    const bar=node(wrap,'progress','');bar.value=study.posterior[i];bar.max=1;bar.style.width='100%';bar.setAttribute('aria-label',study.labels[i]);
+ }
+ let last=study.last;
+ let summary=study.completed+' / '+study.budget+' readings.';
+ if(last){
+    const choice=last.trial.choice;
+    const test=study.tests[choice.test];
+    const steps=Object.entries(test.set).map(([name,v])=>name+' '+(v?'on':'off')).join(' · ');
+    summary+=' Last test · '+(steps||'observe')+'. '+test.target+' was '+(last.value?'on':'off')+'.';
+    summary+=last.learned_bits===null?' All candidates conflict with this result.':' Expected '+choice.information_bits.toFixed(3)+' bits. Learned '+last.learned_bits.toFixed(3)+' bits.';
+ }
+ if(study.pending)summary+=' Waiting for trial '+study.pending.serial+'.';
+ else if(study.completed===study.budget)summary+=' Study complete.';
+ else summary+=' Another need can take priority. Use Think to choose the next action.';
+ put('trial-info',summary);
+}
+$('set-study').onclick=()=>{
+ const labels=['A','B','C'];
+ const hypotheses=labels.map(label=>({label,model:{nodes:[{name:'switches',p:[.5]},...labels.map(name=>({name,parents:['switches'],p:[0,1]})),{name:'light',parents:[label],p:[.1,.9]}]}}));
+ const tests=[{target:'light'},...labels.map(label=>({target:'light',set:Object.fromEntries(labels.map(name=>[name,name===label]))}))];
+ send({op:'study',design:{hypotheses,tests,budget:10},world:hypotheses.find(h=>h.label===$('true-switch').value).model,seed:235});
+};
+$('run-trial').onclick=()=>send({op:'think'});
+$('end-study').onclick=()=>send({op:'end_study'});
+$('rain').onclick=()=>send({op:'causal',case:{model:{nodes:[{name:'front',p:[.5]},{name:'wind',parents:['front'],p:[.1,.9]},{name:'rain',parents:['front'],p:[.1,.9]}]},query:{target:'rain',observed:{wind:true},set:{wind:false}},contrast:'wind'}});
 function renderHand(motor){
  const m=motor.last;
  $('hand-state').hidden=!m;
@@ -494,6 +538,12 @@ function paint(data,command){
  renderAccess(data);
  renderAudit(data,command);
  renderStory(b.story);
+ renderExperiment(b);
+ if(o.causal){
+    const c=o.causal.estimate;
+    put('weather','Rain is '+percentage(c.prior)+' likely overall and '+percentage(c.observed)+' likely given wind. Forcing no wind gives '+percentage(c.intervened)+' across the population. In the same windy cases, stopping the wind still gives '+percentage(c.counterfactual)+' because the front is unchanged.');
+    put('context',JSON.stringify(o.causal,null,2));
+ }
  renderHand(b.motor);
  if(o.movement){
     log('Virtual hand', $('movement').textContent+' · '+$('miss').textContent+'. '+$('hand-info').textContent);
@@ -558,6 +608,12 @@ function paint(data,command){
 }
 function unlock(){
  document.querySelectorAll('button,select').forEach(n=>n.disabled=false);
+ const study=state?.brain.science.learner;
+ $('set-study').disabled=!!study||state?.brain.body.stage!=='Awake';
+ $('true-switch').disabled=!!study;
+ $('end-study').disabled=!study;
+ $('run-trial').disabled=!study||study.completed===study.budget||!!study.pending||study.last?.learned_bits===null||state?.brain.body.stage!=='Awake';
+ $('rain').disabled=state?.brain.body.stage!=='Awake';
  $('revert').disabled=!state?.brain.agency.adapter.previous;
  put('backend',state?'Cortex · '+state.backend:'Disconnected');
  document.querySelectorAll('[data-reward]').forEach(n=>n.disabled=!state?.brain.last_action);

@@ -293,3 +293,36 @@ cargo run --release --locked --example notes -- "$P/meta-train.jsonl" "$P/meta-t
 cargo run --release --locked --example lexicon
 cargo test --locked --test semantics
 ```
+
+## Learning through intervention
+
+[The Rust solver](../../src/causal/mod.rs) implements small acyclic structural models using the intervention and unit-level counterfactual definitions in [Pearl, Causal inference in statistics, sections 3–5](https://doi.org/10.1214/09-SS057). [Jin et al.](https://arxiv.org/abs/2312.04350) distinguish associational, interventional and counterfactual questions. The simulation reports those results separately. It never fits a causal graph to raw correlation.
+
+A variable is true when an independent uniform background variable is below its conditional threshold. To intervene, replace the variable's equation with a constant. For counterfactuals the actual and alternative worlds share the same background variables. Each pair of thresholds partitions a uniform draw into at most three intervals. Recursing over those intervals gives the joint distribution in at most 59,049 leaves for ten nodes. Probabilities use floating point. The solver checks conservation of mass. Conditional tables do not uniquely identify this cross-world dependence. It is an explicit assumption of the simulator.
+
+The graph tests conditional independence by connecting co-parents within the ancestral graph of the question and evidence, then removing conditioned vertices. For back-door adjustment, exclude descendants of the treatment and check independence after cutting outgoing arrows from the treatment. The output lists all minimal eligible sets. The empty set means no adjustment is needed. An empty list means none was found. Direct and indirect effects use the untreated outcome as the reference and transfer mediator values from one world to the other. They need not sum to the total effect for nonlinear mechanisms.
+
+[Tests](../../tests/causal.rs) compare 96 five-node models against independently replaying all 1,024 combinations of four equally likely latent values per node. They cover prior probabilities, interventions, evidence, counterfactuals, and mediated effects. An additional example has a raw difference of −0.54 and a population effect of +0.10. Conditioning on a shared effect or its descendant can also create a misleading association.
+
+### Choosing the next observation
+
+[The experiment selector](../../src/causal/experiment.rs) uses the one-step information objective in [Houlsby et al., equations 1–2](https://arxiv.org/abs/1112.5745). For a binary result it subtracts the average entropy under individual explanations from the entropy of the mixed prediction. A completely random sensor with no informative differences scores zero. The brain compares only specified virtual tests and calculates the exact finite sum. It has no access to the true simulation probabilities during selection. The operator can inspect the separate fixture in the checkpoint. Only the current belief and recent reading enter the language context.
+
+A measurement updates the distribution over hypotheses by Bayes' rule. The divergence of the new distribution from the old one gives a bounded novelty reward after transformation. It can influence dopamine and future action preferences. A surprising observation can also disprove every candidate. That halts the study and preserves the previous distribution for inspection. The mechanism assumes fresh samples and a stationary world. A fixed hidden cause is included among the hypotheses in this benchmark. The learner cannot automatically recover a missing mechanism.
+
+[Protocol](protocol.md#choosing-informative-interventions) · [All scores](experiments.json) · [Evaluator](../../examples/experiments.rs)
+
+Each cell counts correct switch identifications out of 512 after **12** trials. All switches move together naturally. The hypotheses agree on all passive readings. The fixed controller cycles through a deliberately useful set of three binary partitions. The random controller samples from the same intervention menu. The selector can stop if expected gain vanishes.
+
+| Probability of flipped reading | Passive | Random intervention | Fixed rotation | Information gain |
+|---|---:|---:|---:|---:|
+| 0% | 64 | 512 | 512 | 512 |
+| 15% | 64 | 462 | 437 | 486 |
+| 30% | 64 | 265 | 235 | 285 |
+
+With no noise the fixed and adaptive policies each found the answer within three readings in every world. The adaptive selector then stopped. At 15% noise both chose the correct switch 311 times after three readings. After six the adaptive policy reached 407 compared with 322 for the fixed rotation. After 12 the adaptive, random, fixed and passive multiclass Brier scores were 0.068, 0.146, 0.164 and 0.875. More noise weakened every intervention policy. This evaluates active discrimination between a few known hypotheses.
+
+```sh
+cargo test --locked --test causal
+cargo run --locked --release --example experiments
+```
