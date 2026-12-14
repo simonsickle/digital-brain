@@ -346,3 +346,5 @@ To repeat the ranking result set `D` to the extracted `scifact` directory. No la
 cargo run --release --locked --example evidence -- rank "$D/corpus.jsonl" "$D/queries.jsonl" "$D/qrels/test.tsv"
 cargo test --locked --test retrieval
 ```
+
+The [extractive reader](reader.md) includes the model attribution, CPU implementation checks, calibration and reproduction commands.
