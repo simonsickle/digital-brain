@@ -1,0 +1,269 @@
+{
+  "base_rate": {
+    "auroc": 0.5,
+    "auroc_interval_95": [
+      0.5,
+      0.5
+    ],
+    "average": 0.1223241590214066,
+    "brier": 0.6200567515556742,
+    "matches": 149,
+    "n": 186,
+    "observed": 0.8010752688172043
+  },
+  "brier_gain": {
+    "base_minus_minimum": 0.4698223870203604,
+    "interval_95": [
+      0.4220571761115145,
+      0.5175875979292063
+    ]
+  },
+  "evaluation": {
+    "dataset": "capitals",
+    "matches": 149,
+    "matches_before_exclusions": 156,
+    "no_usable_likelihood": 0,
+    "profile": "fast",
+    "question_contains_alias": 7,
+    "rated": 186,
+    "recognized_abstentions": 0,
+    "start": 0,
+    "trials": 193
+  },
+  "fit": {
+    "baseline": 0.12232415902140673,
+    "development": {
+      "dataset": "popqa",
+      "matches": 279,
+      "matches_before_exclusions": 352,
+      "no_usable_likelihood": 34,
+      "profile": "fast",
+      "question_contains_alias": 76,
+      "rated": 2287,
+      "recognized_abstentions": 3,
+      "start": 0,
+      "trials": 2400
+    },
+    "mean": {
+      "intercept": 0.7097415062154697,
+      "slope": 5.226037963843516
+    },
+    "minimum": {
+      "intercept": 1.3366237762122464,
+      "slope": 1.6861190455994535
+    }
+  },
+  "graded_replay": {
+    "after_20": {
+      "average": 0.7514677244363613,
+      "brier": 0.11410586575647873,
+      "matches": 130,
+      "n": 166,
+      "observed": 0.7831325301204819
+    },
+    "all": {
+      "average": 0.7485576899640128,
+      "brier": 0.11377353733587543,
+      "matches": 149,
+      "n": 186,
+      "observed": 0.8010752688172043
+    },
+    "final": {
+      "graded": 186,
+      "information": 6.391596123354155,
+      "offset": 0.9911866758577905,
+      "weight": 0.44088404001523596
+    },
+    "first_20": {
+      "average": 0.7244044038435249,
+      "brier": 0.11101521144486859,
+      "matches": 19,
+      "n": 20,
+      "observed": 0.95
+    }
+  },
+  "mean": {
+    "auroc": 0.8886268819154726,
+    "auroc_interval_95": [
+      0.8245616433924834,
+      0.9526921204384617
+    ],
+    "average": 0.5115634466421062,
+    "brier": 0.19391746617006506,
+    "matches": 149,
+    "n": 186,
+    "observed": 0.8010752688172043
+  },
+  "minimum": {
+    "auroc": 0.8889896608017414,
+    "auroc_interval_95": [
+      0.8234715528072843,
+      0.9545077687961984
+    ],
+    "average": 0.572056488494668,
+    "brier": 0.15023436453531436,
+    "doubtful": {
+      "average": 0.1588781874771885,
+      "brier": 0.19813330698046389,
+      "matches": 6,
+      "n": 26,
+      "observed": 0.23076923076923078
+    },
+    "highest_fifth": {
+      "average": 0.7485732127633344,
+      "brier": 0.0760577110749246,
+      "matches": 36,
+      "n": 37,
+      "observed": 0.972972972972973
+    },
+    "likely": {
+      "average": 0.7156418678140742,
+      "brier": 0.09531833958721028,
+      "matches": 94,
+      "n": 97,
+      "observed": 0.9690721649484536
+    },
+    "lowest_fifth": {
+      "average": 0.21354384896254744,
+      "brier": 0.22444521935853734,
+      "matches": 12,
+      "n": 37,
+      "observed": 0.32432432432432434
+    },
+    "matches": 149,
+    "most_curious_fifth": {
+      "average": 0.5361534571080913,
+      "brier": 0.2116408160417883,
+      "matches": 29,
+      "n": 37,
+      "observed": 0.7837837837837838
+    },
+    "n": 186,
+    "observed": 0.8010752688172043,
+    "strong": {
+      "n": 0
+    },
+    "tentative": {
+      "average": 0.5214986159942236,
+      "brier": 0.2150197917796354,
+      "matches": 49,
+      "n": 63,
+      "observed": 0.7777777777777778
+    }
+  },
+  "neutral": {
+    "auroc": 0.5,
+    "auroc_interval_95": [
+      0.5,
+      0.5
+    ],
+    "average": 0.5,
+    "brier": 0.25,
+    "matches": 149,
+    "n": 186,
+    "observed": 0.8010752688172043
+  },
+  "secondary": {
+    "brier_gain": {
+      "interval_95": [
+        0.026795926184433168,
+        0.04124860042375974
+      ],
+      "minimum_minus_log_odds": 0.03402226330409645
+    },
+    "fit": {
+      "intercept": 0.28427996354819696,
+      "slope": 1.3001465325535835
+    },
+    "graded_replay": {
+      "after_20": {
+        "average": 0.7581109867854842,
+        "brier": 0.10427077456071349,
+        "matches": 130,
+        "n": 166,
+        "observed": 0.7831325301204819
+      },
+      "all": {
+        "average": 0.7586508093811695,
+        "brier": 0.10336787996534151,
+        "matches": 149,
+        "n": 186,
+        "observed": 0.8010752688172043
+      },
+      "final": {
+        "graded": 186,
+        "information": 5.2117776923244845,
+        "offset": 0.6271751202466642,
+        "weight": 0.14038209745751276
+      },
+      "first_20": {
+        "average": 0.7631313369253496,
+        "brier": 0.09587385482375424,
+        "matches": 19,
+        "n": 20,
+        "observed": 0.95
+      }
+    },
+    "minimum_log_odds": {
+      "auroc": 0.8889896608017414,
+      "auroc_interval_95": [
+        0.8234715528072843,
+        0.9545077687961984
+      ],
+      "average": 0.6639178605035786,
+      "brier": 0.11621210123121806,
+      "doubtful": {
+        "average": 0.16416980448188975,
+        "brier": 0.21084762488853184,
+        "matches": 8,
+        "n": 30,
+        "observed": 0.26666666666666666
+      },
+      "highest_fifth": {
+        "average": 0.9362819075614313,
+        "brier": 0.026707518492384855,
+        "matches": 36,
+        "n": 37,
+        "observed": 0.972972972972973
+      },
+      "likely": {
+        "average": 0.7685167121197833,
+        "brier": 0.07825892188777607,
+        "matches": 52,
+        "n": 54,
+        "observed": 0.9629629629629629
+      },
+      "lowest_fifth": {
+        "average": 0.195993392248566,
+        "brier": 0.22740103119255006,
+        "matches": 12,
+        "n": 37,
+        "observed": 0.32432432432432434
+      },
+      "matches": 149,
+      "most_curious_fifth": {
+        "average": 0.5318578341128892,
+        "brier": 0.2159898671114361,
+        "matches": 28,
+        "n": 37,
+        "observed": 0.7567567567567568
+      },
+      "n": 186,
+      "observed": 0.8010752688172043,
+      "strong": {
+        "average": 0.9118590765196616,
+        "brier": 0.03449708799313819,
+        "matches": 61,
+        "n": 63,
+        "observed": 0.9682539682539683
+      },
+      "tentative": {
+        "average": 0.5029898370256917,
+        "brier": 0.22796727581648668,
+        "matches": 28,
+        "n": 39,
+        "observed": 0.717948717948718
+      }
+    }
+  }
+}

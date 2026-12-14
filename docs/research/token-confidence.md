@@ -34,11 +34,40 @@ Expect some run-to-run variation. Even at temperature zero, CPU execution, promp
 
 The report includes approximate 95% intervals for AUROC and for the improvement in Brier score over a constant trained on the same development data. The first uses the two sets of placements from [DeLong et al.](https://doi.org/10.2307/2531595) with half credit for ties. The second uses the standard error of the paired changes in squared error. The normal approximations treat subjects as independent and keep the trained curve fixed. They omit fitting uncertainty and any dependence among questions about related works. Interpret them cautiously for small groups.
 
+## Results on 1,200 held-out questions
+
+The fast model showed some ability to tell which of its answers were at risk. **Its factual performance was weak.** Of the 1,145 scored answers, only 127 contained an accepted name. Confidence can help decide when to check an answer. This experiment gave the model no new knowledge.
+
+The [complete result](popqa-results.json) uses 2,400 development subjects followed by 1,200 different subjects in the order described above. The development set contributed 2,287 scores and 279 matches. In the evaluation set, 33 questions already contained a listed answer, 21 replies had no usable likelihood and one was a recognized abstention. There were 160 matches before exclusions. These are lexical tests. A reply that says a correct name and invents three details can still get credit.
+
+| Predictor | Mean estimate | Observed match | Brier | AUROC |
+| --- | ---: | ---: | ---: | ---: |
+| Neutral | 50.0% | 11.1% | 0.2500 | 0.500 |
+| Development base rate | 12.2% | 11.1% | 0.0987 | 0.500 |
+| Mean log probability | 11.3% | 11.1% | 0.0809 | 0.781 |
+| Minimum log probability | 12.0% | 11.1% | 0.0741 | 0.838 |
+| Minimum log odds | 11.9% | 11.1% | 0.0739 | 0.838 |
+
+The primary forecast reduced mean squared prediction error by 24.9% relative to the development base rate. The paired improvement was 0.02463 with approximate 95% interval 0.01672 to 0.03253. The AUROC interval was 0.798 to 0.878. These comparisons use the same 1,145 replies. The chronological replay with grades gave a Brier score of 0.07410 versus 0.07412 with fixed weights, essentially unchanged.
+
+| Primary confidence level | Scored | Mean estimate | Observed match | Matches |
+| --- | ---: | ---: | ---: | ---: |
+| Doubtful | 1,018 | 7.6% | 5.9% | 60 |
+| Tentative | 112 | 43.8% | 46.4% | 52 |
+| Likely | 15 | 71.5% | 100% | 15 |
+| Strong | 0 | — | — | — |
+
+The default curiosity rule would make 127 candidates eligible to request evidence, of which 67 matched. The 229 most curious cases included 87 matches. On this distribution that group had the same count as the highest-scoring fifth because almost all estimates fell below 50%. The lowest-scoring fifth included four matches. Prioritizing plausible hypotheses favors questions on which either outcome is credible. Correcting as many errors as possible would be a different objective.
+
+We collected fresh one-turn prompts rendered by the Rust harness and replayed the responses through the Rust scorer with token log probabilities rounded to six decimal places. An independent Python check reconstructed the byte ranges and labels and fit the curves using SciPy BFGS. It agreed on the counts, Brier scores and AUROC. Six fresh runs using the native collector kept the same match labels and confidence levels. Their largest absolute forecast change was 2.65 percentage points. The model server reported a median of 38 tokens per response and a median generation time of 997 ms during collection of the development data. These timings exclude prompt processing, network time and queueing. Other CPU work ran concurrently.
+
 ## Can the fast model express high confidence?
 
 Even when every generated token is nearly certain, the primary fit on the development sample tops out at about 79%. The highest band starts at 85%. A secondary analysis uses the log odds of the least likely token. For minimum log probability `x` the predictor is `x − log(max(0.000001, 1 − exp(x)))`. It has the same order as the original predictor and the same number of fitted parameters. It can give a very different value near certainty.
 
 We chose this comparison on the 2,400 development questions and fixed the coefficients before inspecting held-out results. The primary test still compares the minimum log probability fit with the development base rate. For the secondary test, compare the paired squared errors to the primary fit on both the 1,200 reserved questions and the capital cities below. Require the lower bound of each approximate 95% interval on improvement to exceed zero before considering a switch. No test-set grades enter either fixed curve.
+
+On the held-out questions the secondary curve improved the Brier score by 0.00026 with interval −0.00054 to 0.00107. This does not meet the decision rule. The original curve remains in use. The 15 answers in its highest occupied band were all matches. That group is too small to establish high reliability.
 
 ## Does a shorter factual answer help?
 
@@ -66,6 +95,23 @@ $P evaluate .local/popqa/development.jsonl .local/popqa/capitals.jsonl
 ```
 
 Ask “What is the capital of …?” for entries marked as UN members with exactly one capital in this database. Only that listed spelling counts, with the same whole-word normalization. The database is one source, with its own conventions for spellings, multiple seats of government and disputed capitals. The evaluation measures agreement with this source. Do not refit to the geography outcomes.
+
+### Transfer results
+
+The [capital-city results](country-fast-results.json) contain 193 entries that passed the database filters. Seven already included the answer in the question. The model matched 149 of 186 scored names, far above the 11.1% on the reserved PopQA subjects. The primary curve still distinguished many hits from misses, with AUROC 0.889 and approximate 95% interval 0.823 to 0.955. It **underestimated the chance of a match** across all occupied confidence bands.
+
+| Predictor on the 186 scored capital questions | Mean estimate | Observed match | Brier |
+| --- | ---: | ---: | ---: |
+| Development base rate | 12.2% | 80.1% | 0.6201 |
+| Neutral | 50.0% | 80.1% | 0.2500 |
+| Mean log probability | 51.2% | 80.1% | 0.1939 |
+| Minimum log probability | 57.2% | 80.1% | 0.1502 |
+| Minimum log odds | 66.4% | 80.1% | 0.1162 |
+| Minimum log probability with feedback | 74.9% | 80.1% | 0.1138 |
+
+Of 26 doubtful answers, six matched. Of 63 tentative answers, 49 matched. Of 97 likely answers, 94 matched. An agent trusting the fixed curve could ask for unnecessary checks when answering geography questions. The secondary predictor improved the Brier score by 0.0340 with interval 0.0268 to 0.0412 on geography, but the improvement was inconclusive on PopQA. We kept the original predictor and let correctness feedback adjust it.
+
+The replay supplied a grade after each scored answer, beginning with a fresh learner. The first 20 questions included 19 matches, so the learner had early evidence of the shift. On the other 166, it predicted 75.1% on average and matched 78.3%. That outcome depends on the order and supply of feedback. None of these measurements guarantee calibration in an ongoing conversation.
 
 ## Learning a personal correction
 
