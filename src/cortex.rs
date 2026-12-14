@@ -310,6 +310,9 @@ impl Proposal {
     }
 }
 pub trait Cortex: Send {
+    fn ambiguity(&self, question: &str) -> Option<crate::research::intent::Estimate> {
+        crate::research::intent::estimate(question, None)
+    }
     /// Availability of the optional reader and public providers.
     fn resources(&self) -> (bool, bool) {
         (false, false)

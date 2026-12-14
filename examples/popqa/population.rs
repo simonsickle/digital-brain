@@ -100,6 +100,97 @@ pub enum Dataset {
     #[default]
     Popqa,
     Capitals,
+    Ambignq,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Votes {
+    pub multiple: usize,
+    pub total: usize,
+}
+
+/// Read AmbigNQ light. A positive result means an exact answer to at
+/// least one interpretation. Rewrites and labels never enter the query.
+pub fn natural(data: &str) -> Result<(Vec<Case>, Vec<Votes>)> {
+    #[derive(Deserialize)]
+    struct Question {
+        id: String,
+        question: String,
+        annotations: Vec<Annotation>,
+    }
+    #[derive(Deserialize)]
+    #[serde(tag = "type")]
+    enum Annotation {
+        #[serde(rename = "singleAnswer")]
+        Single { answer: Vec<String> },
+        #[serde(rename = "multipleQAs")]
+        Multiple {
+            #[serde(rename = "qaPairs")]
+            pairs: Vec<Answers>,
+        },
+    }
+    #[derive(Deserialize)]
+    struct Answers {
+        answer: Vec<String>,
+    }
+    let entries: Vec<Question> = serde_json::from_str(data)?;
+    ensure!(!entries.is_empty(), "empty AmbigNQ file");
+    let mut seen = BTreeSet::new();
+    let mut cases = Vec::with_capacity(entries.len());
+    let mut votes = Vec::with_capacity(entries.len());
+    for entry in entries {
+        let id = entry.id.parse::<i64>()? as u64;
+        let question = entry.question;
+        let total = entry.annotations.len();
+        ensure!(
+            seen.insert(id)
+                && total > 0
+                && total <= 64
+                && question.chars().count() <= 512
+                && words(&question).next().is_some(),
+            "invalid question or duplicate id"
+        );
+        let mut aliases = BTreeSet::new();
+        let mut multiple = 0;
+        for a in entry.annotations {
+            match a {
+                Annotation::Single { answer } => aliases.extend(answer),
+                Annotation::Multiple { pairs } => {
+                    multiple += 1;
+                    ensure!(pairs.len() >= 2, "expected multiple interpretations");
+                    for item in pairs {
+                        aliases.extend(item.answer);
+                    }
+                }
+            }
+        }
+        aliases.retain(|s| words(s).next().is_some());
+        votes.push(Votes { multiple, total });
+        cases.push(Case {
+            dataset: Dataset::Ambignq,
+            id,
+            question,
+            aliases,
+            ambiguous: multiple > 0,
+        });
+    }
+    Ok((cases, votes))
+}
+
+#[test]
+fn original_question_is_preserved_and_all_annotated_interpretations_count() {
+    let raw = r#"[{"id":"-7","question":"When did Meadow open?","annotations":[
+        {"type":"singleAnswer","answer":["1998"]},
+        {"type":"multipleQAs","qaPairs":[{"question":"Was it in 1997?","answer":["May 1998"]},{"answer":["2001"]}]}]}]"#;
+    let (cases, votes) = natural(raw).unwrap();
+    assert_eq!(cases[0].question, "When did Meadow open?");
+    assert!(
+        cases[0].exact_alias("1998")
+            && cases[0].exact_alias("MAY 1998")
+            && cases[0].exact_alias("2001")
+    );
+    assert!(!cases[0].exact_alias("1997"));
+    assert_eq!((votes[0].multiple, votes[0].total), (1, 2));
 }
 
 /// A separate question family. Use no country identifiers in the model's input.

@@ -131,7 +131,7 @@ pub fn fit(rows: &[Trial]) -> Result<Fit> {
     })
 }
 
-fn auc(ranked: &[(f64, bool)]) -> Option<f64> {
+pub(super) fn auc(ranked: &[(f64, bool)]) -> Option<f64> {
     let mut negatives = 0;
     let mut positives = 0;
     let mut wins = 0.;
@@ -149,7 +149,7 @@ fn auc(ranked: &[(f64, bool)]) -> Option<f64> {
 }
 // Approximate 95% intervals conditional on the fitted curve.
 // DeLong placements use half weight for ties.
-fn variance_of_mean(v: &[f64]) -> Option<f64> {
+pub(super) fn variance_of_mean(v: &[f64]) -> Option<f64> {
     if v.len() < 2 {
         return None;
     }
@@ -157,7 +157,7 @@ fn variance_of_mean(v: &[f64]) -> Option<f64> {
     let mean = v.iter().sum::<f64>() / n;
     Some(v.iter().map(|p| (p - mean).powi(2)).sum::<f64>() / (n * (n - 1.)))
 }
-fn auc_interval(data: &[(f64, bool)]) -> Option<[f64; 2]> {
+pub(super) fn auc_interval(data: &[(f64, bool)]) -> Option<[f64; 2]> {
     let area = auc(data)?;
     let pos: Vec<_> = data.iter().filter(|t| t.1).map(|t| t.0).collect();
     let neg: Vec<_> = data.iter().filter(|t| !t.1).map(|t| t.0).collect();

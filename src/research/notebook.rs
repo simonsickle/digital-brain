@@ -613,7 +613,7 @@ impl Notebook {
                 .iter()
                 .any(|g| g.question.eq_ignore_ascii_case(&f.question));
         if !untouched {
-            self.after_search(f);
+            self.after_search(f, audit.ambiguity);
         }
         if let Some(signature) = f.collection
             && let Some(g) = self

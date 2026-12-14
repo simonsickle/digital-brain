@@ -959,9 +959,37 @@ impl Brain {
         );
         let decision = self.wiring.limbic.decide(self, &s);
         let capacity = 2 + (self.control * 4. + self.chemistry.acetylcholine).floor() as usize;
+        let reply = requested.is_none()
+            && recognition.is_none()
+            && s.speaker.is_empty()
+            && decision.preferred != Action::Orient
+            && self.wiring.access.report
+            && s.mask == 0.;
+        let clarification = if reply {
+            self.notebook
+                .clarify(&s.text, &self.memory, self.body.minute)
+        } else {
+            None
+        };
+        let revision = if reply && clarification.is_none() {
+            self.notebook
+                .refine(&s.text, &self.memory, self.body.minute)
+        } else {
+            None
+        };
+        // Recompute recall and effort for the revised question. Keep the
+        // original utterance for perception, the reflex and episodic memory.
+        let revised = revision.as_ref().map(|r| {
+            self.notebook.dismiss(&r.original);
+            Stimulus {
+                text: r.question.clone(),
+                ..s.clone()
+            }
+        });
+        let input = revised.as_ref().unwrap_or(&s);
         let mut context = Context::new(
             self,
-            &s,
+            input,
             decision.preferred,
             decision.allowed.clone(),
             capacity,
@@ -972,25 +1000,17 @@ impl Brain {
         {
             context.signals["tone_estimate"] = serde_json::json!(estimate);
         }
-        let clarification = if requested.is_none()
-            && recognition.is_none()
-            && s.speaker.is_empty()
-            && decision.preferred != Action::Orient
-            && self.wiring.access.report
-            && s.mask == 0.
-        {
-            self.notebook
-                .clarify(&s.text, &self.memory, self.body.minute)
-        } else {
-            None
-        };
-        let question = clarification.as_deref().unwrap_or(&s.text);
+        let question = clarification.as_deref().unwrap_or(&input.text);
         let forecast = if recognition.is_some() {
             self.self_model.in_domain(self_model::Domain::Vision, false)
         } else {
             self.self_model.forecast(question, false)
         };
-        let personal = if requested.is_none() && recognition.is_none() && clarification.is_none() {
+        let personal = if requested.is_none()
+            && recognition.is_none()
+            && clarification.is_none()
+            && revision.is_none()
+        {
             self.remember_personal(&context)
         } else {
             None
@@ -1000,6 +1020,23 @@ impl Brain {
                 // A selection only refines the local lookup. No new
                 // grant, model instruction, or prior statement is implied.
                 Some(self.notebook.selected_request(question, self.body.minute))
+            } else if revision.is_some() {
+                // The reply refines a question. Never inherit a permission
+                // to send the original question or the detail to a provider.
+                if self.notebook.library().is_some()
+                    || self.notebook.should_check(question, forecast.domain)
+                {
+                    Some(self.notebook.request(
+                        question,
+                        self.body.minute,
+                        &self.memory,
+                        None,
+                        None,
+                        None,
+                    ))
+                } else {
+                    None
+                }
             } else if requested.is_some() || self.notebook.should_check(&s.text, forecast.domain) {
                 let grant = requested
                     .flatten()
@@ -1066,7 +1103,7 @@ impl Brain {
             if let Some(seen) = &recognition {
                 a.assessment = Some(seen.confidence);
             } else {
-                self.notebook.consider(&audit, a, &s.text);
+                self.notebook.consider(&audit, a, question);
             }
         }
         let audit = Some(audit);
@@ -1121,11 +1158,25 @@ impl Brain {
 }
 
 fn dispatch(cortex: &dyn Cortex, context: &Context) -> Result<Answer> {
-    if let Some(request) = &context.search {
+    let mut answer = if let Some(request) = &context.search {
         research::investigate(cortex, request, context.preferred)
     } else {
         cortex.infer(context)
+    }?;
+    // Deferred actions return before any reader work. The worker assesses
+    // the question alone, after the original proposal has been made.
+    if !matches!(answer.audit.evidence, Evidence::Deferred | Evidence::Exact)
+        && (!context.autonomous || context.search.is_some())
+    {
+        let question = context
+            .search
+            .as_ref()
+            .map_or(context.input.as_str(), |s| s.question());
+        if self_model::Domain::of(question) == self_model::Domain::Knowledge {
+            answer.audit.ambiguity = cortex.ambiguity(question).filter(|a| a.valid(question));
+        }
     }
+    Ok(answer)
 }
 
 fn resolve(cortex: &dyn Cortex, context: &Context) -> (Proposal, String, Option<String>, Audit) {

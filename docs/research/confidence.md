@@ -2,6 +2,8 @@
 
 Ask a question, then try `How sure are you?`, `What are you curious about?` and `/think`. The first two reports leave the answer, time and grade eligibility alone. The third gives the agent an opportunity to act.
 
+One source of uncertainty is the [meaning of the question](intent.md). When several interpretations seem plausible, even a blank answer can prompt a specific request for clarification. The answer's own score stays separate.
+
 With the fast model server and reader installed, try the following from a fresh session.
 
 ```sh

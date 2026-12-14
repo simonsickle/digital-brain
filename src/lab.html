@@ -756,8 +756,9 @@ function paintResearch({brain:b,resources:r,outcome:o,assessment,focus_question,
     if(gap.assessment && b.body.stage==='Awake' && b.wiring.access.report){
         const j=gap.assessment;
         node(item,'p',(gap.question===focus_question?'In focus · ':'')+j.level+(j.score==null?'':' · confidence '+percentage(j.score))+' · curiosity '+percentage(j.curiosity));
+        if(gap.ambiguity)node(item,'p','Chance of multiple interpretations · '+percentage(gap.ambiguity.probability));
         if(gap.question===focus_question&&h)node(item,'p','Similar lookups · found support in '+h.supported+' of '+h.attempted+(h.attempted===1?' check':' checks'));
-        if(gap.asked && !gap.checks && !gap.triggered_by && gap.observation==null)node(item,'p','Asked for a source');
+        if(gap.asked && !gap.checks && !gap.triggered_by && gap.observation==null)node(item,'p',gap.detail_requested!=null?'Asked for clarification':'Asked for a source');
     }
     const cue=gap.triggered_by||(gap.observation!=null?'Observation at minute '+gap.observation:null);
     node(item,'p',cue?'New evidence · '+cue:gap.reason.replaceAll('_',' ')+' · '+gap.checks+(gap.checks===1?' follow-up':' follow-ups'));
@@ -813,6 +814,10 @@ function paintResearch({brain:b,resources:r,outcome:o,assessment,focus_question,
             meter.setAttribute('aria-label',label);
         }
         node(row,'strong',value==null?'No candidate':probability(value));
+    }
+    if(m.latest?.ambiguity){
+       const a=m.latest.ambiguity;
+       node($('judgment-scale'),'div','Question · '+percentage(a.probability)+' estimated chance of multiple interpretations. Based on '+(a.method==='reader'?'the local reader and wording.':'wording alone.'),'note');
     }
     if(assessment.model){
        const n=assessment.model.prior_grades;

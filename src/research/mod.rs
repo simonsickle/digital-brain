@@ -1,9 +1,11 @@
 //! Search is independent of the language model. A retrieved statement
 //! preserves its source and remains evidence to evaluate.
 pub mod index;
+pub mod intent;
 pub mod library;
 pub mod paths;
 pub mod reader;
+mod refinement;
 mod rephrase;
 pub use rephrase::Recheck;
 pub mod support;
@@ -345,6 +347,9 @@ pub struct Equipped {
     pub web: Option<Web>,
 }
 impl Cortex for Equipped {
+    fn ambiguity(&self, question: &str) -> Option<intent::Estimate> {
+        intent::estimate(question, self.reader.as_ref())
+    }
     fn resources(&self) -> (bool, bool) {
         (self.reader.is_some(), self.web.is_some())
     }

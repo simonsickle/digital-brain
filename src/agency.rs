@@ -275,10 +275,10 @@ impl Brain {
             )
         } else if decision.preferred == Action::Reflect
             && self.wiring.limbic.curiosity_gain > 0.
-            && let Some(reply) = self.notebook.ask_once()
+            && let Some(reply) = self.notebook.ask_once(self.body.minute)
         {
             context.allowed = vec![Action::Reflect];
-            context.input = "Request evidence for a tentative answer.".into();
+            context.input = "Request information about an unresolved question.".into();
             (
                 Proposal {
                     action: Action::Reflect,

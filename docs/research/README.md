@@ -6,6 +6,8 @@ The research question is which changes let this agent use information more accur
 
 [Confidence and curiosity](confidence.md) tests how an uncertain answer or a surprising correction can drive the next question.
 
+[What did the speaker mean?](intent.md) measures uncertainty about a question separately from uncertainty about its answer. It tests a wording model and a neural reader on 2,002 reserved questions.
+
 [Which guess should I check first?](checking.md) compares four ways to spend a fixed number of searches and measures how often the agent obtains a correct answer that it previously missed.
 
 [From pixels to visual features](vision.md) checks a local Rust image encoder against the reference network.

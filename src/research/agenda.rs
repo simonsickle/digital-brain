@@ -30,9 +30,14 @@ pub struct Gap {
     pub checked_library: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub assessment: Option<Confidence>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ambiguity: Option<super::intent::Estimate>,
     /// A request for help can be voiced once, without consuming a check.
     #[serde(default)]
     pub asked: bool,
+    /// A short detail can be bound to one actual clarification request.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail_requested: Option<u64>,
     /// A new, matching document makes one more attempt worth considering.
     pub triggered_by: Option<String>,
     /// Only the timestamp is retained. A check must still find the complete
@@ -54,9 +59,33 @@ impl Gap {
     pub fn ready(&self) -> bool {
         self.triggered_by.is_some() || self.observation.is_some()
     }
+    /// A source can check a fact. Only the speaker can specify what
+    /// they meant. Keep these two reasons for asking a question apart.
+    pub fn needs_detail(&self) -> bool {
+        !self.asked
+            && self.checks == 0
+            && !self.ready()
+            && matches!(self.reason, Reason::NoAnswer | Reason::Unverified)
+            && self.ambiguity.is_some_and(|a| a.flagged())
+            && self.assessment.is_some_and(|j| {
+                use crate::confidence::Basis;
+                !matches!(
+                    j.basis,
+                    Basis::Ambiguity | Basis::Mismatch | Basis::Grade | Basis::Conflict
+                ) && j.score.is_none_or(|p| p < 0.85)
+            })
+    }
+    pub fn interest(&self) -> f64 {
+        let value = self.assessment.map_or(0.14, |a| a.curiosity);
+        if self.needs_detail() {
+            value.max(self.ambiguity.map_or(0., |a| a.probability))
+        } else {
+            value
+        }
+    }
     /// Curiosity about the answer and the cost of retrying are separate.
     pub fn priority(&self) -> f64 {
-        let interest = self.assessment.map_or(0.14, |j| j.curiosity);
+        let interest = self.interest();
         let correction = if matches!(self.reason, Reason::Wrong | Reason::Conflict) {
             0.08
         } else {
@@ -65,6 +94,9 @@ impl Gap {
         (interest + correction) / (1. + 0.45 * f64::from(self.checks))
     }
     fn can_ask(&self) -> bool {
+        if self.needs_detail() {
+            return true;
+        }
         !self.asked
             && self.checks == 0
             && !self.ready()
@@ -83,6 +115,11 @@ impl Gap {
             })
     }
     pub fn describe(&self) -> String {
+        if self.needs_detail()
+            && let Some(risk) = self.ambiguity
+        {
+            return format!("{} {}", risk.describe(), super::intent::ask(&self.question));
+        }
         let mut text = if let Some(title) = &self.triggered_by {
             format!(
                 "I want to see whether “{title}” helps answer “{}”",
@@ -263,9 +300,17 @@ impl Notebook {
         }
         self.best(Gap::can_ask)
     }
-    pub(crate) fn ask_once(&mut self) -> Option<String> {
-        let q = self.question_to_ask()?.question.clone();
-        self.gaps.iter_mut().find(|g| g.question == q)?.asked = true;
+    pub(crate) fn ask_once(&mut self, minute: u64) -> Option<String> {
+        let g = self.question_to_ask()?;
+        let detail = g.needs_detail();
+        let q = g.question.clone();
+        let clarify = detail && self.follow_up(&q).is_none();
+        let g = self.gaps.iter_mut().find(|g| g.question == q)?;
+        g.asked = true;
+        if clarify {
+            g.detail_requested = Some(minute);
+            return Some(super::intent::ask(&q));
+        }
         let q = self.follow_up(&q).unwrap_or(&q);
         Some(format!(
             "I’m still unsure about “{q}” What source or observation could I use to check it?"
@@ -279,8 +324,8 @@ impl Notebook {
     }
     pub fn curiosity(&self) -> f64 {
         self.focus()
-            .and_then(|g| g.assessment)
-            .map_or(0., |j| j.curiosity)
+            .filter(|g| g.assessment.is_some())
+            .map_or(0., Gap::interest)
     }
     pub(super) fn scheduled(&mut self, q: &str) {
         if let Some(g) = self
@@ -303,7 +348,14 @@ impl Notebook {
         }
         removed
     }
-    fn unresolved(&mut self, q: &str, minute: u64, reason: Reason, assessment: Option<Confidence>) {
+    fn unresolved(
+        &mut self,
+        q: &str,
+        minute: u64,
+        reason: Reason,
+        assessment: Option<Confidence>,
+        ambiguity: Option<super::intent::Estimate>,
+    ) {
         let text = q.trim();
         if validate_question(text).is_err()
             || crate::memory::personal::field(text).is_some()
@@ -319,6 +371,7 @@ impl Notebook {
             if reason == Reason::Wrong || g.reason != Reason::Wrong {
                 g.reason = reason;
                 g.assessment = assessment;
+                g.ambiguity = ambiguity;
             }
             return;
         }
@@ -334,7 +387,9 @@ impl Notebook {
             checks: 0,
             checked_library: None,
             assessment,
+            ambiguity,
             asked: false,
+            detail_requested: None,
             triggered_by: None,
             observation: None,
         });
@@ -355,7 +410,13 @@ impl Notebook {
         if correct || self.corrected(a) {
             self.dismiss(&a.question);
         } else {
-            self.unresolved(&a.question, a.minute, Reason::Wrong, a.current())
+            self.unresolved(
+                &a.question,
+                a.minute,
+                Reason::Wrong,
+                a.current(),
+                a.ambiguity,
+            )
         }
     }
     pub(crate) fn consider(&mut self, audit: &Audit, attempt: &Attempt, text: &str) {
@@ -377,9 +438,19 @@ impl Notebook {
             }
             _ => return,
         };
-        self.unresolved(text, attempt.minute, reason, attempt.assessment);
+        self.unresolved(
+            text,
+            attempt.minute,
+            reason,
+            attempt.assessment,
+            attempt.ambiguity,
+        );
     }
-    pub(super) fn after_search(&mut self, f: &super::Finding) {
+    pub(super) fn after_search(
+        &mut self,
+        f: &super::Finding,
+        ambiguity: Option<super::intent::Estimate>,
+    ) {
         let reason = match f.verdict {
             Verdict::Supported => {
                 self.dismiss(&f.question);
@@ -391,13 +462,21 @@ impl Notebook {
             }
             Verdict::Missing => Reason::NoAnswer,
         };
-        self.unresolved(&f.question, f.minute, reason, Some(Confidence::finding(f)));
+        self.unresolved(
+            &f.question,
+            f.minute,
+            reason,
+            Some(Confidence::finding(f)),
+            ambiguity,
+        );
     }
     pub(super) fn verify_gaps(&self) -> bool {
         self.gaps.len() <= MAX_GAPS
             && self.gaps.iter().all(|g| {
                 validate_question(&g.question).is_ok()
                     && g.assessment.is_none_or(Confidence::valid)
+                    && g.ambiguity.is_none_or(|a| a.valid(&g.question))
+                    && g.detail_requested.is_none_or(|t| g.asked && t >= g.opened)
                     && g.observation
                         .is_none_or(|t| g.asked && g.checks == 0 && t > g.opened)
                     && g.triggered_by.as_ref().is_none_or(|name| {

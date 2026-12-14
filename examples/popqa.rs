@@ -1,5 +1,7 @@
 //! Collect local one-pass answers, train two scalar predictors, or evaluate
 //! both against a separate sample. No labels enter the model context.
+#[path = "popqa/ambiguity.rs"]
+mod ambiguity;
 #[path = "popqa/answers.rs"]
 mod answers;
 #[path = "popqa/budget.rs"]
@@ -14,11 +16,13 @@ mod logistic;
 mod passages;
 #[path = "popqa/population.rs"]
 mod population;
+#[path = "popqa/ridge.rs"]
+mod ridge;
 #[path = "popqa/stats.rs"]
 mod stats;
 use anyhow::{Result, ensure};
 use brain::cortex::Chat;
-use brain::research::availability;
+use brain::research::{availability, intent};
 use clap::{Parser, Subcommand};
 use population::{Profile, Trial};
 use std::{
@@ -34,6 +38,27 @@ struct Args {
 
 #[derive(Subcommand)]
 enum Task {
+    /// Fit a question-only ambiguity predictor on AmbigNQ light.
+    TrainIntent {
+        training: PathBuf,
+        #[arg(long)]
+        reader: Option<PathBuf>,
+    },
+    /// Evaluate against disjoint original questions, one vote distribution each.
+    TestIntent {
+        training: PathBuf,
+        evaluation: PathBuf,
+        #[arg(long)]
+        reader: Option<PathBuf>,
+    },
+    /// Read original AmbigNQ questions and score against all supplied interpretations.
+    ReadNatural {
+        index: PathBuf,
+        reader: PathBuf,
+        json: PathBuf,
+        start: usize,
+        count: usize,
+    },
     /// Which independent check helps most when time is limited?
     Budget {
         tsv: PathBuf,
@@ -133,6 +158,45 @@ fn collect(cases: &[population::Case], start: usize, count: usize, profile: Prof
 }
 fn main() -> Result<()> {
     match Args::parse().task {
+        Task::TrainIntent { training, reader } => {
+            let sample = ambiguity::Sample::load(&fs::read_to_string(training)?)?;
+            let w = if let Some(path) = reader {
+                sample.fit_encoded(&brain::research::reader::Extractor::load(&path)?)?
+            } else {
+                sample.fit()?.to_vec()
+            };
+            println!("{}", serde_json::to_string_pretty(w.as_slice())?);
+        }
+        Task::TestIntent {
+            training,
+            evaluation,
+            reader,
+        } => {
+            let dev = ambiguity::Sample::load(&fs::read_to_string(training)?)?;
+            let test = ambiguity::Sample::load(&fs::read_to_string(evaluation)?)?;
+            let extractor = reader
+                .as_deref()
+                .map(brain::research::reader::Extractor::load)
+                .transpose()?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&dev.compare(&test, extractor.as_ref())?)?
+            );
+        }
+        Task::ReadNatural {
+            index,
+            reader,
+            json,
+            start,
+            count,
+        } => {
+            let (cases, _) = population::natural(&fs::read_to_string(json)?)?;
+            ensure!(
+                count > 0 && start.saturating_add(count) <= cases.len(),
+                "invalid AmbigNQ sample"
+            );
+            answers::collect(&index, &reader, &cases, start, count)?;
+        }
         Task::Budget {
             tsv,
             guesses,

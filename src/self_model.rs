@@ -150,6 +150,8 @@ pub struct Attempt {
     pub post_answer: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub likelihood: Option<crate::confidence::ReplyLikelihood>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ambiguity: Option<crate::research::intent::Estimate>,
     /// Frozen before any feedback. The issued answer stays in working memory.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub assessment: Option<Confidence>,
@@ -277,6 +279,7 @@ impl SelfModel {
             evidence: audit.evidence,
             post_answer: audit.confidence,
             likelihood: audit.likelihood,
+            ambiguity: audit.ambiguity,
             selection: audit.selection.clone(),
             graded: None,
         });
@@ -289,6 +292,7 @@ impl SelfModel {
             a.evidence = audit.evidence;
             a.post_answer = audit.confidence;
             a.likelihood = audit.likelihood;
+            a.ambiguity = audit.ambiguity;
             a.assessment = Confidence::assess(&a.forecast, audit, reply, &self.models);
             a.selection = audit.selection.clone();
         }
@@ -335,6 +339,7 @@ impl SelfModel {
             ensure!(
                 a.question.chars().count() <= 512
                     && a.method.chars().count() <= 80
+                    && a.ambiguity.is_none_or(|p| p.valid(&a.question))
                     && a.selection.as_ref().is_none_or(|s| s.valid())
                     && a.assessment.is_none_or(Confidence::valid_issued)
                     && a.assessment
@@ -631,6 +636,10 @@ impl Brain {
             let mut s = String::new();
             if let Some(j) = self.assessment() {
                 s.push_str(&j.describe());
+                s.push(' ');
+            }
+            if let Some(risk) = a.ambiguity {
+                s.push_str(&risk.describe());
                 s.push(' ');
             }
             if self.later_finding().is_some() {

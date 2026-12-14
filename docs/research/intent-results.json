@@ -1,0 +1,225 @@
+{
+  "all": {
+    "brier": 0.23385302679078335,
+    "constant_brier": 0.2530909853656771,
+    "fifths": [
+      {
+        "mean_prediction": 0.164966661930135,
+        "observed": 0.16666666666666666,
+        "questions": 21
+      },
+      {
+        "mean_prediction": 0.3333813555946742,
+        "observed": 0.3705357142857143,
+        "questions": 560
+      },
+      {
+        "mean_prediction": 0.4965056312959437,
+        "observed": 0.5775158658204895,
+        "questions": 1103
+      },
+      {
+        "mean_prediction": 0.6527980655631535,
+        "observed": 0.7523809523809524,
+        "questions": 315
+      },
+      {
+        "mean_prediction": 0.8433236619364967,
+        "observed": 0.6666666666666666,
+        "questions": 3
+      }
+    ],
+    "flagged": {
+      "mean_prediction": 0.6957651645805261,
+      "observed": 0.7887323943661971,
+      "questions": 142
+    },
+    "improvement": 0.019237958574893747,
+    "improvement_95": [
+      0.01461742331255427,
+      0.02385849383723322
+    ],
+    "majority_auc": 0.6751773561311113,
+    "majority_auc_95": [
+      0.6507230378291204,
+      0.6996316744331021
+    ],
+    "majority_ties": 170,
+    "sample": {
+      "mean_prediction": 0.4725099560395504,
+      "observed": 0.542957042957043,
+      "questions": 2002
+    }
+  },
+  "base_rate": 0.47269828616978876,
+  "development": 10036,
+  "development_votes": 10251,
+  "eligible": {
+    "brier": 0.23417907990859524,
+    "constant_brier": 0.25384485350565145,
+    "fifths": [
+      {
+        "mean_prediction": 0.1652444805790576,
+        "observed": 0.1875,
+        "questions": 8
+      },
+      {
+        "mean_prediction": 0.33629388448404385,
+        "observed": 0.37699316628701596,
+        "questions": 439
+      },
+      {
+        "mean_prediction": 0.49675536242718005,
+        "observed": 0.5833333333333334,
+        "questions": 924
+      },
+      {
+        "mean_prediction": 0.6552269308677544,
+        "observed": 0.7588652482269503,
+        "questions": 282
+      },
+      {
+        "mean_prediction": 0.8433236619364967,
+        "observed": 0.6666666666666666,
+        "questions": 3
+      }
+    ],
+    "flagged": {
+      "mean_prediction": 0.6977238349108049,
+      "observed": 0.7916666666666666,
+      "questions": 132
+    },
+    "improvement": 0.0196657735970562,
+    "improvement_95": [
+      0.014613910797609108,
+      0.024717636396503293
+    ],
+    "majority_auc": 0.6713299418604651,
+    "majority_auc_95": [
+      0.6443909522737372,
+      0.698268931447193
+    ],
+    "majority_ties": 124,
+    "sample": {
+      "mean_prediction": 0.48023000694828494,
+      "observed": 0.5567632850241546,
+      "questions": 1656
+    }
+  },
+  "evaluation": 2002,
+  "evaluation_votes": 3312,
+  "reader": {
+    "all": {
+      "brier": 0.22501045555545393,
+      "constant_brier": 0.25309098536567776,
+      "fifths": [
+        {
+          "mean_prediction": 0.16609961868596526,
+          "observed": 0.2236842105263158,
+          "questions": 76
+        },
+        {
+          "mean_prediction": 0.3123816819361398,
+          "observed": 0.3912337662337662,
+          "questions": 616
+        },
+        {
+          "mean_prediction": 0.49646532733826965,
+          "observed": 0.5481927710843374,
+          "questions": 830
+        },
+        {
+          "mean_prediction": 0.6742321662965304,
+          "observed": 0.775330396475771,
+          "questions": 454
+        },
+        {
+          "mean_prediction": 0.83947698987229,
+          "observed": 0.8461538461538461,
+          "questions": 26
+        }
+      ],
+      "flagged": {
+        "mean_prediction": 0.7179642793001566,
+        "observed": 0.801980198019802,
+        "questions": 303
+      },
+      "improvement": 0.028080529810223798,
+      "improvement_95": [
+        0.02211899825620408,
+        0.034042061364243516
+      ],
+      "majority_auc": 0.7118678306038525,
+      "majority_auc_95": [
+        0.6885355165089935,
+        0.7352001446987115
+      ],
+      "majority_ties": 170,
+      "sample": {
+        "mean_prediction": 0.47205030670272874,
+        "observed": 0.542957042957043,
+        "questions": 2002
+      }
+    },
+    "eligible": {
+      "brier": 0.22537547619147552,
+      "constant_brier": 0.25384485350565145,
+      "fifths": [
+        {
+          "mean_prediction": 0.17035031819051616,
+          "observed": 0.19791666666666666,
+          "questions": 48
+        },
+        {
+          "mean_prediction": 0.31361791150125684,
+          "observed": 0.4061224489795918,
+          "questions": 490
+        },
+        {
+          "mean_prediction": 0.4958884977553709,
+          "observed": 0.5483405483405484,
+          "questions": 693
+        },
+        {
+          "mean_prediction": 0.6749974371156187,
+          "observed": 0.78125,
+          "questions": 400
+        },
+        {
+          "mean_prediction": 0.8397222888611893,
+          "observed": 0.84,
+          "questions": 25
+        }
+      ],
+      "flagged": {
+        "mean_prediction": 0.7194111581397374,
+        "observed": 0.8062730627306273,
+        "questions": 271
+      },
+      "improvement": 0.028469377314175898,
+      "improvement_95": [
+        0.021924512747206432,
+        0.035014241881145367
+      ],
+      "majority_auc": 0.7054626937984496,
+      "majority_auc_95": [
+        0.6797208517040604,
+        0.7312045358928388
+      ],
+      "majority_ties": 124,
+      "sample": {
+        "mean_prediction": 0.48097364306824264,
+        "observed": 0.5567632850241546,
+        "questions": 1656
+      }
+    },
+    "eligible_vs_wording": {
+      "brier_improvement": 0.008803603717119685,
+      "improvement_95": [
+        0.004074070601165924,
+        0.013533136833073445
+      ]
+    }
+  },
+  "threshold": 0.65
+}

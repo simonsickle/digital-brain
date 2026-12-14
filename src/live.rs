@@ -304,7 +304,11 @@ impl Live {
                 .working
                 .last()
                 .map_or(a.question.as_str(), |e| &e.text);
-            brain.notebook.consider(&speech.audit, a, text);
+            // Use the complete question reconstructed after a clarification.
+            // Preserve the length check on the original user input.
+            if text.chars().count() <= 512 {
+                brain.notebook.consider(&speech.audit, a, &a.question);
+            }
         }
         brain.notice_uncertainty();
         brain.monitor.pending.is_some()

@@ -9,6 +9,7 @@ use std::{fs, path::Path};
 use tokenizer::{Piece, Tokenizer};
 
 const D: usize = 384;
+pub(super) const QUESTION_FEATURES: usize = 2 * D;
 const H: usize = 32;
 const INTER: usize = 1536;
 const SEQUENCE: usize = 384;
@@ -193,7 +194,7 @@ impl Extractor {
         })
     }
 
-    fn logits(&self, ids: &[usize], first: usize) -> Vec<[f32; 2]> {
+    fn embeddings(&self, ids: &[usize], first: usize) -> Vec<f32> {
         let mut x = vec![0.; ids.len() * D];
         for (i, (row, id)) in x.as_chunks_mut::<D>().0.iter_mut().zip(ids).enumerate() {
             let role = usize::from(i >= first) * D;
@@ -202,6 +203,49 @@ impl Extractor {
             }
         }
         self.norm.apply(&mut x, None);
+        x
+    }
+
+    /// The question alone, with no candidate passage, answer or history.
+    /// Pool interior WordPieces at layers three and six. The special
+    /// tokens influence attention but are excluded from both means.
+    pub(super) fn question_features(&self, question: &str) -> Option<[f32; QUESTION_FEATURES]> {
+        if question.len() > 2048 {
+            return None;
+        }
+        let pieces = self.tokens.split(question);
+        if pieces.is_empty() || pieces.len() > MAX_QUESTION {
+            return None;
+        }
+        let mut ids = Vec::with_capacity(pieces.len() + 2);
+        ids.push(101);
+        ids.extend(pieces.iter().map(|p| p.id));
+        ids.push(102);
+        let mut x = self.embeddings(&ids, ids.len());
+        let mut result = [0.; QUESTION_FEATURES];
+        for (mean, block) in result
+            .as_chunks_mut::<D>()
+            .0
+            .iter_mut()
+            .zip(self.layers.as_chunks::<3>().0)
+        {
+            for layer in block {
+                x = layer.apply(&x);
+            }
+            for row in x.as_chunks::<D>().0.iter().skip(1).take(pieces.len()) {
+                for (sum, v) in mean.iter_mut().zip(row) {
+                    *sum += v;
+                }
+            }
+            for v in mean {
+                *v /= pieces.len() as f32;
+            }
+        }
+        result.iter().all(|v| v.is_finite()).then_some(result)
+    }
+
+    fn logits(&self, ids: &[usize], first: usize) -> Vec<[f32; 2]> {
+        let mut x = self.embeddings(ids, first);
         for layer in &self.layers {
             x = layer.apply(&x)
         }
