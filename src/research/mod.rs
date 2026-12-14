@@ -10,6 +10,7 @@ pub mod support;
 
 mod agenda;
 mod assess;
+pub mod availability;
 mod category;
 mod chain;
 mod clarify;

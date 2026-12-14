@@ -494,8 +494,11 @@ impl Brain {
             return format!("I want to investigate “{}”", goal.question);
         }
         if let Some(g) = self.notebook.library_gap() {
+            let evidence=self.notebook.search_history(&g.question).map(|h|format!(
+                " I found support here for {} of {} similar questions I checked. A source can still be wrong.",
+                h.supported,h.attempted)).unwrap_or_default();
             return format!(
-                "I want to check “{}” in the local reference library. {}",
+                "I want to check “{}” in the local reference library. {}{evidence}",
                 g.question,
                 g.assessment.map_or_else(String::new, |a| a.describe())
             );

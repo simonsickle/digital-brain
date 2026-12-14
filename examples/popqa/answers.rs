@@ -29,9 +29,9 @@ struct Span {
 }
 #[derive(Serialize, Deserialize)]
 pub struct Record {
-    index: usize,
-    subject: u64,
-    echo: bool,
+    pub(super) index: usize,
+    pub(super) subject: u64,
+    pub(super) echo: bool,
     rows: Vec<Span>,
 }
 pub fn collect(
@@ -77,7 +77,7 @@ pub fn load(path: &Path) -> Result<Vec<Record>> {
         .map(|v| Ok(serde_json::from_str(&v?)?))
         .collect()
 }
-fn validate(data: &[Record], seen: &mut BTreeSet<u64>) -> Result<()> {
+pub(super) fn validate(data: &[Record], seen: &mut BTreeSet<u64>) -> Result<()> {
     ensure!(
         data.iter().any(|r| !r.echo),
         "no questions after exclusions"
@@ -128,11 +128,16 @@ pub fn fit(data: &[Record]) -> Result<[f64; SIGNALS]> {
     logistic::fit(&rows)
 }
 #[derive(Clone, Copy)]
-struct Selection {
-    exact: bool,
-    included: bool,
-    probability: f64,
-    ambiguous: bool,
+pub(super) struct Selection {
+    pub(super) exact: bool,
+    pub(super) included: bool,
+    pub(super) probability: f64,
+    pub(super) ambiguous: bool,
+}
+impl Record {
+    pub(super) fn reading(&self) -> Option<Selection> {
+        select(self, |s| logistic::predict(features(s), *FIT))
+    }
 }
 fn select(record: &Record, predict: impl Fn(&Span) -> f64) -> Option<Selection> {
     record

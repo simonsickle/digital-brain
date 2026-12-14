@@ -42,6 +42,15 @@ pub struct Gap {
 }
 
 impl Gap {
+    /// Compare error estimates across calibrated guesses. Preserve the
+    /// separate treatment of unknowns, grade feedback and conflicts.
+    fn candidate(&self) -> Option<f64> {
+        let c = self.assessment?;
+        if c.basis != crate::confidence::Basis::TokenModel || self.reason != Reason::Unverified {
+            return None;
+        }
+        c.score
+    }
     pub fn ready(&self) -> bool {
         self.triggered_by.is_some() || self.observation.is_some()
     }
@@ -200,7 +209,43 @@ impl Notebook {
         if self.pending() || !self.goals.is_empty() || self.active_gap().is_some() {
             return None;
         }
-        self.best(|g| self.can_consult(g))
+        let first = self.best(|g| self.can_consult(g))?;
+        let Some(history) = self
+            .local_experience()
+            .filter(|_| first.candidate().is_some())
+        else {
+            return Some(first);
+        };
+        self.gaps
+            .iter()
+            .filter(|g| self.can_consult(g))
+            .filter_map(|g| {
+                let value = history.priority(&g.question, g.candidate()?)
+                    / (1. + 0.45 * f64::from(g.checks));
+                Some((g, value))
+            })
+            .min_by(|(a, x), (b, y)| {
+                y.total_cmp(x)
+                    .then_with(|| b.priority().total_cmp(&a.priority()))
+                    .then_with(|| a.opened.cmp(&b.opened))
+            })
+            .map(|(g, _)| g)
+    }
+    fn local_experience(&self) -> Option<&super::availability::Availability> {
+        let id = self.library()?.stats().fingerprint;
+        self.history
+            .as_ref()
+            .filter(|h| h.collection == id)
+            .map(|h| &h.availability)
+    }
+    /// Past opportunities to find a source. This rate does not grade
+    /// either the article or the first answer.
+    pub fn search_history(&self, question: &str) -> Option<super::availability::Searches> {
+        let similar = self.local_experience()?.similar(question);
+        (similar.attempted > 0).then_some(similar)
+    }
+    pub fn next_history(&self) -> Option<super::availability::Searches> {
+        self.search_history(&self.library_gap()?.question)
     }
     pub(crate) fn question_to_ask(&self) -> Option<&Gap> {
         if self.pending()

@@ -46,6 +46,8 @@ An ordinary factual question can elicit a guess first. If its confidence is belo
 
 The worker first checks the supplied notes and observations. If those already support an answer or show a conflict, it stops there. Otherwise it can [rank articles](passage-ranking.md) on disk. A later explicit question can reread a supported answer from the attached index. The automatic check records the collection fingerprint for that gap, including a miss. Sleeping and reloading the checkpoint with the same index cannot cause repeated searches on the same pending gap. Attaching a different collection can make it eligible again. Use `/research` for a deliberate retry.
 
+When several calibrated guesses compete for the library, the agent can learn [where its searches have helped](checking.md). The lab shows the counts for the next lookup. In chat use `/self curiosity`. Clearing research clears this history too.
+
 Searches of an attached collection run locally, with no public search grant. Preparing a reflex and choosing to investigate do not read the index. Reattach the file when resuming. Its path and file handle stay out of the checkpoint. The checkpoint can include a fingerprint, questions, source titles, quotations, and DBpedia resource links. Treat it as private. Clicking a link can disclose a topic to the website. Only attach collections you trust and keep the index read-only during use.
 
 ```sh

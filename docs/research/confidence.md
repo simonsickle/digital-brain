@@ -35,6 +35,8 @@ Treat these numbers as **subjective control signals**. They are distinct from th
 
 ## What changes
 
+The most intriguing question can be a poor use of a limited search. Once the agent has consulted an attached library, it learns which question openings have tended to yield support. This can change [which guess it checks first](checking.md). Both the original assessment and the uncertainty the agent feels remain available for inspection.
+
 * An unverified factual answer can leave an open question even when the model sounds certain. A repeated question gets up to 0.34 additional difficulty at default gain, scaled by its priority. Explicit brief requests and resource limits still apply.
 * A sufficiently interesting unverified candidate can prompt one [check of prior observations](seeking.md#checking-a-tentative-answer-against-memory). Without a matching observation, a candidate or lead can elicit one request for evidence during autonomous reflection. The agent cannot grant itself a public lookup. Asking, rehearsing or rephrasing a question earns no novelty reward and supplies no new observation.
 * A new matching reference allows a local check. A relevant statement in ordinary chat after a request for evidence can trigger one too. The priority of a ready question is `(curiosity + correction bonus) / (1 + 0.45 × checks)`. The bonus is 0.08 for mistakes and conflicts. Older questions break ties. Assigned research precedes spontaneous projects. A dormant question with no new evidence cannot continually restart the reader.

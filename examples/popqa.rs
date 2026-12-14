@@ -2,6 +2,8 @@
 //! both against a separate sample. No labels enter the model context.
 #[path = "popqa/answers.rs"]
 mod answers;
+#[path = "popqa/budget.rs"]
+mod budget;
 #[path = "popqa/comparison.rs"]
 mod comparison;
 #[path = "popqa/definitions.rs"]
@@ -16,6 +18,7 @@ mod population;
 mod stats;
 use anyhow::{Result, ensure};
 use brain::cortex::Chat;
+use brain::research::availability;
 use clap::{Parser, Subcommand};
 use population::{Profile, Trial};
 use std::{
@@ -31,6 +34,12 @@ struct Args {
 
 #[derive(Subcommand)]
 enum Task {
+    /// Which independent check helps most when time is limited?
+    Budget {
+        tsv: PathBuf,
+        guesses: PathBuf,
+        readings: PathBuf,
+    },
     /// Check direct definitions on PopQA and an independent country list.
     Definitions {
         index: PathBuf,
@@ -124,6 +133,18 @@ fn collect(cases: &[population::Case], start: usize, count: usize, profile: Prof
 }
 fn main() -> Result<()> {
     match Args::parse().task {
+        Task::Budget {
+            tsv,
+            guesses,
+            readings,
+        } => {
+            let report = budget::evaluate(
+                &population::population(&fs::read_to_string(tsv)?)?,
+                &read(guesses)?,
+                &answers::load(&readings)?,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
+        }
         Task::Definitions {
             index,
             tsv,

@@ -268,6 +268,7 @@ impl Session {
             "assessment":visible.then(|| self.brain.assessment()).flatten(),
             "clarification_titles":self.brain.clarification_titles(),
             "focus_question":visible.then(|| self.brain.notebook.focus().map(|g| &g.question)).flatten(),
+            "search_history":visible.then(||self.brain.notebook.next_history()).flatten(),
             "resources":{"listener":self.brain.listener.is_some(),"reader":reader,"vision":self.brain.sight.encoder.is_some(),"web":web,"investigating":self.brain.notebook.pending(),"library":self.brain.notebook.library().map(|lib|lib.stats().entries)},
             "backend":self.cortex.name(),"plastic":self.brain.agency.plastic,
             "tone":self.brain.experience.tone(),"blend":self.brain.experience.blend(),"adapter_actions":brain::PLASTIC_ACTIONS

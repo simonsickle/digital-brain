@@ -6,6 +6,8 @@ The research question is which changes let this agent use information more accur
 
 [Confidence and curiosity](confidence.md) tests how an uncertain answer or a surprising correction can drive the next question.
 
+[Which guess should I check first?](checking.md) compares four ways to spend a fixed number of searches and measures how often the agent obtains a correct answer that it previously missed.
+
 [From pixels to visual features](vision.md) checks a local Rust image encoder against the reference network.
 
 [A question that creates its own follow-up](two-questions.md) follows a partial answer across sleep and verifies two separate passages.

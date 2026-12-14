@@ -1,4 +1,5 @@
 //! Remember evidence separately from questions, assessments and model output.
+use super::availability::History;
 use super::library::Library;
 use super::{Document, Finding, Origin, Provider, Request, Verdict, index::keywords};
 use crate::{Audit, Memory};
@@ -74,11 +75,17 @@ pub struct Goal {
     pub(crate) permit: Option<Permission>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Work {
+    Assigned,
+    Revisit,
+    ConsultLibrary,
+}
 #[derive(Clone, Debug)]
 struct Project {
     ticket: u64,
     question: String,
-    spontaneous: bool,
+    work: Work,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -88,6 +95,8 @@ pub struct Notebook {
     pub(crate) gaps: Vec<super::Gap>,
     pub(crate) goals: Vec<Goal>,
     pub(crate) findings: Vec<Finding>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) history: Option<History>,
     #[serde(skip)]
     pub(super) library: Option<Arc<Library>>,
     #[serde(skip)]
@@ -107,6 +116,11 @@ impl Notebook {
     /// A launch-time resource. Neither a checkpoint nor a reply can
     /// request a filesystem path. Retire jobs from the previous mount.
     pub fn attach_library(&mut self, collection: Option<Arc<Library>>) {
+        if let (Some(c), Some(h)) = (&collection, &self.history)
+            && c.stats().fingerprint != h.collection
+        {
+            self.history = None;
+        }
         self.library = collection;
         self.open = None;
         self.revision = self.revision.wrapping_add(1);
@@ -134,6 +148,10 @@ impl Notebook {
             "invalid notebook size"
         );
         ensure!(self.verify_gaps(), "invalid open question memory");
+        ensure!(
+            self.history.as_ref().is_none_or(|h| h.availability.valid()),
+            "invalid search history"
+        );
         for d in &self.sources {
             ensure!(
                 d.origin == Origin::Reference
@@ -204,6 +222,7 @@ impl Notebook {
         self.goals.clear();
         self.gaps.clear();
         self.findings.clear();
+        self.history = None;
         self.permits.clear();
         self.open = None;
         self.revision = self.revision.wrapping_add(1);
@@ -243,12 +262,12 @@ impl Notebook {
     pub(crate) fn has_goal(&self) -> bool {
         !self.pending() && (!self.goals.is_empty() || self.active_gap().is_some())
     }
-    fn reserve(&mut self, question: &str, spontaneous: bool) -> u64 {
+    fn reserve(&mut self, question: &str, work: Work) -> u64 {
         self.ticket = self.ticket.wrapping_add(1);
         self.open = Some(Project {
             ticket: self.ticket,
             question: question.to_owned(),
-            spontaneous,
+            work,
         });
         self.ticket
     }
@@ -256,7 +275,7 @@ impl Notebook {
         if self
             .open
             .as_ref()
-            .is_some_and(|p| p.spontaneous && p.question.eq_ignore_ascii_case(q.trim()))
+            .is_some_and(|p| p.work != Work::Assigned && p.question.eq_ignore_ascii_case(q.trim()))
         {
             self.open = None;
         }
@@ -289,7 +308,7 @@ impl Notebook {
             // Only the question reaches this local check. It carries no
             // grant, speaker history or previous model answer.
             let question = g.question.clone();
-            let id = self.reserve(&question, true);
+            let id = self.reserve(&question, Work::ConsultLibrary);
             return Some(Request {
                 question,
                 minute,
@@ -304,7 +323,14 @@ impl Notebook {
         } else {
             return None;
         };
-        let id = self.reserve(&question, spontaneous);
+        let id = self.reserve(
+            &question,
+            if spontaneous {
+                Work::Revisit
+            } else {
+                Work::Assigned
+            },
+        );
         Some(self.request(&question, minute, memory, speaker, permit, Some(id)))
     }
     /// Before asking someone else, look for a relevant observation once.
@@ -332,7 +358,7 @@ impl Notebook {
         if docs.is_empty() {
             return None;
         }
-        let id = self.reserve(&question, true);
+        let id = self.reserve(&question, Work::Revisit);
         Some(self.observation_request(question, minute, docs, Some(id)))
     }
 
@@ -531,6 +557,27 @@ impl Notebook {
         let Some(f) = &audit.finding else { return };
         if !self.fresh(f) {
             return;
+        }
+        // Only learn about access to evidence from a completed, current
+        // local check. Foreground answers, assigned projects and canceled
+        // jobs do not teach these counters. This is never a grade.
+        if f.background.is_some()
+            && self
+                .open
+                .as_ref()
+                .is_some_and(|p| p.work == Work::ConsultLibrary)
+            && let Some(collection) = f.collection
+            && self
+                .library()
+                .is_some_and(|l| l.stats().fingerprint == collection)
+            && f.public_topic.is_none()
+        {
+            let h = self.history.get_or_insert_with(|| History {
+                collection,
+                availability: Default::default(),
+            });
+            h.availability
+                .record(&f.question, f.verdict == Verdict::Supported);
         }
         self.cancel(f.background);
         if f.background.is_none()
