@@ -1,0 +1,29 @@
+{
+  "composite": {
+    "questions": 128,
+    "answerable": 64,
+    "exact": 64,
+    "abstentions_with_answer": 0,
+    "wrong_span": 0,
+    "correct_abstentions": 64,
+    "unsupported": 0
+  },
+  "direct": {
+    "questions": 128,
+    "answerable": 64,
+    "exact": 64,
+    "abstentions_with_answer": 0,
+    "wrong_span": 0,
+    "correct_abstentions": 64,
+    "unsupported": 0
+  },
+  "transfer": {
+    "questions": 128,
+    "answerable": 64,
+    "exact": 64,
+    "abstentions_with_answer": 0,
+    "wrong_span": 0,
+    "correct_abstentions": 64,
+    "unsupported": 0
+  }
+}

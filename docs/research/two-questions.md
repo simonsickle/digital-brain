@@ -40,3 +40,19 @@ The first reading answers “Who designed the copper barometer?” The overall a
 * Forgetting the linking passage removes dependent findings and any outstanding cue that required the derived name. The retained conversation and original grade record remain distinct from the library. The current follow-up is recoverable only while its finding is among the last eight.
 
 This is a narrow form of composition. Misspellings, different titles, pronouns, a common name shared by two people, multiple contributors and indirect descriptions can defeat it. A prepared example tests the mechanism. Performance on general multi-step reading requires separate measurement.
+
+## Controlled reading experiment
+
+Run `cargo run --release --locked --example biographies` after installing the reader. The [Rust experiment](../../examples/biographies.rs) starts a fresh brain on each trial. It supplies only passages and a question. The scorer compares the final supported span with the hidden target by exact string equality. When the requested fact is absent, a correct decision requires withholding an answer. An intermediate name alone earns no credit on an answerable question.
+
+| Trial set | Correct on 64 answerable cases | Abstained on 64 controls |
+| --- | ---: | ---: |
+| Named person, original reader, `6afaf7c` | 55 | 64 |
+| Named person, with second wording | 64 | 64 |
+| Two sources, single reading, `67384fb` | 0 | 64 |
+| Two sources, two questions | 64 | 64 |
+| New roles, names, cities and voice, two questions | 64 | 64 |
+
+[Current measured counts](biographies-results.json) use the CPU reader and code at `e038d1b`. The early comparison arms used the release CLI with the same inputs. The original reader abstained on all nine missed direct answers. The next version recovered eight birthplaces and one place of death on an identical span with a second wording. The single-question reader abstained on every two-source case. The change in coverage came from actually answering both parts.
+
+There are 16 fictional profiles per set. Each has four answerable questions about locations or dates of birth and death, then four controls. The two-source cases add a distractor biography. Controls change the action, event, person or polarity. The transfer set switches from a passive design credit to active writing, composition, directing and invention credits. The same short sentence patterns recur, so these are mechanism tests with correlated cases. They cannot estimate general factual accuracy or language coverage. In a separate inspection of the first 1,000 HotpotQA validation questions, just one matched the narrow role and event form we searched for. Its title in the question differed from the source.
