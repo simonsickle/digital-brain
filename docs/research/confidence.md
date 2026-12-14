@@ -1,0 +1,42 @@
+# When uncertainty turns into curiosity
+
+Ask a question, then try `How sure are you?`, `What are you curious about?` and `/think`. The first two reports leave the answer, time and grade eligibility alone. The third gives the agent an opportunity to act.
+
+With the fast model server and reader installed, try the following from a fresh session.
+
+```sh
+target/release/brain --llm --reader .local/reader run < scripts/confidence.jsonl
+cargo test --locked --test confidence --test agenda --test self_model
+```
+
+The example supplies a passage after the first thought. Inspect `assessment`, `brain.self_model.latest.assessment` and `brain.notebook.gaps` in the output. The first field describes the current assessment. The second keeps the initial judgment. In the lab, open **Self-awareness & research** for the two meters and open questions.
+
+## Why a partial answer gets attention
+
+[Ten et al.](https://doi.org/10.1162/opmi.a.41) review accounts of why intermediate knowledge can elicit more curiosity than a blank or a familiar answer. [Recht and Yeung](https://doi.org/10.1016/j.cognition.2026.106626) report an association between the availability of candidate answers, confidence, curiosity and learning on trivia tasks. [Vogl et al.](https://doi.org/10.1037/emo0000578) relate high-confidence errors to surprise and exploration. These results motivate the controls below. The coefficients are engineering choices. The experiments here test the simulator's behavior.
+
+| Assessment | Basis | Curiosity |
+| --- | --- | --- |
+| Unknown | No candidate, including a template or a recognized abstention | 0.14 |
+| Partial | A related passage with no supported answer | 0.42 to 0.80, using passage answerability |
+| Doubtful, tentative, likely, strong | A candidate with score `p`. Boundaries are 0.30, 0.65 and 0.85 | `4p(1 − p)` |
+| Conflicted | Inconsistent decisions or sources | 0.94 |
+| Checked | A verified computation under its assumptions | 0 |
+| Rejected | Negative correctness grade | `0.48 + 0.52p`, using zero if there was no candidate |
+| Accepted | Positive correctness grade | 0 |
+
+The curve is normalized Bernoulli variance. A tentative candidate at 0.5 reaches peak curiosity. A blank has no score. A supported passage uses the reader's estimate of extracting the right span. These numbers say nothing about the trustworthiness of the author. A checked score of 1 applies only to the calculation with the given inputs. Grade endpoints describe the operator's decision. An accepted abstention still has no answer score.
+
+The initial scores for unchecked, reviewed, agreeing or translated, and recalled candidates are 0.50, 0.60, 0.68 and 0.84 respectively. The agent moves toward the [smoothed historical estimate](self-model.md) by `n / (n + 4)` for `n` previous grades. It uses the method and evidence record when available, otherwise the task record. Adding both histories would count many grades twice. An explicit hedge can limit the estimate to 0.60. This simple language heuristic can miss an abstention or mistake a disclaimer for one.
+
+Treat these numbers as **subjective control signals**. They are distinct from the measured grade histories, lexical similarity, logit gaps, preference rewards and the reader's calibration on another dataset. Only correctness grades train the accuracy records. Unchecked answers never enter the index of evidence. A report can change after a new finding while the original forecast and grade target remain intact.
+
+## What changes
+
+* An unverified factual answer can leave an open question even when the model sounds certain. A repeated question gets up to 0.34 additional difficulty at default gain, scaled by its priority. Explicit brief requests and resource limits still apply.
+* A sufficiently interesting unverified candidate or lead can elicit one request for evidence during autonomous reflection. The agent cannot grant itself a public lookup. Asking, rehearsing or rephrasing a question earns no novelty reward and supplies no new observation.
+* A new matching reference allows a local check. The priority of a ready question is `(curiosity + correction bonus) / (1 + 0.45 × checks)`. The bonus is 0.08 for mistakes and conflicts. Older questions break ties. Assigned research precedes spontaneous projects. A dormant question with no new evidence cannot continually restart the reader.
+* The size of an unexpected grade increases surprise. An error also increases interest in proportion to the old score. Stronger surprise can coexist with a lower estimate of accuracy.
+* The REPL exposes `confidence` for the latest scored response and `curiosity` for the question in focus. A missing score gives zero activation. Try `:signals` or `:link curiosity reflect 0.2`. The limbic `curiosity_gain` scales the urge to ask and invest more effort. Physical interrupts and urgent needs still take priority.
+
+The integration tests transfer only graded histories between otherwise identical agents. They compare effort on matching and unrelated questions, hold reward separate from accuracy, and make two questions eligible after sleep. They also test a delayed response arriving after another question, a high-confidence error, reduced curiosity gain, urgent thirst, one-time requests and old saved states.

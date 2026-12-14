@@ -1,6 +1,6 @@
 //! A compact account of this agent's observed competence and decisions.
 //! Forecasts are sealed before an answer. Only a grade is a label.
-use crate::{Action, Audit, Brain, Decision, Evidence, Reliability, Stage, clip};
+use crate::{Action, Audit, Brain, Confidence, Decision, Evidence, Reliability, Stage, clip};
 use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -146,9 +146,19 @@ pub struct Attempt {
     pub method: String,
     pub evidence: Evidence,
     pub post_answer: Option<f64>,
+    /// Frozen before any feedback. The issued answer stays in working memory.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assessment: Option<Confidence>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub selection: Option<crate::choice::Selection>,
     pub graded: Option<bool>,
+}
+
+impl Attempt {
+    pub fn current(&self) -> Option<Confidence> {
+        self.assessment
+            .map(|j| self.graded.map_or(j, |ok| j.graded(ok)))
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -242,10 +252,18 @@ impl SelfModel {
             review,
         }
     }
-    pub(crate) fn begin(&mut self, minute: u64, text: &str, forecast: Forecast, audit: &Audit) {
+    pub(crate) fn begin(
+        &mut self,
+        minute: u64,
+        text: &str,
+        forecast: Forecast,
+        audit: &Audit,
+        reply: &str,
+    ) {
         self.latest = Some(Attempt {
             minute,
             question: clip(text, 512),
+            assessment: Confidence::assess(&forecast, audit, reply),
             forecast,
             method: clip(&audit.route, 80),
             evidence: audit.evidence,
@@ -254,13 +272,14 @@ impl SelfModel {
             graded: None,
         });
     }
-    pub(crate) fn delivered(&mut self, audit: &Audit) {
+    pub(crate) fn delivered(&mut self, audit: &Audit, reply: &str) {
         if let Some(a) = &mut self.latest
             && a.evidence == Evidence::Deferred
         {
             a.method = clip(&audit.route, 80);
             a.evidence = audit.evidence;
             a.post_answer = audit.confidence;
+            a.assessment = Confidence::assess(&a.forecast, audit, reply);
             a.selection = audit.selection.clone();
         }
     }
@@ -301,6 +320,7 @@ impl SelfModel {
                 a.question.chars().count() <= 512
                     && a.method.chars().count() <= 80
                     && a.selection.as_ref().is_none_or(|s| s.valid())
+                    && a.assessment.is_none_or(Confidence::valid)
                     && a.forecast.correct <= a.forecast.examples
                     && (0.0..=1.0).contains(&a.forecast.probability)
                     && a.post_answer.is_none_or(|v| (0.0..=1.0).contains(&v)),
@@ -356,6 +376,9 @@ impl Aspect {
             | "why did you choose that"
             | "why did you make that decision" => Self::Choice,
             "how confident are you"
+            | "what is your confidence level"
+            | "how certain are you"
+            | "are you confident in that"
             | "are you sure"
             | "how sure are you"
             | "do you trust your last answer" => Self::Confidence,
@@ -390,6 +413,7 @@ pub struct SelfReport {
     pub description: String,
     pub choice: Option<Choice>,
     pub attempt: Option<Attempt>,
+    pub assessment: Option<Confidence>,
     pub next: Option<Action>,
     pub body_prediction: Option<crate::PredictionError>,
     pub skill: Option<Forecast>,
@@ -399,26 +423,29 @@ pub struct SelfReport {
 }
 
 impl Brain {
+    /// A later research result can qualify an answer without rewriting its
+    /// original assessment or taking ownership of the user's next grade.
+    pub fn assessment(&self) -> Option<Confidence> {
+        let a = self.self_model.latest.as_ref()?;
+        if a.graded.is_none()
+            && a.evidence != Evidence::Deferred
+            && let Some(f) = self
+                .notebook
+                .findings()
+                .iter()
+                .rev()
+                .find(|f| f.minute > a.minute && f.question.eq_ignore_ascii_case(&a.question))
+        {
+            return Some(Confidence::finding(f));
+        }
+        a.current()
+    }
     fn curiosity(&self) -> String {
         if let Some(goal) = self.notebook.goals().first() {
             return format!("I want to investigate “{}”", goal.question);
         }
-        if let Some(g) = self
-            .notebook
-            .active_gap()
-            .or_else(|| self.notebook.gaps().last())
-        {
-            return if let Some(title) = &g.triggered_by {
-                format!(
-                    "I want to see whether “{title}” helps answer “{}”",
-                    g.question
-                )
-            } else {
-                format!(
-                    "I have an unresolved question. “{}” I need more evidence.",
-                    g.question
-                )
-            };
+        if let Some(g) = self.notebook.focus() {
+            return g.describe();
         }
         if let Some(study) = self.science.learner() {
             return if study.contradicted() {
@@ -459,6 +486,7 @@ impl Brain {
             description: "Self-report is unavailable.".into(),
             choice: None,
             attempt: None,
+            assessment: None,
             next: None,
             body_prediction: None,
             skill: None,
@@ -472,6 +500,7 @@ impl Brain {
         let m = &self.self_model;
         r.choice = m.choice.clone();
         r.attempt = m.latest.clone();
+        r.assessment = self.assessment();
         let next = self.wiring.limbic.autonomous(self).preferred;
         r.next = Some(next);
         if self.wiring.access.forward_model {
@@ -530,7 +559,12 @@ impl Brain {
             let Some(a) = &m.latest else {
                 return "I have no recorded answer to assess.".to_string();
             };
-            let mut s = a.forecast.describe();
+            let mut s = String::new();
+            if let Some(j) = self.assessment() {
+                s.push_str(&j.describe());
+                s.push(' ');
+            }
+            s.push_str(&a.forecast.describe());
             match a.evidence {
                 Evidence::Deferred => {
                     s.push_str(" I have no completed response for this question.")

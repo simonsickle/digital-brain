@@ -87,7 +87,8 @@ fn map_probabilities_and_original_numeric_labels_before_pooling() {
     assert!(decision.pooled_scores && decision.valid());
     let mut b = Brain::default();
     let forecast = b.self_model.forecast(TEST, false);
-    b.self_model.begin(0, TEST, forecast, &a.audit);
+    b.self_model
+        .begin(0, TEST, forecast, &a.audit, &a.proposal.reply);
     let s = b.self_report(Aspect::Confidence, None);
     assert!(s.description.contains("2 of 3") && s.description.contains("affected my choice"));
 }

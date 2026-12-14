@@ -225,7 +225,7 @@ impl Brain {
                 self.monitor
                     .record_review(audit, q.minute, self.body.minute, &q.reply, &p.reply);
             self.self_model
-                .begin(self.body.minute, &q.text, forecast, &audit);
+                .begin(self.body.minute, &q.text, forecast, &audit, &p.reply);
             (p, source, warning, audit)
         } else if let Some(request) = project {
             context.input = request.question().to_owned();
@@ -269,6 +269,22 @@ impl Brain {
                     "Compared first-person observations in the story. No character was informed.",
                 ),
             )
+        } else if decision.preferred == Action::Reflect
+            && self.wiring.limbic.curiosity_gain > 0.
+            && let Some(reply) = self.notebook.ask_once()
+        {
+            context.allowed = vec![Action::Reflect];
+            context.input = "Request evidence for a tentative answer.".into();
+            (
+                Proposal {
+                    action: Action::Reflect,
+                    reply,
+                },
+                "curiosity".into(),
+                None,
+                crate::Audit::new("curiosity", crate::Evidence::Insufficient, 0)
+                    .checked("Asked once. The original answer is still awaiting evidence."),
+            )
         } else if let Some(e) = &experiment {
             context.allowed = vec![Action::Explore];
             context.input = "Choose a virtual experiment from the active study.".into();
@@ -286,9 +302,10 @@ impl Brain {
             crate::resolve(cortex, &context)
         };
         self.notebook.accept(&audit);
-        if let Some(q) = &question {
-            self.notebook
-                .consider(&audit, &q.text, self.body.minute, &reply);
+        if let Some(q) = &question
+            && let Some(a) = &self.self_model.latest
+        {
+            self.notebook.consider(&audit, a, &q.text);
         }
         if audit.evidence == crate::Evidence::Fallback
             && let Some(req) = &context.search
@@ -343,6 +360,10 @@ impl Brain {
             Action::Reflect if difference.is_some() => {
                 self.attention.reflections += 1;
                 "Considered a different viewpoint in the story".into()
+            }
+            Action::Reflect if source == "curiosity" => {
+                self.attention.reflections += 1;
+                "Requested evidence for a tentative answer".into()
             }
             Action::Reflect if inquiry.is_some() => {
                 self.attention.reflections += 1;

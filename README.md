@@ -105,6 +105,8 @@ Try “Why did you do that?”, “How confident are you?”, “What have you l
 
 The same reports are available as `/self`, `/self choice`, `/self gaps` and the other aspect names. [How the self-model is tested](docs/research/self-model.md).
 
+Try “How sure are you?” and “What are you curious about?” after a factual answer. A plausible guess can prompt one request for evidence on `/think`. Add a matching passage with `/read` and let the agent think again. [Confidence and curiosity](docs/research/confidence.md) explains the scores and the difference between a lead, a checked result and a correctness grade.
+
 Ask “Why did you feel that way?” or use `/self feelings`. The agent can replay its last appraisal with social feedback, body signals, learned expectations and other inputs removed. It separates the reaction at that instant from how it feels now. See [how to interpret the comparisons](docs/research/appraisal.md) and [try the example](scripts/feelings.jsonl).
 
 ## Change a neural link

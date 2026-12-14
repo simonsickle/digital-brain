@@ -1,0 +1,8 @@
+{"op":"say","text":"What is the capital of Italy?"}
+{"op":"say","text":"How sure are you?"}
+{"op":"say","text":"What are you curious about?"}
+{"op":"think"}
+{"op":"read","title":"Italy","text":"The capital of Italy is Rome."}
+{"op":"self_report","aspect":"curiosity"}
+{"op":"think"}
+{"op":"self_report","aspect":"confidence"}

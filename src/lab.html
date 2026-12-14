@@ -212,6 +212,11 @@ footer{padding:20px 0 30px;color:var(--muted);font-size:12px}
 </table>
 <p id="feeling-note" class="note"></p>
 </div>
+<div id="certainty" hidden>
+<div class="row"><small>Last answer</small><strong id="confidence-level"></strong></div>
+<div id="judgment-scale" class="note"></div>
+<p class="note">Subjective estimates guide which question to check. Only grades update the accuracy record.</p>
+</div>
 <small>Prior performance</small>
 <div id="skills" class="note">No answers graded yet.</div>
 <p id="pre-answer" class="note"></p>
@@ -668,7 +673,7 @@ function showFeelings(report){
  }
  panel.hidden=false;axis.onchange=render;render();
 }
-function paintResearch({brain:b,resources:r,outcome:o},cmd){
+function paintResearch({brain:b,resources:r,outcome:o,assessment,focus_question},cmd){
  const n=b.notebook,m=b.self_model,found=n.findings.at(-1);
  put('research-summary',n.sources.length+' saved · '+n.goals.length+' queued · '+(r.web?'Web enabled':'Local only'));
  put('research-mode',(r.reader?'Neural reader on. ':'Quotation search only. ')+(r.web?'Select a provider to send one public topic.':'Public search is off. Start with --web to enable it.'));
@@ -678,10 +683,15 @@ function paintResearch({brain:b,resources:r,outcome:o},cmd){
  $('gap-list').hidden=!n.gaps.length;
  put('gap-count',n.gaps.length+' unanswered question'+(n.gaps.length===1?'':'s'));
  put('gaps','');
- for(const gap of [...n.gaps].reverse()){
+ for(const gap of [...n.gaps].reverse().sort((a,b)=>Number(b.question===focus_question)-Number(a.question===focus_question))){
     const row=node($('gaps'),'div','','row note');
     const item=node(row,'div','');
     node(item,'strong',gap.question);
+    if(gap.assessment && b.body.stage==='Awake' && b.wiring.access.report){
+        const j=gap.assessment;
+        node(item,'p',(gap.question===focus_question?'In focus · ':'')+j.level+(j.score==null?'':' · confidence '+percentage(j.score))+' · curiosity '+percentage(j.curiosity));
+        if(gap.asked && !gap.triggered_by)node(item,'p','Asked for a source');
+    }
     node(item,'p',gap.triggered_by?'New evidence · '+gap.triggered_by:gap.reason.replaceAll('_',' ')+' · '+gap.checks+(gap.checks===1?' follow-up':' follow-ups'));
     const dismiss=node(row,'button','Dismiss');
     dismiss.setAttribute('aria-label','Dismiss '+gap.question);
@@ -709,6 +719,21 @@ function paintResearch({brain:b,resources:r,outcome:o},cmd){
  }
  if(b.body.stage!=='Awake'||!b.wiring.access.report)put('self-voice','Self-report is unavailable.');
  else if(!report&&$('self-voice').textContent==='Self-report is unavailable.')put('self-voice','Awake again. Ask for a current report.');
+ $('certainty').hidden=!assessment;
+ put('judgment-scale','');
+ put('confidence-level',assessment?assessment.level[0].toUpperCase()+assessment.level.slice(1):'');
+ if(assessment){
+    for(const [label,value]of [['Confidence',assessment.score],['Curiosity',assessment.curiosity]]){
+        const row=node($('judgment-scale'),'div','','row');
+        node(row,'span',label);
+        if(value!=null){
+            const meter=node(row,'meter','');
+            meter.value=value;
+            meter.setAttribute('aria-label',label);
+        }
+        node(row,'strong',value==null?'No candidate':percentage(value));
+    }
+ }
  const skills=Object.entries(m.initial);
  put('skills',skills.length?'':'No first answers graded yet.');
  for(const [name,h]of skills)node($('skills'),'p',name+' · '+h.correct+' of '+h.graded+' correct · '+percentage((h.correct+1)/(h.graded+2))+' next estimate');

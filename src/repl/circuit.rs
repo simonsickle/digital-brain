@@ -36,6 +36,8 @@ pub enum Signal {
     Cortisol,
     Control,
     GoalMatch,
+    Confidence,
+    Curiosity,
     Internal,
     External,
 }
@@ -76,6 +78,11 @@ impl Signal {
             (Cortisol, c.cortisol),
             (Control, brain.control),
             (GoalMatch, brain.attention.goal_match),
+            (
+                Confidence,
+                brain.assessment().and_then(|j| j.score).unwrap_or_default(),
+            ),
+            (Curiosity, brain.notebook.curiosity()),
             (Internal, f64::from(internal)),
             (External, f64::from(!internal)),
         ]

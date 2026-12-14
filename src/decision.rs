@@ -323,7 +323,12 @@ impl LimbicModel {
                                 || brain.inquiry().is_some()
                                 || brain.story.discrepancy().is_some() =>
                         {
-                            0.91
+                            0.91 + 0.22
+                                * self.curiosity_gain
+                                * brain.notebook.active_gap().map_or(0., |g| g.priority())
+                        }
+                        Reflect if let Some(g) = brain.notebook.question_to_ask() => {
+                            0.98 * self.curiosity_gain * g.priority()
                         }
                         Reflect if !brain.goal.is_empty() => 0.28,
                         Connect if brain.last_action == Some(Connect) => -0.55,

@@ -10,6 +10,8 @@ pub use access::*;
 pub mod belief;
 pub mod causal;
 pub mod choice;
+pub mod confidence;
+pub use confidence::{Confidence, ConfidenceLevel};
 pub mod deduction;
 pub mod exact;
 mod investigation;
@@ -591,6 +593,17 @@ impl Brain {
                 self.self_model.grade(correct);
                 if let Some(a) = &self.self_model.latest {
                     self.notebook.graded(a, correct);
+                    if let Some(score) = a.assessment.and_then(|j| j.score) {
+                        let error = (f64::from(correct) - score).abs();
+                        let affect = &mut self.affect;
+                        affect.surprise += (1. - affect.surprise) * 0.55 * error;
+                        if !correct {
+                            affect.interest += (1. - affect.interest)
+                                * 0.25
+                                * error
+                                * self.wiring.limbic.curiosity_gain;
+                        }
+                    }
                 }
                 if correct
                     && let Some(review) = &self.monitor.review
@@ -872,11 +885,12 @@ impl Brain {
             resolve(cortex, &context)
         };
         self.notebook.accept(&audit);
-        self.notebook
-            .consider(&audit, &s.text, self.body.minute, &proposal.reply);
         let audit = self.monitor.record(audit);
         self.self_model
-            .begin(self.body.minute, &s.text, forecast, &audit);
+            .begin(self.body.minute, &s.text, forecast, &audit, &proposal.reply);
+        if let Some(a) = &self.self_model.latest {
+            self.notebook.consider(&audit, a, &s.text);
+        }
         let audit = Some(audit);
         self.monitor.answered_at = Some(self.body.minute);
         let Proposal { action, reply } = proposal;

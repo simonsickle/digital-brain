@@ -269,11 +269,14 @@ impl Live {
             _ => return false,
         }
         brain.notebook.accept(&speech.audit);
-        brain.self_model.delivered(&speech.audit);
+        brain.self_model.delivered(&speech.audit, &speech.reply);
         if let Some(a) = &brain.self_model.latest {
-            brain
-                .notebook
-                .consider(&speech.audit, &a.question, a.minute, &speech.reply);
+            let text = brain
+                .memory
+                .working
+                .last()
+                .map_or(a.question.as_str(), |e| &e.text);
+            brain.notebook.consider(&speech.audit, a, text);
         }
         brain.monitor.pending.is_some()
     }

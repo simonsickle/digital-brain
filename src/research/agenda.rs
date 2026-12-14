@@ -2,7 +2,7 @@
 //! There is no timer and the system never retries just because time passed.
 use super::{Document, Notebook, Origin, Verdict, index::keywords, validate_question};
 use crate::{
-    Audit, Evidence,
+    Audit, Confidence, ConfidenceLevel, Evidence,
     self_model::{Attempt, Domain},
 };
 use serde::{Deserialize, Serialize};
@@ -24,8 +24,56 @@ pub struct Gap {
     pub opened: u64,
     pub reason: Reason,
     pub checks: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assessment: Option<Confidence>,
+    /// A request for help can be voiced once, without consuming a check.
+    #[serde(default)]
+    pub asked: bool,
     /// A new, matching document makes one more attempt worth considering.
     pub triggered_by: Option<String>,
+}
+
+impl Gap {
+    /// Curiosity about the answer and the cost of retrying are separate.
+    pub fn priority(&self) -> f64 {
+        let interest = self.assessment.map_or(0.14, |j| j.curiosity);
+        let correction = if matches!(self.reason, Reason::Wrong | Reason::Conflict) {
+            0.08
+        } else {
+            0.
+        };
+        (interest + correction) / (1. + 0.45 * f64::from(self.checks))
+    }
+    fn can_ask(&self) -> bool {
+        !self.asked
+            && self.checks == 0
+            && self.triggered_by.is_none()
+            && self.reason == Reason::Unverified
+            && self.assessment.is_some_and(|j| {
+                matches!(
+                    j.level,
+                    ConfidenceLevel::Tentative | ConfidenceLevel::Likely | ConfidenceLevel::Partial
+                ) && j.curiosity >= 0.70
+            })
+    }
+    pub fn describe(&self) -> String {
+        let mut text = if let Some(title) = &self.triggered_by {
+            format!(
+                "I want to see whether “{title}” helps answer “{}”",
+                self.question
+            )
+        } else {
+            format!(
+                "I have an unresolved question. “{}” I need more evidence.",
+                self.question
+            )
+        };
+        if let Some(j) = self.assessment {
+            text.push(' ');
+            text.push_str(&j.describe());
+        }
+        text
+    }
 }
 
 fn matches(q: &str, d: &Document) -> bool {
@@ -75,17 +123,38 @@ impl Notebook {
             }
         }
     }
+    fn best(&self, eligible: impl Fn(&Gap) -> bool) -> Option<&Gap> {
+        self.gaps.iter().filter(|g| eligible(g)).min_by(|a, b| {
+            b.priority()
+                .total_cmp(&a.priority())
+                .then_with(|| a.opened.cmp(&b.opened))
+        })
+    }
     pub(crate) fn active_gap(&self) -> Option<&Gap> {
-        self.gaps
-            .iter()
-            .filter(|g| g.triggered_by.is_some())
-            .min_by_key(|g| {
-                (
-                    g.checks,
-                    !matches!(g.reason, Reason::Wrong | Reason::Conflict),
-                    g.opened,
-                )
-            })
+        self.best(|g| g.triggered_by.is_some())
+    }
+    pub(crate) fn question_to_ask(&self) -> Option<&Gap> {
+        if self.pending() || !self.goals.is_empty() || self.active_gap().is_some() {
+            return None;
+        }
+        self.best(Gap::can_ask)
+    }
+    pub(crate) fn ask_once(&mut self) -> Option<String> {
+        let q = self.question_to_ask()?.question.clone();
+        self.gaps.iter_mut().find(|g| g.question == q)?.asked = true;
+        Some(format!(
+            "I’m still unsure about “{q}” What source or observation could I use to check it?"
+        ))
+    }
+    pub fn focus(&self) -> Option<&Gap> {
+        self.active_gap()
+            .or_else(|| self.question_to_ask())
+            .or_else(|| self.best(|_| true))
+    }
+    pub fn curiosity(&self) -> f64 {
+        self.focus()
+            .and_then(|g| g.assessment)
+            .map_or(0., |j| j.curiosity)
     }
     pub(super) fn scheduled(&mut self, q: &str) {
         if let Some(g) = self
@@ -103,7 +172,7 @@ impl Notebook {
             .retain(|g| !g.question.eq_ignore_ascii_case(q.trim()));
         old > self.gaps.len()
     }
-    fn unresolved(&mut self, q: &str, minute: u64, reason: Reason) {
+    fn unresolved(&mut self, q: &str, minute: u64, reason: Reason, assessment: Option<Confidence>) {
         let text = q.trim();
         if validate_question(text).is_err()
             || crate::memory::personal::field(text).is_some()
@@ -117,7 +186,8 @@ impl Notebook {
             .find(|g| g.question.eq_ignore_ascii_case(text))
         {
             if reason == Reason::Wrong || g.reason != Reason::Wrong {
-                g.reason = reason
+                g.reason = reason;
+                g.assessment = assessment;
             }
             return;
         }
@@ -134,6 +204,8 @@ impl Notebook {
             opened: minute,
             reason,
             checks: 0,
+            assessment,
+            asked: false,
             triggered_by: None,
         });
     }
@@ -141,38 +213,29 @@ impl Notebook {
         if correct {
             self.dismiss(&a.question);
         } else {
-            self.unresolved(&a.question, a.minute, Reason::Wrong)
+            self.unresolved(&a.question, a.minute, Reason::Wrong, a.current())
         }
     }
-    pub(crate) fn consider(&mut self, a: &Audit, text: &str, minute: u64, reply: &str) {
-        if a.finding.is_some() || a.evidence == Evidence::Deferred || text.chars().count() > 512 {
+    pub(crate) fn consider(&mut self, audit: &Audit, attempt: &Attempt, text: &str) {
+        if audit.finding.is_some()
+            || audit.evidence == Evidence::Deferred
+            || text.chars().count() > 512
+        {
             return;
         }
-        if a.evidence == Evidence::Exact {
-            self.dismiss(text);
-            return;
-        }
-        let lower = reply.trim_start().to_ascii_lowercase();
-        let explicit_gap = [
-            "i don't know",
-            "i do not know",
-            "i'm not sure",
-            "i am not sure",
-            "i need a model",
-            "i need more information",
-            "i have no record",
-        ]
-        .iter()
-        .any(|v| lower.starts_with(v));
-        let why = match a.evidence {
+        let reason = match audit.evidence {
+            Evidence::Exact => {
+                self.dismiss(text);
+                return;
+            }
             Evidence::Disagreement => Reason::Conflict,
             Evidence::Insufficient | Evidence::Fallback => Reason::NoAnswer,
-            _ if explicit_gap || (a.route == "template" && text.ends_with('?')) => {
+            _ if attempt.assessment.is_some() && audit.evidence != Evidence::Cited => {
                 Reason::Unverified
             }
             _ => return,
         };
-        self.unresolved(text, minute, why);
+        self.unresolved(text, attempt.minute, reason, attempt.assessment);
     }
     pub(super) fn after_search(&mut self, f: &super::Finding) {
         let reason = match f.verdict {
@@ -184,12 +247,13 @@ impl Notebook {
             Verdict::Related => Reason::Unverified,
             Verdict::Missing => Reason::NoAnswer,
         };
-        self.unresolved(&f.question, f.minute, reason);
+        self.unresolved(&f.question, f.minute, reason, Some(Confidence::finding(f)));
     }
     pub(super) fn verify_gaps(&self) -> bool {
         self.gaps.len() <= MAX_GAPS
             && self.gaps.iter().all(|g| {
                 validate_question(&g.question).is_ok()
+                    && g.assessment.is_none_or(Confidence::valid)
                     && g.triggered_by.as_ref().is_none_or(|name| {
                         self.sources.iter().any(|s| {
                             s.origin == Origin::Reference

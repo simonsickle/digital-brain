@@ -138,6 +138,20 @@ impl Context {
             if skill.examples > 0 {
                 signals["prior_skill"] = json!({"domain":skill.domain,"graded":skill.examples,"correct":skill.correct,"forecast_percent":pct(skill.probability),"needs_check":skill.weak()});
             }
+            if let Some(g) = b
+                .notebook
+                .gaps()
+                .iter()
+                .find(|g| g.question.eq_ignore_ascii_case(s.text.trim()))
+                && let Some(j) = g.assessment
+            {
+                signals["unresolved_question"] = json!({"level":j.level, "confidence":j.score.map(pct), "curiosity":pct(j.curiosity)});
+            }
+        } else if !orient
+            && let Some(g) = b.notebook.focus()
+            && let Some(j) = g.assessment
+        {
+            signals["open_question"] = json!({"level":j.level,"curiosity":pct(j.curiosity),"new_source":g.triggered_by.is_some()});
         }
         if b.monitor.unresolved {
             signals["previous_answer_unresolved"] = json!(true);
@@ -432,6 +446,9 @@ impl Chat {
                         | "body_surprise"
                         | "clarity"
                         | "previous_answer_unresolved"
+                        | "prior_skill"
+                        | "unresolved_question"
+                        | "open_question"
                         | "source_uncertain"
                         | "movement"
                         | "experiment"

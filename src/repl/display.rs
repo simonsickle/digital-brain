@@ -48,6 +48,13 @@ pub(super) fn outcome(
         if let Some(w) = &t.warning {
             writeln!(text, "  Warning · {w:?}")?;
         }
+        if !thinking
+            && brain.wiring.access.report
+            && brain.body.stage == crate::Stage::Awake
+            && let Some(j) = brain.assessment()
+        {
+            writeln!(text, "  {}", j.describe())?;
+        }
         if let Some(audit) = &t.audit {
             if let Some(f) = &audit.finding {
                 for (i, c) in f.citations.iter().enumerate() {

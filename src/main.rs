@@ -196,7 +196,16 @@ impl Session {
     }
     fn snapshot(&self, out: Outcome) -> Value {
         let (reader, web) = self.cortex.resources();
-        json!({"brain":self.brain,"outcome":out,"resources":{"listener":self.brain.listener.is_some(),"reader":reader,"web":web,"investigating":self.brain.notebook.pending()},"backend":self.cortex.name(),"plastic":self.brain.agency.plastic,"tone":self.brain.experience.tone(),"blend":self.brain.experience.blend(),"adapter_actions":brain::PLASTIC_ACTIONS})
+        let visible =
+            self.brain.body.stage == brain::Stage::Awake && self.brain.wiring.access.report;
+        json!({
+            "brain":self.brain, "outcome":out,
+            "assessment":visible.then(|| self.brain.assessment()).flatten(),
+            "focus_question":visible.then(|| self.brain.notebook.focus().map(|g| &g.question)).flatten(),
+            "resources":{"listener":self.brain.listener.is_some(),"reader":reader,"web":web,"investigating":self.brain.notebook.pending()},
+            "backend":self.cortex.name(),"plastic":self.brain.agency.plastic,
+            "tone":self.brain.experience.tone(),"blend":self.brain.experience.blend(),"adapter_actions":brain::PLASTIC_ACTIONS
+        })
     }
     fn json(&mut self, cmd: Command) -> Result<Value> {
         let out = self.step(cmd)?;
@@ -334,6 +343,13 @@ impl Session {
                 eprintln!("Model fallback: {w}");
             }
             println!("  [{} · {:?}] {}", t.source, t.action, t.reply);
+            if !autonomous
+                && self.brain.wiring.access.report
+                && self.brain.body.stage == brain::Stage::Awake
+                && let Some(j) = self.brain.assessment()
+            {
+                println!("  {}", j.describe());
+            }
             if autonomous {
                 let a = &self.brain.agency;
                 println!(
