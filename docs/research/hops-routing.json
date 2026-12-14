@@ -1,0 +1,194 @@
+{
+  "all": {
+    "questions": 500,
+    "supporting_titles": 1000,
+    "unavailable_titles": 0,
+    "independent": {
+      "all_at_two": 203,
+      "all_at_three": 305,
+      "found_at_two": 690,
+      "found_at_three": 800,
+      "total_selected": 1497,
+      "indirect": 0,
+      "indirect_correct": 0
+    },
+    "coverage": {
+      "all_at_two": 268,
+      "all_at_three": 346,
+      "found_at_two": 760,
+      "found_at_three": 843,
+      "total_selected": 1497,
+      "indirect": 0,
+      "indirect_correct": 0
+    },
+    "linked": {
+      "all_at_two": 337,
+      "all_at_three": 419,
+      "found_at_two": 831,
+      "found_at_three": 917,
+      "total_selected": 1497,
+      "indirect": 17,
+      "indirect_correct": 17
+    },
+    "routed": {
+      "all_at_two": 360,
+      "all_at_three": 434,
+      "found_at_two": 855,
+      "found_at_three": 932,
+      "total_selected": 1497,
+      "indirect": 15,
+      "indirect_correct": 15
+    },
+    "chose_coverage": 136,
+    "routed_vs_linked_at_two": {
+      "gains": 27,
+      "losses": 4
+    },
+    "routed_vs_linked_at_three": {
+      "gains": 17,
+      "losses": 2
+    },
+    "routed_changed_three_on_reversal": 0,
+    "pair_vs_independent_at_two": {
+      "gains": 154,
+      "losses": 20
+    },
+    "pair_vs_independent_at_three": {
+      "gains": 125,
+      "losses": 11
+    },
+    "pair_vs_coverage_at_three": {
+      "gains": 94,
+      "losses": 21
+    },
+    "changed_three_on_reversal": 0
+  },
+  "bridge": {
+    "questions": 403,
+    "supporting_titles": 806,
+    "unavailable_titles": 0,
+    "independent": {
+      "all_at_two": 170,
+      "all_at_three": 247,
+      "found_at_two": 562,
+      "found_at_three": 645,
+      "total_selected": 1209,
+      "indirect": 0,
+      "indirect_correct": 0
+    },
+    "coverage": {
+      "all_at_two": 187,
+      "all_at_three": 255,
+      "found_at_two": 582,
+      "found_at_three": 655,
+      "total_selected": 1209,
+      "indirect": 0,
+      "indirect_correct": 0
+    },
+    "linked": {
+      "all_at_two": 281,
+      "all_at_three": 345,
+      "found_at_two": 679,
+      "found_at_three": 746,
+      "total_selected": 1209,
+      "indirect": 17,
+      "indirect_correct": 17
+    },
+    "routed": {
+      "all_at_two": 279,
+      "all_at_three": 343,
+      "found_at_two": 677,
+      "found_at_three": 744,
+      "total_selected": 1209,
+      "indirect": 15,
+      "indirect_correct": 15
+    },
+    "chose_coverage": 40,
+    "routed_vs_linked_at_two": {
+      "gains": 2,
+      "losses": 4
+    },
+    "routed_vs_linked_at_three": {
+      "gains": 0,
+      "losses": 2
+    },
+    "routed_changed_three_on_reversal": 0,
+    "pair_vs_independent_at_two": {
+      "gains": 128,
+      "losses": 17
+    },
+    "pair_vs_independent_at_three": {
+      "gains": 107,
+      "losses": 9
+    },
+    "pair_vs_coverage_at_three": {
+      "gains": 94,
+      "losses": 4
+    },
+    "changed_three_on_reversal": 0
+  },
+  "comparison": {
+    "questions": 97,
+    "supporting_titles": 194,
+    "unavailable_titles": 0,
+    "independent": {
+      "all_at_two": 33,
+      "all_at_three": 58,
+      "found_at_two": 128,
+      "found_at_three": 155,
+      "total_selected": 288,
+      "indirect": 0,
+      "indirect_correct": 0
+    },
+    "coverage": {
+      "all_at_two": 81,
+      "all_at_three": 91,
+      "found_at_two": 178,
+      "found_at_three": 188,
+      "total_selected": 288,
+      "indirect": 0,
+      "indirect_correct": 0
+    },
+    "linked": {
+      "all_at_two": 56,
+      "all_at_three": 74,
+      "found_at_two": 152,
+      "found_at_three": 171,
+      "total_selected": 288,
+      "indirect": 0,
+      "indirect_correct": 0
+    },
+    "routed": {
+      "all_at_two": 81,
+      "all_at_three": 91,
+      "found_at_two": 178,
+      "found_at_three": 188,
+      "total_selected": 288,
+      "indirect": 0,
+      "indirect_correct": 0
+    },
+    "chose_coverage": 96,
+    "routed_vs_linked_at_two": {
+      "gains": 25,
+      "losses": 0
+    },
+    "routed_vs_linked_at_three": {
+      "gains": 17,
+      "losses": 0
+    },
+    "routed_changed_three_on_reversal": 0,
+    "pair_vs_independent_at_two": {
+      "gains": 26,
+      "losses": 3
+    },
+    "pair_vs_independent_at_three": {
+      "gains": 18,
+      "losses": 2
+    },
+    "pair_vs_coverage_at_three": {
+      "gains": 0,
+      "losses": 17
+    },
+    "changed_three_on_reversal": 0
+  }
+}

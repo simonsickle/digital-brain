@@ -63,3 +63,16 @@ Following mentions displaced useful sources on nine comparison questions that th
 The comparison policy looks at the wording of the question first. For “Which is older, the copper barometer or the glass clock?” a useful reading list should cover both objects even if one of the passages points to the inventor's biography. For “Who designed the copper barometer?” the reference to a person can be useful. Both runs use the same three-document budget. The question can be misread, for example if the word “or” is part of a book title.
 
 To repeat the [second comparison](protocol.md#adapting-the-source-search), use a fresh working directory and replace the offsets above with `500 600 700 800 900`. The new `routed` arm uses the same choice rule as live research. The `linked` arm always uses links and remains available as a control. A connection may still be displayed between retrieved passages when it received no ranking bonus.
+
+### Results on the next 500 questions
+
+The [adaptive policy](https://github.com/simonsickle/digital-brain/commit/66a014e) found all supporting titles by the third selection for **434 of 500 questions**. Following mentions every time gave 419. The adaptive policy gained 17 cases and lost two (paired exact two-sided p = 0.000729). At two passages it gained 27 and lost four (p = 0.0000340). The 500 question IDs were distinct from those used in the earlier study. The old executable reproduced every control count. An independent implementation of the word cues confirmed the routing counts.
+
+| Selection rule | All by 2 | All by 3 | Individual titles by 2 /1,000 | Individual titles by 3 /1,000 |
+| --- | ---: | ---: | ---: | ---: |
+| Independent BM25 | 203 | 305 | 690 | 800 |
+| Coverage and titles | 268 | 346 | 760 | 843 |
+| With links | 337 | 419 | 831 | 917 |
+| Chosen from wording | 360 | 434 | 855 | 932 |
+
+The rule chose coverage for 136 questions, including 96 of 97 labeled comparisons and 40 of 403 labeled bridge questions. Among comparisons it recovered all titles for 91, up from 74. On bridge questions it dropped from 345 to 343. Reversing the passages changed none of the adaptive three-title sets. A question containing “or” can still require following a reference. The [full report](hops-routing.json) shows the separate effects. This second experiment tests the decision to switch methods, with the same limits on interpretation as the first.
