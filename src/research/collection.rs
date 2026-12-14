@@ -93,12 +93,18 @@ fn select(question: &str, readings: &[Reading]) -> Option<(Verdict, Vec<Citation
     ))
 }
 
-fn archive(library: &Library, reader: &Extractor, mut result: Finding) -> Finding {
+fn archive(
+    library: &Library,
+    reader: &Extractor,
+    mut result: Finding,
+    source_notes: &[String],
+) -> Finding {
     let q = &result.question;
     result.collection = Some(library.stats().fingerprint);
     if let Some(choices) = super::clarify::versions(library, q) {
         result.documents += choices.len();
         result.connections.clear();
+        result.notes = source_notes.to_owned();
         result.citations = choices;
         result.verdict = Verdict::Ambiguous;
         return result;
@@ -114,6 +120,7 @@ fn archive(library: &Library, reader: &Extractor, mut result: Finding) -> Findin
                 result.verdict = verdict;
                 result.citations = citations;
                 result.connections.clear();
+                result.notes = source_notes.to_owned();
             }
             match n {
                 0 => "The archive returned no passages.".into(),
@@ -127,6 +134,71 @@ fn archive(library: &Library, reader: &Extractor, mut result: Finding) -> Findin
     if result.notes.len() < 8 {
         result.notes.push(note);
     }
+    result
+}
+
+/// A direct statement can occur in an article named after the answer.
+/// Only the capital relation has enough examples here to promote a lead.
+fn look_for_definition(library: &Library, mut result: Finding, source_notes: &[String]) -> Finding {
+    if result.chain.is_some()
+        || matches!(result.verdict, Verdict::Conflict | Verdict::Ambiguous)
+        || (library.stats().source == Source::Dbpedia && !library.calibrated_ranking())
+    {
+        return result;
+    }
+    let Ok(Some(found)) = library.definitions(&result.question) else {
+        return result;
+    };
+    if found.definitions.is_empty() {
+        return result;
+    }
+    let mut citations = vec![];
+    for definition in &found.definitions {
+        let Some(doc) = document(definition.article().clone(), library.stats().source) else {
+            return result;
+        };
+        let mut citation = assess::assess(&result.question, &doc, 1., None);
+        citation.quote = clip(&doc.text, 460);
+        if found.capital {
+            citation.answer = Some(definition.answer().to_owned());
+        }
+        citations.push(citation);
+    }
+    let note = if !found.capital {
+        if !matches!(result.verdict, Verdict::Related | Verdict::Missing) {
+            return result;
+        }
+        result.verdict = Verdict::Related;
+        "I found a possible definition. I still need to check the intended subject."
+    } else {
+        if result.verdict == Verdict::Supported && citations.len() == 1 {
+            let Some(neural) = result.citations.first() else {
+                return result;
+            };
+            if neural.answer.as_deref().is_some_and(|s| {
+                super::index::words(s).eq(super::index::words(found.definitions[0].answer()))
+            }) {
+                // Reading the same fact twice provides no independent grade.
+                return result;
+            }
+            citations.push(neural.clone());
+        }
+        if citations.len() > 1 {
+            result.verdict = Verdict::Conflict;
+            "I found more than one proposed capital. I need an independent check."
+        } else {
+            result.verdict = Verdict::Supported;
+            "I found a direct definition in the city's own entry. The statement can be out of date."
+        }
+    };
+    result.citations = citations;
+    result.connections.clear();
+    result.documents += found.examined;
+    result.collection = Some(library.stats().fingerprint);
+    // Keep provider warnings. Drop the previous search's verdict or notes
+    // about quotations once a different passage has settled the question.
+    result.notes = source_notes.iter().take(7).cloned().collect();
+    result.notes.push(note.into());
     result
 }
 
@@ -150,7 +222,7 @@ pub(super) fn read(
         && initial.chain.is_none()
         && subject(&req.question).is_some()
     {
-        return archive(library, reader, initial);
+        return look_for_definition(library, archive(library, reader, initial, &notes), &notes);
     }
     let id = library.stats().fingerprint;
     let (mut result, label) = match search(library, &req.question) {
@@ -170,7 +242,7 @@ pub(super) fn read(
             };
             let answer = if library.stats().source == Source::Dbpedia {
                 // No calibrated reader for this request. Offer quotations only.
-                let candidate = assess::find(req, &found, None, notes);
+                let candidate = assess::find(req, &found, None, notes.clone());
                 if initial.verdict == Verdict::Missing {
                     candidate
                 } else {
@@ -178,7 +250,7 @@ pub(super) fn read(
                 }
             } else {
                 docs.extend(found);
-                assess::find(req, &docs, reader, notes)
+                assess::find(req, &docs, reader, notes.clone())
             };
             (answer, label)
         }
@@ -187,5 +259,5 @@ pub(super) fn read(
     if result.notes.len() < 8 {
         result.notes.push(label);
     }
-    result
+    look_for_definition(library, result, &notes)
 }

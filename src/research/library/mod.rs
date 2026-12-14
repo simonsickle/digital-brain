@@ -4,6 +4,7 @@ pub mod answers;
 mod build;
 mod ranking;
 mod retrieval;
+pub mod statements;
 mod subject;
 mod titles;
 pub use ranking::{FEATURES, Passage, WEIGHTS};

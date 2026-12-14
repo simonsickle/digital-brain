@@ -54,6 +54,53 @@ fn query(q: &str) -> Command {
         provider: Provider::Wikipedia,
     }
 }
+
+#[test]
+fn the_answer_article_can_settle_a_capital_question_without_a_reader() {
+    use brain::confidence::Basis;
+    const Q: &str = "What is the capital of Ória?";
+    let data = r#"{"title":"Capital of Ória","text":"Read about the capital of Ória here."}
+{"title":"Oria City","text":"Oria City is the capital of Ória County."}
+{"title":"Éva","text":"Éva (formerly Eve) is the capital and largest city of Ória. The river runs north."}
+{"title":"The valley","text":"The valley is the former capital of Ória."}"#;
+    let mut brain = mounted(data);
+    let result = brain.execute(query(Q), &Reflex).unwrap().turn.unwrap();
+    assert_eq!(result.audit.unwrap().calls, 0);
+    let f = brain.notebook.latest().unwrap();
+    assert_eq!(f.verdict, Verdict::Supported);
+    assert_eq!(f.citations.len(), 1);
+    let c = &f.citations[0];
+    assert_eq!(c.title, "Éva");
+    assert_eq!(c.answer.as_deref(), Some("Éva"));
+    assert!(c.quote.contains("the capital and largest city of Ória."));
+    assert!(c.exact.is_none() && c.margin.is_none() && c.url.is_none());
+    assert!(!f.notes.iter().any(|s| s.contains("quotations only")));
+    assert_eq!(brain.assessment().unwrap().basis, Basis::Statement);
+    assert_eq!(brain.assessment().unwrap().score, Some(0.84));
+    brain.notebook.validate().unwrap();
+    let alt = r#"{"title":"Rila","text":"Rila is the capital city of Ória."}"#;
+    let mut conflict = mounted(&format!("{data}\n{alt}"));
+    conflict.execute(query(Q), &Reflex).unwrap();
+    let f = conflict.notebook.latest().unwrap();
+    assert_eq!(f.citations.len(), 2);
+    assert_eq!(f.verdict, Verdict::Conflict);
+    assert_eq!(conflict.assessment().unwrap().score, None);
+    conflict.notebook.validate().unwrap();
+}
+
+#[test]
+fn other_roles_can_suggest_a_source_but_do_not_inherit_capital_confidence() {
+    let mut brain = mounted(r#"{"title":"Rae","text":"Rae is the director of The Mission."}"#);
+    brain
+        .execute(query("Who is the director of The Mission?"), &Reflex)
+        .unwrap();
+    let f = brain.notebook.latest().unwrap();
+    assert_eq!(f.verdict, Verdict::Related);
+    assert!(f.citations[0].answer.is_none());
+    assert!(f.notes.iter().any(|s| s.contains("possible definition")));
+    assert!(brain.assessment().unwrap().score.is_none());
+    brain.notebook.validate().unwrap();
+}
 fn look(b: &mut Brain, cortex: &dyn Cortex) {
     let before = b.notebook.findings().len();
     for _ in 0..8 {

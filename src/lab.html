@@ -688,6 +688,10 @@ function showEvidence(box,f,choices=[]){
        if(!c.quote.includes(link.mention))excerpt(el,link.quote,link.mention);
     }
     if(c.indirect){node(el,'div','Linked source · follow-up needed','note');continue;}
+    if(c.answer&&c.margin==null&&c.exact==null&&(c.origin==='library'||c.origin==='dbpedia')){
+       node(el,'div','Direct statement · verify the source and date','note');
+       continue;
+    }
     if(f.verdict==='ambiguous'){
        node(el,'div',choices.includes(c.title)?'Choose a title to check the question':'Possible subject','note');
        continue;
@@ -734,7 +738,7 @@ function paintResearch({brain:b,resources:r,outcome:o,assessment,focus_question}
  const n=b.notebook,m=b.self_model,found=n.findings.at(-1);
  const count=r.library===1?'1 offline article · ':r.library?r.library.toLocaleString()+' offline articles · ':'';
  put('research-summary',n.sources.length+' saved · '+n.goals.length+' queued · '+count+(r.web?'Web enabled':'Local only'));
- put('research-mode',(r.reader?'Neural reader on. ':'Quotation search only. ')+(r.web?'Select a provider to send one public topic.':'Public search is off. Start with --web to enable it.'));
+ put('research-mode',(r.reader?'Neural reader on. ':r.library?'Quotations and direct definitions. ':'Quotation search only. ')+(r.web?'Select a provider to send one public topic.':'Public search is off. Start with --web to enable it.'));
  for(const x of $('lookup-source').options)x.disabled=!!x.value&&!r.web;
  const ready=n.gaps.filter(g=>g.triggered_by||g.observation!=null).length;
  put('agenda',r.investigating?'Investigating…':n.goals.length+' queued'+(ready?' · '+ready+' ready to revisit':''));

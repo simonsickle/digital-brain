@@ -200,4 +200,23 @@ fn the_installed_archive_can_answer_seek_clarification_and_reread_without_a_chat
         ));
         b.notebook.validate().unwrap();
     }
+    for model in [&model as &dyn brain::cortex::Cortex, &Reflex] {
+        let mut france = Brain::default();
+        france
+            .notebook
+            .attach_library(b.notebook.library().cloned());
+        france
+            .execute(ask("What is the capital of France?"), model)
+            .unwrap();
+        let f = france.notebook.latest().unwrap();
+        assert_eq!(f.verdict, Verdict::Supported);
+        assert_eq!(f.citations[0].answer.as_deref(), Some("Paris"));
+        assert!(
+            f.citations[0]
+                .quote
+                .contains("capital and most-populous city of France")
+        );
+        assert_eq!(france.assessment().unwrap().basis, Basis::Statement);
+        france.notebook.validate().unwrap();
+    }
 }

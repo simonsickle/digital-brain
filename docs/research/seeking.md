@@ -40,7 +40,7 @@ printf '%s\n' '{"title":"Archive","text":"The telescope was built in Marseille i
 target/release/brain --library .local/archive.idx --reader .local/reader chat
 ```
 
-Ask `/research Where was the telescope built?` and inspect `/self confidence`. The estimate covers extracting an answer from the text. A convincing account can be inaccurate. Without a reader you still get a quotation. With the historical DBpedia collection and the reader, the brain uses [a separate estimate for answers after retrieval](archive.md). It can ask you to distinguish two people or works with the same name.
+Ask `/research Where was the telescope built?` and inspect `/self confidence`. The estimate covers extracting an answer from the text. A convincing account can be inaccurate. Without a reader you still get a quotation. The library also recognizes [some explicit definitions](library.md#search-for-a-definition) without a reader. With the historical DBpedia collection and the reader, the brain uses [a separate estimate for answers after retrieval](archive.md). It can ask you to distinguish people or works with the same name.
 
 An ordinary factual question can elicit a guess first. If its confidence is below 85%, or the brain found no answer, a later autonomous turn can consult the collection. Negative grades and conflicting evidence can also trigger a search. The most pressing eligible gap wins. Explicit projects and new evidence have priority. Setting the limbic curiosity gain to zero disables this independent initiative. A search does not change the grade for an earlier guess. Read `/self gaps` and `/self confidence` to distinguish open questions from later findings.
 

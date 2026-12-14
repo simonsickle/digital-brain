@@ -1,0 +1,38 @@
+{
+  "popqa_development": {
+    "questions": 140,
+    "echo": 29,
+    "eligible": 111,
+    "searches": 111,
+    "conflicts": 0,
+    "answered": 32,
+    "exact": 32
+  },
+  "popqa_held": {
+    "questions": 47,
+    "echo": 10,
+    "eligible": 37,
+    "searches": 37,
+    "conflicts": 0,
+    "answered": 8,
+    "exact": 8
+  },
+  "countries": {
+    "questions": 193,
+    "echo": 7,
+    "eligible": 186,
+    "searches": 184,
+    "conflicts": 0,
+    "answered": 87,
+    "exact": 85
+  },
+  "countries_excluding_overlapping_questions": {
+    "questions": 149,
+    "echo": 7,
+    "eligible": 142,
+    "searches": 140,
+    "conflicts": 0,
+    "answered": 66,
+    "exact": 64
+  }
+}

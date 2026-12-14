@@ -52,6 +52,7 @@ pub enum Basis {
     Interpretation,
     Passage,
     Archive,
+    Statement,
     Ambiguity,
     Observation,
     TwoPassages,
@@ -125,6 +126,20 @@ impl Confidence {
                 )
             }
             Verdict::Supported => {
+                if f.collection.is_some()
+                    && f.citations.first().is_some_and(|c| {
+                        matches!(
+                            c.origin,
+                            crate::research::Origin::Library | crate::research::Origin::Dbpedia
+                        ) && c.answer.is_some()
+                            && c.margin.is_none()
+                            && c.exact.is_none()
+                    })
+                {
+                    // Use the ordinary prior for a cited record. The reader
+                    // did not produce this text, so its curve does not apply.
+                    return Self::candidate(0.84, Basis::Statement);
+                }
                 let estimate = f.citations.first().and_then(|c| c.exact).unwrap_or(0.8);
                 if let Some(other) = f
                     .chain
@@ -279,6 +294,9 @@ impl Confidence {
             }
             Basis::Archive => {
                 "I estimated the chance of matching a reference answer after searching and reading up to three historical abstracts. The archive may be incomplete or out of date."
+            }
+            Basis::Statement => {
+                "The source states the relation directly. I used my starting confidence for a cited record. The claim still needs an independent check."
             }
             Basis::Inference => "I have a candidate answer without independent evidence.",
             Basis::Appearance => {

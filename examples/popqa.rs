@@ -4,6 +4,8 @@
 mod answers;
 #[path = "popqa/comparison.rs"]
 mod comparison;
+#[path = "popqa/definitions.rs"]
+mod definitions;
 #[path = "common/logistic.rs"]
 mod logistic;
 #[path = "popqa/passages.rs"]
@@ -29,6 +31,12 @@ struct Args {
 
 #[derive(Subcommand)]
 enum Task {
+    /// Check direct definitions on PopQA and an independent country list.
+    Definitions {
+        index: PathBuf,
+        tsv: PathBuf,
+        countries: PathBuf,
+    },
     /// Grade spans from up to three ranked abstracts. No source text is saved.
     Read {
         index: PathBuf,
@@ -116,6 +124,19 @@ fn collect(cases: &[population::Case], start: usize, count: usize, profile: Prof
 }
 fn main() -> Result<()> {
     match Args::parse().task {
+        Task::Definitions {
+            index,
+            tsv,
+            countries,
+        } => {
+            let library = brain::research::library::Library::open(&index)?;
+            let report = definitions::evaluate(
+                &library,
+                &population::population(&fs::read_to_string(tsv)?)?,
+                &population::capitals(&fs::read_to_string(countries)?)?,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
+        }
         Task::Read {
             index,
             reader,

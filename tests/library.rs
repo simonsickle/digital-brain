@@ -252,6 +252,56 @@ fn command_line_imports_json_lines_and_returns_ranked_articles() {
 }
 
 #[test]
+fn print_a_direct_definition_and_handle_an_early_pipe_close() {
+    let dir = Temp::new();
+    let text = "Luna is the capital of Faro. The city has a river.";
+    let mut data = String::new();
+    for i in 0..12 {
+        let passage = if i == 0 {
+            text.into()
+        } else {
+            format!("Faro is a place. {}", "history ".repeat(3500))
+        };
+        let record = serde_json::json!({"title":if i==0{"Luna".to_string()}else{format!("Faro {i}")},"text":passage});
+        data.push_str(&format!("{record}\n"));
+    }
+    Library::build(data.as_bytes(), &dir.path(), Source::Local).unwrap();
+    let find = || {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_brain"));
+        cmd.arg("find").arg(dir.path());
+        cmd
+    };
+    let out = find()
+        .args(["--definition", "What is the capital of Faro?"])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["definitions"][0]["answer"], "Luna");
+    assert_eq!(
+        value["definitions"][0]["statement"],
+        "Luna is the capital of Faro"
+    );
+    let mut child = find()
+        .args(["--limit", "12", "Faro"])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    drop(child.stdout.take());
+    let out = child.wait_with_output().unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
 fn a_mention_or_partial_name_does_not_count_as_the_requested_title() {
     let dir = Temp::new();
     let data = r#"{"id":"film","title":"Ether (film)","text":"A fictional movie."}

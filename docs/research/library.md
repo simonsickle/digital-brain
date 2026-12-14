@@ -42,6 +42,44 @@ The [ranker](../../src/research/library/retrieval.rs) uses the existing English 
 
 The reader accepts at most 512 characters in a query and can return at most 100 articles. It selects up to 24 distinct terms in order of increasing document frequency, stopping before the total exceeds one million postings. A very common word may therefore produce no results. Both ranking methods in the experiment get the same terms, postings and limits. The index caps are six million documents, eight million terms, 250 million postings and a 12 GiB file. Building a large collection requires enough RAM for its vocabulary and postings.
 
+## Search for a definition
+
+Suppose the question is “What is the capital of France?” The relevant passage might be filed under *Paris*. A search for words in the question ranked that article below the first hundred hits in this archive. You can inspect the opening statement directly.
+
+```sh
+target/release/brain find .local/references/dbpedia.idx --definition 'What is the capital of France?'
+target/release/brain --library .local/references/dbpedia.idx chat
+```
+
+In chat, try `/research What is the capital of France?` and `/self confidence`. This works without a model. It also works on private articles where the title names the answer and the first sentence states the relation.
+
+The [parser](../../src/research/library/statements.rs) recognizes simple English “Who is the … of …?” and “What is the … of …?” questions. It intersects the lists of articles containing each content word. A complete search has a budget of 24 distinct terms, a million postings, 4,096 articles and 4 MiB of article data. A JSON `null` means the question is outside this grammar or the search exceeded a budget. An empty list means the search completed without a match.
+
+The answer must begin the source text and match its title or the title before a qualifier. The article must state the requested relation in the present tense. The parser handles some pronunciation notes and alternate names. It returns up to three distinct answers, with the text up to the end of the relation. It can miss alternative descriptions, confuse similarly named places or encounter a statement that is wrong or obsolete.
+
+Only the capital relation can directly settle a question this way. The agent gives a unique statement its initial confidence for a cited record, 84%. This is a design choice. The neural reader's learned estimates apply only to its own extractions. When a supported extraction agrees with the statement, the old estimate stays in place. Disagreement or conflicting definitions leave the question unresolved. Other relations only suggest material to read.
+
+### Checks on capital questions
+
+These [counts](definitions-results.json) measure the definition search alone. We omitted questions containing an accepted answer. An exact match requires the entire extracted name to equal an accepted alias after case and punctuation normalization.
+
+| Sample | Eligible | Completed searches | Answered | Exact |
+| --- | ---: | ---: | ---: | ---: |
+| PopQA development | 111 | 111 | 32 | 32 |
+| PopQA reserved subjects | 37 | 37 | 8 | 8 |
+| Countries | 186 | 184 | 87 | 85 |
+| Countries after removing overlapping questions | 142 | 140 | 66 | 64 |
+
+The last row removes country questions whose normalized text also appeared in the first 3,600 PopQA cases. Excluding overlap, the rule answered 46.5% and matched 97.0% of those it answered. The two spelling differences were Reykjavík versus Reykjavik and St. John's versus Saint John's. Both count as misses. Eight answers on the smaller reserved sample give limited evidence of performance. The country list also excludes some multi-capital cases. These checks do not establish the reliability of other relations or private sources.
+
+Use the [PopQA and countries files](token-confidence.md) and the reference index installed above. The command needs no model.
+
+```sh
+cargo build --locked --release --example popqa
+target/release/examples/popqa definitions .local/references/dbpedia.idx \
+  .local/popqa/popQA.tsv .local/popqa/countries.json
+```
+
 ## Reproduce the relevance experiment
 
 ```bash

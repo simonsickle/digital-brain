@@ -109,6 +109,71 @@ impl Library {
         Ok(None)
     }
 
+    fn cursor(&self, t: Term) -> Result<Cursor> {
+        let mut cursor = Cursor {
+            bytes: self.read_range(t.start, t.length)?,
+            pos: 0,
+            remaining: t.count,
+            idf: t.idf,
+            row: 0,
+            tf: 0.,
+        };
+        cursor.advance(self.stats.entries)?;
+        Ok(cursor)
+    }
+
+    /// Require every content word. Do not mistake a document budget for
+    /// evidence that there was only one possible answer.
+    pub(super) fn conjunction(&self, q: &str) -> Result<Option<Vec<Article>>> {
+        let mut terms = Vec::new();
+        let mut remaining = POSTINGS_BUDGET;
+        for word in keywords(q).into_iter().collect::<BTreeSet<_>>() {
+            let Some(t) = self.term(&word)? else {
+                return Ok(Some(vec![]));
+            };
+            if t.count > remaining || terms.len() >= QUERY_TERMS {
+                return Ok(None);
+            }
+            remaining -= t.count;
+            terms.push(t);
+        }
+        if terms.is_empty() {
+            return Ok(Some(vec![]));
+        }
+        terms.sort_by_key(|t| t.count);
+        let mut cursors = terms
+            .into_iter()
+            .map(|t| self.cursor(t))
+            .collect::<Result<Vec<_>>>()?;
+        let mut rows = vec![];
+        let mut bytes = 0;
+        let mut target = cursors[0].row;
+        'next: while target != u32::MAX {
+            for c in &mut cursors {
+                while c.row < target {
+                    c.advance(self.stats.entries)?;
+                }
+                if c.row > target {
+                    target = c.row;
+                    continue 'next;
+                }
+            }
+            let row = target as usize - 1;
+            bytes += (self.offsets[row + 1] >> super::OFFSET_BITS)
+                - (self.offsets[row] >> super::OFFSET_BITS);
+            if rows.len() >= 4096 || bytes > 4 * 1024 * 1024 {
+                return Ok(None);
+            }
+            rows.push(row);
+            cursors[0].advance(self.stats.entries)?;
+            target = cursors[0].row;
+        }
+        rows.into_iter()
+            .map(|r| self.article(r))
+            .collect::<Result<Vec<_>>>()
+            .map(Some)
+    }
+
     /// Limit file reads to a million postings per request. Rarer terms
     /// have priority. Unseen terms still count against query coverage.
     pub fn search(&self, question: &str, limit: usize) -> Result<Vec<Match>> {
@@ -140,16 +205,7 @@ impl Library {
                 break;
             }
             remaining -= t.count;
-            let mut cursor = Cursor {
-                bytes: self.read_range(t.start, t.length)?,
-                pos: 0,
-                remaining: t.count,
-                idf: t.idf,
-                row: 0,
-                tf: 0.,
-            };
-            cursor.advance(self.stats.entries)?;
-            cursors.push(cursor);
+            cursors.push(self.cursor(t)?);
         }
         let mut best: Vec<(f64, usize, usize, f64)> = Vec::with_capacity(limit + 1);
         let mean = (self.stats.words as f64 / self.stats.entries as f64).max(1.);

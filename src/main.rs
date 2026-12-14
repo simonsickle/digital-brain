@@ -112,6 +112,9 @@ enum Mode {
         /// Combine title and word search for a natural language question
         #[arg(long, conflicts_with = "title")]
         question: bool,
+        /// Look for an explicit opening definition and include its exact wording
+        #[arg(long,conflicts_with_all=["title","question","limit"])]
+        definition: bool,
     },
     /// Autonomous cycles without user messages
     Live {
@@ -775,23 +778,32 @@ fn main() -> Result<()> {
             limit,
             title,
             question,
+            definition,
         } => {
             let library = Library::open(&index)?;
-            if question {
-                println!(
-                    "{}",
-                    serde_json::to_string_pretty(&library.passages(&query, limit)?)?
-                );
+            let response = if definition {
+                let found = library.definitions(&query)?.map(|s| {
+                    json!({
+                        "examined":s.examined,
+                        "capital":s.capital,
+                        "definitions":s.definitions.iter().map(|d|json!({
+                            "id":d.article().id,"title":d.article().title,
+                            "answer":d.answer(),"statement":d.statement()
+                        })).collect::<Vec<_>>()
+                    })
+                });
+                serde_json::to_string_pretty(&found)?
+            } else if question {
+                serde_json::to_string_pretty(&library.passages(&query, limit)?)?
             } else if title {
-                println!(
-                    "{}",
-                    serde_json::to_string_pretty(&library.titles(&query, limit)?)?
-                );
+                serde_json::to_string_pretty(&library.titles(&query, limit)?)?
             } else {
-                println!(
-                    "{}",
-                    serde_json::to_string_pretty(&library.search(&query, limit)?)?
-                );
+                serde_json::to_string_pretty(&library.search(&query, limit)?)?
+            };
+            if let Err(e) = writeln!(io::stdout().lock(), "{response}")
+                && e.kind() != io::ErrorKind::BrokenPipe
+            {
+                return Err(e.into());
             }
         }
         Mode::Observe { file, label } => {
