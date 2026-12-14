@@ -41,6 +41,8 @@ mod decision;
 mod experience;
 mod memory;
 pub mod monitor;
+mod neural;
+pub mod vision;
 pub use experience::*;
 pub use monitor::*;
 mod perception;

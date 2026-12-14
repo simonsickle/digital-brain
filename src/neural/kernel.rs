@@ -1,6 +1,6 @@
-//! Fixed-shape CPU matrix multiply for the MiniLM projections. Pack once
-//! at load time. Each tile reuses a 32-wide weight strip across eight tokens.
-pub(super) struct Dense {
+//! Fixed-shape CPU matrix multiply for a batch of projections. Pack once
+//! at load time. Each tile reuses a 32-wide weight strip across up to eight rows.
+pub(crate) struct Dense {
     weights: Vec<[f32; 32]>,
     bias: Vec<f32>,
     input: usize,

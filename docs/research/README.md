@@ -6,6 +6,8 @@ The research question is which changes let this agent use information more accur
 
 [Confidence and curiosity](confidence.md) tests how an uncertain answer or a surprising correction can drive the next question.
 
+[From pixels to visual features](vision.md) checks a local Rust image encoder against the reference network.
+
 [A question that creates its own follow-up](two-questions.md) follows a partial answer across sleep and verifies two separate passages.
 
 [Following a reference](connections.md) measures when a mention in one source can help locate a second passage.

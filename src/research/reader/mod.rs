@@ -1,10 +1,9 @@
 //! Local extractive reader for the pinned deepset/MiniLM SQuAD 2 checkpoint.
 //! The network chooses byte ranges in a passage. It cannot generate text.
-mod kernel;
 mod tokenizer;
 
-use anyhow::{Context, Result, ensure};
-use kernel::Dense;
+use crate::neural::{Dense, Tensors};
+use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
 use std::{fs, path::Path};
 use tokenizer::{Piece, Tokenizer};
@@ -17,55 +16,7 @@ const MAX_SPAN: usize = 30;
 const MAX_QUESTION: usize = 64;
 const MAX_WINDOWS: usize = 4;
 
-struct Tensors<'a> {
-    header: serde_json::Value,
-    data: &'a [u8],
-}
-#[derive(Deserialize)]
-struct Meta {
-    dtype: String,
-    shape: Vec<usize>,
-    data_offsets: [usize; 2],
-}
-impl<'a> Tensors<'a> {
-    fn parse(bytes: &'a [u8]) -> Result<Self> {
-        let size = u64::from_le_bytes(
-            bytes
-                .get(..8)
-                .context("missing safetensors header")?
-                .try_into()?,
-        );
-        ensure!(size <= 1024 * 1024, "invalid safetensors header length");
-        let end = 8 + size as usize;
-        let header = serde_json::from_slice(bytes.get(8..end).context("truncated header")?)?;
-        Ok(Self {
-            header,
-            data: &bytes[end..],
-        })
-    }
-    fn get(&self, name: &str, shape: &[usize]) -> Result<Vec<f32>> {
-        let meta: Meta = serde_json::from_value(self.header[name].clone())
-            .with_context(|| format!("missing tensor {name}"))?;
-        let [a, b] = meta.data_offsets;
-        let bytes = self.data.get(a..b).context("invalid tensor location")?;
-        ensure!(
-            meta.shape == shape
-                && meta.dtype == "F32"
-                && bytes.len() == shape.iter().product::<usize>() * 4,
-            "incorrect tensor layout for {name}"
-        );
-        let values: Vec<_> = bytes
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .map(|w| f32::from_le_bytes(*w))
-            .collect();
-        ensure!(
-            values.iter().all(|x| x.is_finite()),
-            "non-finite values in {name}"
-        );
-        Ok(values)
-    }
+impl Tensors<'_> {
     fn norm(&self, name: &str) -> Result<Norm> {
         Ok(Norm {
             w: self.get(&format!("{name}.weight"), &[D])?,
@@ -326,27 +277,5 @@ impl Extractor {
             begin = end - MAX_SPAN;
         }
         best
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn truncated_or_badly_shaped_tensors_fail_closed() {
-        for raw in [&[][..], &[0; 7], &[255; 8], &[32, 0, 0, 0, 0, 0, 0, 0]] {
-            assert!(Tensors::parse(raw).is_err());
-        }
-        let mut t = Tensors {
-            header: serde_json::json!({"x":{"dtype":"F32","shape":[2],"data_offsets":[0,8]}}),
-            data: &[0; 8],
-        };
-        assert_eq!(t.get("x", &[2]).unwrap(), vec![0., 0.]);
-        assert!(t.get("x", &[2, 1]).is_err());
-        assert!(t.get("missing", &[2]).is_err());
-        t.data = &[255; 8];
-        assert!(t.get("x", &[2]).is_err());
-        t.data = &[0; 4];
-        assert!(t.get("x", &[2]).is_err());
     }
 }
