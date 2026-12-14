@@ -1,0 +1,8 @@
+{"op":"sense","stimulus":{"text":"The room went quiet after my joke.","embarrassment":0.75,"social":-0.6,"speaker":"circle"}}
+{"op":"say","text":"Why did you feel that way?"}
+{"op":"sense","stimulus":{"text":"We talked it through.","social":0.85,"speaker":"circle"}}
+{"op":"self_report","aspect":"feelings"}
+{"op":"sense","stimulus":{"text":"Someone I knew is gone.","loss":0.9,"cue":"winter-garden"}}
+{"op":"advance","minutes":180}
+{"op":"sense","stimulus":{"text":"A familiar path through the snow.","cue":"winter-garden"}}
+{"op":"self_report","aspect":"feelings"}

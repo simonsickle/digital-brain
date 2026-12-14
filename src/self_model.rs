@@ -324,6 +324,7 @@ pub enum Aspect {
     Gaps,
     Intent,
     Curiosity,
+    Feelings,
 }
 impl Aspect {
     pub fn detect(text: &str) -> Option<Self> {
@@ -336,6 +337,12 @@ impl Aspect {
             .or_else(|| raw.strip_prefix("hi, "))
             .unwrap_or(&raw);
         Some(match raw {
+            "why did you feel that way"
+            | "why do you feel that way"
+            | "why do you feel like that"
+            | "what made you feel that way"
+            | "what affected your mood"
+            | "what changed your mood" => Self::Feelings,
             "what are you curious about"
             | "what are you curious about today"
             | "what do you want to learn"
@@ -383,6 +390,8 @@ pub struct SelfReport {
     pub body_prediction: Option<crate::PredictionError>,
     pub skill: Option<Forecast>,
     pub gaps: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub explanation: Option<crate::FeelingReport>,
 }
 
 impl Brain {
@@ -450,6 +459,7 @@ impl Brain {
             body_prediction: None,
             skill: None,
             gaps: Vec::new(),
+            explanation: None,
         };
         if stage != Stage::Awake || !self.wiring.access.report {
             return r;
@@ -626,6 +636,16 @@ impl Brain {
             text
         } else {
             match aspect {
+                Aspect::Feelings => {
+                    r.explanation = self
+                        .appraisal
+                        .as_ref()
+                        .map(|trace| trace.explain(self.body.minute, &self.experience));
+                    r.explanation.as_ref().map_or_else(
+                        || "I have no recorded appraisal to explain yet.".into(),
+                        crate::FeelingReport::describe,
+                    )
+                }
                 Aspect::Curiosity => self.curiosity(),
                 Aspect::Confidence => describe_confidence(),
                 Aspect::Learning => describe_learning(),

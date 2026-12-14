@@ -119,6 +119,9 @@ fn load(path: &Path) -> Result<Brain> {
     b.reader.validate()?;
     b.circuit.validate()?;
     b.self_model.validate()?;
+    if let Some(trace) = &b.appraisal {
+        trace.validate(b.body.minute)?;
+    }
     b.notebook.validate()?;
     if let Some(f) = b.monitor.pending.as_ref().and_then(|v| v.finding.as_ref()) {
         f.validate()?;
@@ -617,7 +620,7 @@ fn main() -> Result<()> {
         }
         Mode::Chat => {
             println!(
-                "Cortex: {} · /time MIN · /light 0..1|auto · /goal TEXT · /grade correct|wrong · /reward -1..1 · /care eat|drink|soothe|rest · /sense JSON · /scene JSON · /attend CHANNEL|auto · /imagine TEXT · /plan JSON · /prove JSON · /vocab JSON · /teach JSON · /causal JSON · /why-cause GRAPH | RATES | QUESTION · /study JSON · /result JSON · /end-study · /probe MASK · /source TEXT · /reach TARGET [JSON] · /predict TARGET · /contact JSON · /report · /self [choice|learning|confidence|gaps|intent|curiosity] · /know QUESTION · /pick QUESTION | OPTION | OPTION · /read TITLE | TEXT · /research QUESTION · /pursue QUESTION · /dismiss QUESTION · /wiki TOPIC | QUESTION · /papers TOPIC | QUESTION · /think · /rollback · /status · /inspect · /quit",
+                "Cortex: {} · /time MIN · /light 0..1|auto · /goal TEXT · /grade correct|wrong · /reward -1..1 · /care eat|drink|soothe|rest · /sense JSON · /scene JSON · /attend CHANNEL|auto · /imagine TEXT · /plan JSON · /prove JSON · /vocab JSON · /teach JSON · /causal JSON · /why-cause GRAPH | RATES | QUESTION · /study JSON · /result JSON · /end-study · /probe MASK · /source TEXT · /reach TARGET [JSON] · /predict TARGET · /contact JSON · /report · /self [choice|learning|confidence|gaps|intent|curiosity|feelings] · /know QUESTION · /pick QUESTION | OPTION | OPTION · /read TITLE | TEXT · /research QUESTION · /pursue QUESTION · /dismiss QUESTION · /wiki TOPIC | QUESTION · /papers TOPIC | QUESTION · /think · /rollback · /status · /inspect · /quit",
                 session.cortex.name()
             );
             session.show(Command::Status)?;

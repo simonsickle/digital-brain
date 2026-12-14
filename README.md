@@ -94,9 +94,12 @@ Try “Why did you do that?”, “How confident are you?”, “What have you l
 {"op":"self_report","aspect":"gaps"}
 {"op":"self_report","aspect":"intent"}
 {"op":"self_report","aspect":"curiosity"}
+{"op":"self_report","aspect":"feelings"}
 ```
 
 The same reports are available as `/self`, `/self choice`, `/self gaps` and the other aspect names. [How the self-model is tested](docs/research/self-model.md).
+
+Ask “Why did you feel that way?” or use `/self feelings`. The agent can replay its last appraisal with social feedback, body signals, learned expectations and other inputs removed. It separates the reaction at that instant from how it feels now. See [how to interpret the comparisons](docs/research/appraisal.md) and [try the example](scripts/feelings.jsonl).
 
 ## Change a neural link
 

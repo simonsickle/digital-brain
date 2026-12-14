@@ -98,92 +98,28 @@ impl Experience {
 }
 impl Brain {
     pub(crate) fn interpret(&mut self, s: &Stimulus) {
-        let x = &mut self.experience;
-        let b = &self.body;
         let implicit = self.learning.anticipate(&s.text);
-        let previous_trust = self.learning.trust.get(&s.speaker).copied().unwrap_or(0.);
-        let p = self.learning.cues.get(&s.cue);
-        let history = p.map_or(0., |v| v.expected_reward - v.danger);
-        let stake = clamp(
-            0.35 + 0.35 * self.attention.goal_match
-                + 0.25 * previous_trust.abs()
-                + 0.12 * b.loneliness,
-        );
-        let body_cost = 0.28 * b.pain + 0.12 * b.sleep_drive + 0.08 * b.thirst + 0.08 * b.hunger;
-        x.prediction = (history
-            + implicit * (1. - history.abs().min(1.))
-            + 0.35 * previous_trust
-            + 0.17 * self.affect.mood)
-            .clamp(-1., 1.);
-        let rejection = clamp(-s.social + 0.32 * previous_trust * (-s.social).max(0.));
-        let social_gap = (previous_trust - s.social).max(0.);
-        // Being negatively evaluated after taking a social risk carries more weight.
-        let exposed = matches!(
-            self.last_action,
-            Some(Action::Connect | Action::Create | Action::Respond)
-        );
-        let blow = clamp(
-            (0.7 * rejection + 0.3 * social_gap) * stake * (1.4 - x.self_worth * 0.6)
-                + s.embarrassment,
-        );
-        x.social_pain = clamp(x.social_pain + (1. - x.social_pain) * blow - 0.45 * clamp(s.social));
-        x.shame = clamp(
-            x.shame + (1. - x.shame) * blow * (if exposed { 1. } else { 0.6 })
-                - 0.28 * clamp(s.social),
-        );
-        x.belonging = clamp(x.belonging + 0.16 * s.social - 0.1 * s.loss);
-        x.self_worth = clamp(x.self_worth + 0.07 * s.social - 0.06 * x.shame + 0.025 * s.reward);
+        let trace = crate::AppraisalTrace::capture(self, s, implicit);
+        let reading = trace.evaluate_all();
+        self.appraisal = Some(trace);
+        let x = &mut self.experience;
+        reading.apply(x);
         if s.loss > 0. {
-            let attachment =
-                clamp(0.62 + 0.35 * previous_trust.max(0.) + 0.14 * self.affect.affection);
-            x.grief = clamp(x.grief + (1. - x.grief) * s.loss * attachment);
-            x.yearning = x.yearning.max(x.grief);
             x.reminder = if !s.cue.is_empty() {
                 s.cue.clone()
             } else {
                 clip(&s.text, 90)
             };
-        } else if x.grief > 0.01
-            && (!s.cue.is_empty() && s.cue == x.reminder
-                || !terms(&s.text).is_disjoint(&terms(&x.reminder)))
-        {
-            x.yearning = clamp(x.yearning + 0.68 * x.grief * (1. - x.yearning));
         }
-        let observed = (s.reward + 0.68 * s.social + 0.46 * s.pleasantness
-            - s.loss
-            - s.threat
-            - s.pain
-            - 0.52 * s.obstacle
-            - s.disgust)
-            .clamp(-1., 1.);
-        x.mismatch = observed - x.prediction;
+        let observed = reading.observed;
         if observed.abs() > 0.01 || implicit.abs() > 0.01 {
             let rate = if observed.abs() > 0.01 {
                 self.wiring.limbic.reward_rate
             } else {
                 self.wiring.limbic.extinction_rate * 0.5
             };
-            self.learning.reinforce(observed, b.minute, rate);
+            self.learning.reinforce(observed, self.body.minute, rate);
         }
-        let appraisal =
-            observed + 0.55 * x.prediction + 0.18 * x.mismatch + 0.24 * self.affect.mood
-                - body_cost
-                - 0.48 * x.social_pain
-                - 0.39 * x.yearning;
-        x.valence = (0.38 * x.valence + 0.62 * appraisal).clamp(-1., 1.);
-        x.activation = clamp(
-            0.32 * x.activation
-                + 0.3 * x.mismatch.abs()
-                + 0.27 * b.sympathetic
-                + 0.32 * s.novelty
-                + 0.38 * s.threat
-                + 0.24 * x.shame,
-        );
-        x.agency = clamp(
-            0.4 * self.control + 0.34 * x.mastery + 0.24 * x.self_worth
-                - 0.38 * s.obstacle
-                - 0.35 * b.pain,
-        );
         // Predictions can evoke feelings without any new reinforcement.
         let a = &mut self.affect;
         a.joy = clamp(a.joy + 0.42 * clamp(x.valence) * x.agency);

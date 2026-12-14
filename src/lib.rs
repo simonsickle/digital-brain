@@ -1,6 +1,8 @@
 #![recursion_limit = "256"]
 //! Deterministic embodied cognitive simulation with a replaceable language cortex.
 mod agency;
+pub mod appraisal;
+pub use appraisal::{AppraisalTrace, Factor, FeelingReport, Feelings};
 mod embodiment;
 pub use embodiment::*;
 mod access;
@@ -104,6 +106,8 @@ pub struct Brain {
     pub science: causal::experiment::Lab,
     #[serde(default)]
     pub experience: Experience,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub appraisal: Option<AppraisalTrace>,
     #[serde(default)]
     pub agency: Agency,
     pub body: Body,
@@ -136,6 +140,7 @@ impl Default for Brain {
             reader: Default::default(),
             science: Default::default(),
             experience: Experience::default(),
+            appraisal: None,
             agency: Agency::default(),
             body: Body::default(),
             wiring: Wiring::default(),
