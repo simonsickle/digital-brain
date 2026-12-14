@@ -1,6 +1,6 @@
 //! Fit on development labels only. Brier score includes every rated
 //! prediction. AUROC counts ties as half a win.
-use super::population::Trial;
+use super::population::{Dataset, Trial};
 use anyhow::{Result, ensure};
 use brain::confidence::ReplyLikelihood;
 use serde::{Deserialize, Serialize};
@@ -78,8 +78,11 @@ pub fn validate(rows: &[Trial], subjects: &mut BTreeSet<u64>) -> Result<()> {
     ensure!(!rows.is_empty(), "empty run");
     for (i, r) in rows.iter().enumerate() {
         ensure!(
-            r.index.checked_sub(rows[0].index) == Some(i) && subjects.insert(r.subject),
-            "nonconsecutive rows or repeated subject"
+            r.dataset == rows[0].dataset
+                && r.profile == rows[0].profile
+                && r.index.checked_sub(rows[0].index) == Some(i)
+                && subjects.insert(r.subject),
+            "mixed profiles, nonconsecutive rows or repeated subject"
         );
         ensure!(
             r.likelihood.is_none_or(ReplyLikelihood::valid),
@@ -92,6 +95,8 @@ pub fn validate(rows: &[Trial], subjects: &mut BTreeSet<u64>) -> Result<()> {
 fn counts(rows: &[Trial]) -> Value {
     let usable = labels(rows);
     json!({
+        "dataset":rows[0].dataset,
+        "profile":rows[0].profile,
         "start":rows[0].index,"trials":rows.len(),
         "matches_before_exclusions":rows.iter().filter(|t|t.matched).count(),
         "question_contains_alias":rows.iter().filter(|t|t.echo).count(),
@@ -110,6 +115,10 @@ pub struct Fit {
 }
 pub fn fit(rows: &[Trial]) -> Result<Fit> {
     validate(rows, &mut BTreeSet::new())?;
+    ensure!(
+        rows[0].dataset == Dataset::Popqa,
+        "fit only on the development set"
+    );
     let data = labels(rows);
     let minimum = Curve::fit(&data, |v| v.minimum)?;
     let mean = Curve::fit(&data, |v| v.mean)?;
@@ -138,6 +147,43 @@ fn auc(ranked: &[(f64, bool)]) -> Option<f64> {
     }
     (positives > 0 && negatives > 0).then(|| wins / (negatives as f64 * positives as f64))
 }
+// Approximate 95% intervals conditional on the fitted curve.
+// DeLong placements use half weight for ties.
+fn variance_of_mean(v: &[f64]) -> Option<f64> {
+    if v.len() < 2 {
+        return None;
+    }
+    let n = v.len() as f64;
+    let mean = v.iter().sum::<f64>() / n;
+    Some(v.iter().map(|p| (p - mean).powi(2)).sum::<f64>() / (n * (n - 1.)))
+}
+fn auc_interval(data: &[(f64, bool)]) -> Option<[f64; 2]> {
+    let area = auc(data)?;
+    let pos: Vec<_> = data.iter().filter(|t| t.1).map(|t| t.0).collect();
+    let neg: Vec<_> = data.iter().filter(|t| !t.1).map(|t| t.0).collect();
+    let below = |x: f64, group: &[f64]| {
+        let a = group.partition_point(|&v| v < x);
+        let b = group.partition_point(|&v| v <= x);
+        (a + b) as f64 / (2. * group.len() as f64)
+    };
+    let p: Vec<_> = pos.iter().map(|&x| below(x, &neg)).collect();
+    let n: Vec<_> = neg.iter().map(|&x| 1. - below(x, &pos)).collect();
+    let delta = 1.96 * (variance_of_mean(&p)? + variance_of_mean(&n)?).sqrt();
+    Some([(area - delta).max(0.), (area + delta).min(1.)])
+}
+fn paired_improvement(model: &Fit, data: &[(ReplyLikelihood, bool)]) -> Value {
+    let changes: Vec<_> = data
+        .iter()
+        .map(|(x, y)| {
+            let y = f64::from(*y);
+            (model.baseline - y).powi(2) - (model.minimum.predict(x.minimum) - y).powi(2)
+        })
+        .collect();
+    let gain = changes.iter().sum::<f64>() / changes.len() as f64;
+    let interval =
+        variance_of_mean(&changes).map(|v| [gain - 1.96 * v.sqrt(), gain + 1.96 * v.sqrt()]);
+    json!({"base_minus_minimum":gain, "interval_95":interval})
+}
 fn summary(data: &[(f64, bool)]) -> Value {
     let n = data.len();
     if n == 0 {
@@ -164,6 +210,7 @@ fn metrics(
     let mut out = summary(&scored);
     scored.sort_by(|a, b| a.0.total_cmp(&b.0));
     out["auroc"] = json!(auc(&scored));
+    out["auroc_interval_95"] = json!(auc_interval(&scored));
     if detailed {
         let mut start = 0;
         for (name, end) in [
@@ -189,13 +236,15 @@ pub fn evaluate(dev: &[Trial], test: &[Trial]) -> Result<Value> {
     validate(dev, &mut seen)?;
     validate(test, &mut seen)?;
     ensure!(
-        dev.last().unwrap().index < test[0].index,
-        "evaluation must follow calibration"
+        dev[0].profile == test[0].profile
+            && (test[0].dataset == Dataset::Capitals || dev.last().unwrap().index < test[0].index),
+        "evaluation must follow calibration on the same profile"
     );
     let model = fit(dev)?;
     let data = labels(test);
     ensure!(!data.is_empty(), "no scorable test cases");
     Ok(json!({"fit":model,"evaluation":counts(test),
+        "brier_gain":paired_improvement(&model,&data),
         "neutral":metrics(&data,|_|0.5,false),
         "base_rate":metrics(&data,|_|model.baseline,false),
         "mean":metrics(&data,|x|model.mean.predict(x.mean),false),
@@ -207,6 +256,16 @@ pub fn evaluate(dev: &[Trial], test: &[Trial]) -> Result<Value> {
 fn rank_scores_include_ties_and_the_fit_respects_evidence() {
     assert_eq!(auc(&[(0.4, false), (0.4, true), (0.6, true)]), Some(0.75));
     assert_eq!(auc(&[(0.2, false)]), None);
+    assert_eq!(auc_interval(&[(0.2, false), (0.8, true)]), None);
+    assert_eq!(
+        auc_interval(&[(0.2, false), (0.4, false), (0.8, true), (0.9, true)]),
+        Some([1., 1.])
+    );
+    assert_eq!(
+        auc_interval(&[(0.5, false), (0.5, true), (0.5, true), (0.5, false)]),
+        Some([0.5, 0.5])
+    );
+    assert_eq!(variance_of_mean(&[0., 1.]), Some(0.25));
     let result = Curve::fit(
         &[(-2.0, false), (-1.5, false), (-0.3, true), (-0.7, true)].map(|(logp, hit)| {
             (
@@ -227,6 +286,10 @@ fn rank_scores_include_ties_and_the_fit_respects_evidence() {
 #[test]
 fn test_labels_cannot_change_the_fit_or_reuse_training_subjects() {
     let run = |index: usize, subject: u64, correct: bool| Trial {
+        dataset: Dataset::Popqa,
+        profile: super::population::Profile::Fast,
+        reply_words: None,
+        exact_alias: false,
         index,
         subject,
         matched: correct,

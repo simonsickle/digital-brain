@@ -13,6 +13,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Default)]
 pub struct Case {
+    dataset: Dataset,
     pub question: String,
     pub id: u64,
     aliases: BTreeSet<String>,
@@ -91,8 +92,82 @@ pub fn population(tsv: &str) -> Result<Vec<Case>> {
     Ok(candidates)
 }
 
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, clap::ValueEnum)]
+#[serde(rename_all = "snake_case")]
+pub enum Profile {
+    #[default]
+    Fast,
+    Detailed,
+    Direct,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Dataset {
+    #[default]
+    Popqa,
+    Capitals,
+}
+
+/// A separate question family. Use no country identifiers in the model's input.
+pub fn capitals(s: &str) -> Result<Vec<Case>> {
+    #[derive(Deserialize)]
+    struct Country {
+        cca3: String,
+        name: Name,
+        capital: Vec<String>,
+        #[serde(rename = "unMember")]
+        member: bool,
+    }
+    #[derive(Deserialize)]
+    struct Name {
+        common: String,
+    }
+    let mut seen = BTreeSet::new();
+    let mut cases = Vec::new();
+    for row in serde_json::from_str::<Vec<Country>>(s)? {
+        if !row.member || row.capital.len() != 1 {
+            continue;
+        }
+        let code = row.cca3.as_bytes();
+        ensure!(
+            code.len() == 3 && code.iter().all(u8::is_ascii_uppercase),
+            "expected three-letter country code"
+        );
+        let id = u64::from_be_bytes([128, 0, 0, 0, 0, code[0], code[1], code[2]]);
+        ensure!(seen.insert(id), "duplicate country code");
+        let place = row.name.common.trim();
+        let name = row.capital[0].trim();
+        ensure!(
+            !name.is_empty() && !place.is_empty() && !place.chars().any(char::is_control),
+            "missing name"
+        );
+        let question = format!("What is the capital of {place}?");
+        if eligible(&question) {
+            cases.push(Case {
+                dataset: Dataset::Capitals,
+                question,
+                id,
+                aliases: BTreeSet::from([name.to_owned()]),
+                ambiguous: false,
+            });
+        }
+    }
+    cases.sort_by_cached_key(|r| (key(&r.question), r.id));
+    ensure!(!cases.is_empty(), "no eligible questions");
+    Ok(cases)
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Trial {
+    #[serde(default)]
+    pub dataset: Dataset,
+    #[serde(default)]
+    pub profile: Profile,
+    #[serde(default)]
+    pub reply_words: Option<usize>,
+    #[serde(default)]
+    pub exact_alias: bool,
     pub index: usize,
     pub subject: u64,
     pub matched: bool,
@@ -109,7 +184,7 @@ fn mentions(s: &str, aliases: &BTreeSet<String>) -> bool {
     })
 }
 impl Case {
-    pub fn trial(&self, index: usize, model: &dyn Cortex) -> Result<Trial> {
+    pub fn trial(&self, index: usize, model: &dyn Cortex, profile: Profile) -> Result<Trial> {
         let mut agent = Brain::default();
         let cmd = Command::Say {
             text: self.question.clone(),
@@ -123,7 +198,17 @@ impl Case {
         }
         let now = agent.assessment();
         // Consult aliases only after the answer is final.
+        let reply_words = turn.warning.is_none().then(|| words(&turn.reply).count());
+        let exact_alias = reply_words.is_some_and(|n| n > 0)
+            && self
+                .aliases
+                .iter()
+                .any(|alias| words(alias).eq(words(&turn.reply)));
         Ok(Trial {
+            dataset: self.dataset,
+            profile,
+            reply_words,
+            exact_alias,
             index,
             subject: self.id,
             echo: mentions(&self.question, &self.aliases),
@@ -166,4 +251,18 @@ fn only_the_grader_sees_aliases_and_ambiguous_subjects_are_filtered() {
     assert_eq!(cases[0].id, 10);
     assert_eq!(cases[0].aliases.len(), 2);
     assert!(!cases[0].question.contains("Ava"));
+}
+
+#[test]
+fn transfer_questions_omit_non_members_and_multiple_capitals() {
+    let ok = r#"{"cca3":"FRA","name":{"common":"France"},"unMember":true,"capital":["Paris"]}"#;
+    let other = r#"{"cca3":"QQQ","name":{"common":"Other"},"unMember":false,"capital":["A"]}"#;
+    let both =
+        r#"{"cca3":"XYZ","name":{"common":"Two cities"},"unMember":true,"capital":["B","C"]}"#;
+    let cases = capitals(&format!("[{ok},{other},{both}]")).unwrap();
+    assert_eq!(cases.len(), 1);
+    assert_eq!(cases[0].question, "What is the capital of France?");
+    assert_eq!(cases[0].dataset, Dataset::Capitals);
+    assert!(cases[0].aliases.contains("Paris"));
+    assert!(capitals(&format!("[{ok},{ok}]")).is_err());
 }

@@ -1,5 +1,7 @@
 //! Collect local one-pass answers, train two scalar predictors, or evaluate
 //! both against a separate sample. No labels enter the model context.
+#[path = "popqa/comparison.rs"]
+mod comparison;
 #[path = "popqa/population.rs"]
 mod population;
 #[path = "popqa/stats.rs"]
@@ -7,7 +9,7 @@ mod stats;
 use anyhow::{Result, ensure};
 use brain::cortex::Chat;
 use clap::{Parser, Subcommand};
-use population::Trial;
+use population::{Profile, Trial};
 use std::{
     fs,
     io::{self, BufRead, Write},
@@ -21,12 +23,22 @@ struct Args {
 
 #[derive(Subcommand)]
 enum Task {
-    /// Run a fixed slice with the local fast model. Redirect stdout to a file.
+    /// Run a fixed slice with a local model. Redirect stdout to a file.
     Collect {
         tsv: PathBuf,
         start: usize,
         count: usize,
+        #[arg(long,value_enum,default_value_t=Profile::Fast)]
+        profile: Profile,
     },
+    /// Run the same system on an independent set of capital-city questions.
+    Capitals {
+        countries: PathBuf,
+        #[arg(long,value_enum,default_value_t=Profile::Fast)]
+        profile: Profile,
+    },
+    /// Compare the two 4B answer styles on identical questions.
+    Compare { detailed: PathBuf, direct: PathBuf },
     /// Fit the predictors on a completed development sample.
     Fit { development: PathBuf },
     /// Compare predictors on held-out subjects.
@@ -43,25 +55,53 @@ fn read(path: PathBuf) -> Result<Vec<Trial>> {
         .collect()
 }
 
+fn collect(cases: &[population::Case], start: usize, count: usize, profile: Profile) -> Result<()> {
+    let model = if profile == Profile::Fast {
+        Chat::new(
+            "http://127.0.0.1:8099/v1/chat/completions".into(),
+            "qwen".into(),
+            true,
+        )?
+    } else {
+        let mut chat = Chat::new(
+            "http://127.0.0.1:8101/v1/chat/completions".into(),
+            "deep".into(),
+            true,
+        )?;
+        chat.detailed = true;
+        chat.enable_fact_study(profile == Profile::Direct)?;
+        chat
+    };
+    let mut out = io::stdout().lock();
+    for (index, case) in cases.iter().enumerate().skip(start).take(count) {
+        let row = case.trial(index, &model, profile)?;
+        writeln!(out, "{}", serde_json::to_string(&row)?)?;
+    }
+    Ok(())
+}
 fn main() -> Result<()> {
     match Args::parse().task {
-        Task::Collect { tsv, start, count } => {
+        Task::Collect {
+            tsv,
+            start,
+            count,
+            profile,
+        } => {
             let cases = population::population(&fs::read_to_string(tsv)?)?;
             ensure!(
                 count > 0 && start.saturating_add(count) <= cases.len(),
                 "invalid sample range, {} available",
                 cases.len()
             );
-            let model = Chat::new(
-                "http://127.0.0.1:8099/v1/chat/completions".into(),
-                "qwen".into(),
-                true,
-            )?;
-            let mut out = io::stdout().lock();
-            for (index, case) in cases.iter().enumerate().skip(start).take(count) {
-                let row = case.trial(index, &model)?;
-                writeln!(out, "{}", serde_json::to_string(&row)?)?;
-            }
+            collect(&cases, start, count, profile)?;
+        }
+        Task::Capitals { countries, profile } => {
+            let cases = population::capitals(&fs::read_to_string(countries)?)?;
+            collect(&cases, 0, cases.len(), profile)?;
+        }
+        Task::Compare { detailed, direct } => {
+            let report = comparison::compare(&read(detailed)?, &read(direct)?)?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
         }
         Task::Fit { development } => {
             let model = stats::fit(&read(development)?)?;

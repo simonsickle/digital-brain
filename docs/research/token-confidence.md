@@ -31,3 +31,32 @@ $P evaluate .local/popqa/development.jsonl .local/popqa/evaluation.jsonl
 * Brier score is the average squared error between the prediction and the 0/1 match. Smaller is better. AUROC is the chance that a randomly selected match outranks a randomly selected miss, with half credit for ties. Larger is better. The most curious fifth has predictions closest to 0.5. These are different targets. Correctly identifying uncertainty does not improve the generated answer by itself.
 
 Expect some run-to-run variation. Even at temperature zero, CPU execution, prompt caching and batching can change a token choice. A fit on this question distribution needs fresh testing on other tasks or weights.
+
+The report includes approximate 95% intervals for AUROC and for the improvement in Brier score over a constant trained on the same development data. The first uses the two sets of placements from [DeLong et al.](https://doi.org/10.2307/2531595) with half credit for ties. The second uses the standard error of the paired changes in squared error. The normal approximations treat subjects as independent and keep the trained curve fixed. They omit fitting uncertainty and any dependence among questions about related works. Interpret them cautiously for small groups.
+
+## Does a shorter factual answer help?
+
+A small model sometimes answers a simple question with the wrong name and an elaborate biography. Compare two instructions to the local Qwen3 4B server on the same **development** questions. Use `scripts/model.sh deep` for this comparison. Run one collection at a time on a small CPU.
+
+```sh
+$P collect .local/popqa/popQA.tsv 0 96 --profile detailed > .local/popqa/detailed.jsonl
+$P collect .local/popqa/popQA.tsv 0 96 --profile direct > .local/popqa/direct.jsonl
+$P compare .local/popqa/detailed.jsonl .local/popqa/direct.jsonl
+```
+
+Both arms preserve the full brain context, action constraints, token budget and temperature. The [direct prompt](../../src/cortex/facts.rs) asks for the requested fact or an explicit abstention. A conservative question filter excludes requests such as definitions, explanations or personal recall. Ineligible questions retain the ordinary instructions in both arms.
+
+The [paired comparison](../../examples/popqa/comparison.rs) requires matching subjects, sample positions and echo flags. It removes echoes, then keeps abstentions and malformed outputs in the denominator. It reports both the number of responses containing an alias and the number that consist entirely of an alias. The mean word count of replies without a match and the number reaching twelve words measure how much unverified material a user would have to check. A miss can be a paraphrase. A longer response may be perfectly accurate.
+
+## Changing the subject
+
+[Ovadia et al.](https://arxiv.org/abs/1906.02530) found that good calibration on an in-distribution validation set may not transfer to another distribution. We also evaluate the fixed curve on geography questions, using the [countries database by mledoze and contributors](https://github.com/mledoze/countries/tree/f25f71e68111ea6f28144aa7dd83a56685419057) under the Open Database License. Use the same model and profile as the development run.
+
+```sh
+curl -fL https://raw.githubusercontent.com/mledoze/countries/f25f71e68111ea6f28144aa7dd83a56685419057/countries.json -o .local/popqa/countries.json
+test "$(git hash-object .local/popqa/countries.json)" = 024ccfbce3a573f28ddf8b8b89c2bb728bfa3d33
+$P capitals .local/popqa/countries.json > .local/popqa/capitals.jsonl
+$P evaluate .local/popqa/development.jsonl .local/popqa/capitals.jsonl
+```
+
+Ask “What is the capital of …?” for entries marked as UN members with exactly one capital in this database. Only that listed spelling counts, with the same whole-word normalization. The database is one source, with its own conventions for spellings, multiple seats of government and disputed capitals. The evaluation measures agreement with this source. Do not refit to the geography outcomes.
