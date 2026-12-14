@@ -231,6 +231,7 @@ impl Choice {
 pub struct SelfModel {
     pub initial: BTreeMap<Domain, Reliability>,
     pub revisions: BTreeMap<Domain, Reliability>,
+    pub calibration: crate::confidence::record::Calibration,
     pub latest: Option<Attempt>,
     pub recent: Vec<Attempt>,
     pub choice: Option<Choice>,
@@ -295,6 +296,9 @@ impl SelfModel {
             return;
         }
         a.graded = Some(correct);
+        if let Some(j) = a.assessment {
+            self.calibration.grade(a.forecast.domain, j, correct);
+        }
         let by_type = if a.forecast.review {
             &mut self.revisions
         } else {
@@ -310,6 +314,7 @@ impl SelfModel {
         self.recent.push(a.clone());
     }
     pub fn validate(&self) -> Result<()> {
+        ensure!(self.calibration.valid(), "invalid confidence history");
         ensure!(self.recent.len() <= 12, "too many recent grades");
         for r in self.initial.values().chain(self.revisions.values()) {
             ensure!(
@@ -324,7 +329,7 @@ impl SelfModel {
                 a.question.chars().count() <= 512
                     && a.method.chars().count() <= 80
                     && a.selection.as_ref().is_none_or(|s| s.valid())
-                    && a.assessment.is_none_or(Confidence::valid)
+                    && a.assessment.is_none_or(Confidence::valid_issued)
                     && a.likelihood
                         .is_none_or(crate::confidence::ReplyLikelihood::valid)
                     && a.forecast.correct <= a.forecast.examples
@@ -350,6 +355,7 @@ pub enum Aspect {
     Overview,
     Choice,
     Confidence,
+    Calibration,
     Learning,
     Gaps,
     Intent,
@@ -388,6 +394,15 @@ impl Aspect {
             | "are you sure"
             | "how sure are you"
             | "do you trust your last answer" => Self::Confidence,
+            "how well calibrated are you"
+            | "how accurate is your confidence"
+            | "how often are you right"
+            | "how often are you wrong"
+            | "are you overconfident"
+            | "are you underconfident"
+            | "do you overestimate yourself"
+            | "do you underestimate yourself"
+            | "does your confidence match your accuracy" => Self::Calibration,
             "what have you learned"
             | "what did you learn"
             | "what have you learned about yourself"
@@ -420,6 +435,8 @@ pub struct SelfReport {
     pub choice: Option<Choice>,
     pub attempt: Option<Attempt>,
     pub assessment: Option<Confidence>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub calibration: Option<crate::confidence::record::Summary>,
     pub next: Option<Action>,
     pub body_prediction: Option<crate::PredictionError>,
     pub skill: Option<Forecast>,
@@ -503,6 +520,7 @@ impl Brain {
             choice: None,
             attempt: None,
             assessment: None,
+            calibration: None,
             next: None,
             body_prediction: None,
             skill: None,
@@ -582,6 +600,11 @@ impl Brain {
             }
             if self.later_finding().is_some() {
                 s.push_str("This assessment comes from a later source check. The original response is still the one you can grade. ");
+            }
+            if (self.later_finding().is_some() || a.graded.is_some())
+                && let Some(p) = a.assessment.and_then(|j| j.score)
+            {
+                s.push_str(&format!("My original confidence was {:.0}%. ", 100. * p));
             }
             s.push_str(&a.forecast.describe());
             match a.evidence {
@@ -705,6 +728,12 @@ impl Brain {
                 }
                 Aspect::Curiosity => self.curiosity(),
                 Aspect::Confidence => describe_confidence(),
+                Aspect::Calibration => {
+                    let summary = m.calibration.summary(None);
+                    let description = summary.describe();
+                    r.calibration = Some(summary);
+                    description
+                }
                 Aspect::Learning => describe_learning(),
                 Aspect::Choice => r.choice.as_ref().map_or_else(
                     || "I have no recorded decision yet.".to_string(),

@@ -138,6 +138,12 @@ impl Context {
             if skill.examples > 0 {
                 signals["prior_skill"] = json!({"domain":skill.domain,"graded":skill.examples,"correct":skill.correct,"forecast_percent":pct(skill.probability),"needs_check":skill.weak()});
             }
+            if let Some(history) = b.self_model.calibration.skill(skill.domain)
+                && history.graded >= 5
+            {
+                signals["calibration"] = json!({"domain":skill.domain,"scored":history.graded,
+                    "mean_confidence_percent":history.mean().map(pct),"accuracy_percent":history.accuracy().map(pct)});
+            }
             if let Some(g) = b
                 .notebook
                 .gaps()
@@ -461,6 +467,7 @@ impl Chat {
                         | "clarity"
                         | "previous_answer_unresolved"
                         | "prior_skill"
+                        | "calibration"
                         | "unresolved_question"
                         | "open_question"
                         | "source_uncertain"

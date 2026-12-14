@@ -1,6 +1,7 @@
 //! Subjective confidence in a particular candidate. Keep this separate from
 //! the measured accuracy of the method, the answer itself and reward.
 mod likelihood;
+pub mod record;
 use crate::{
     Audit, Evidence,
     research::{Finding, Verdict},
@@ -9,7 +10,7 @@ use crate::{
 pub use likelihood::ReplyLikelihood;
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ConfidenceLevel {
     Unknown,
@@ -22,6 +23,17 @@ pub enum ConfidenceLevel {
     Checked,
     Accepted,
     Rejected,
+}
+
+impl ConfidenceLevel {
+    fn for_score(p: f64) -> Self {
+        match p {
+            ..0.30 => Self::Doubtful,
+            ..0.65 => Self::Tentative,
+            ..0.85 => Self::Likely,
+            _ => Self::Strong,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -61,12 +73,7 @@ impl Confidence {
         }
     }
     fn candidate(score: f64, basis: Basis) -> Self {
-        let level = match score {
-            ..0.30 => ConfidenceLevel::Doubtful,
-            ..0.65 => ConfidenceLevel::Tentative,
-            ..0.85 => ConfidenceLevel::Likely,
-            _ => ConfidenceLevel::Strong,
-        };
+        let level = ConfidenceLevel::for_score(score);
         // Normalized Bernoulli variance. A plausible, unresolved candidate
         // offers more scope for a useful check than an almost settled one.
         Self::new(level, Some(score), 4. * score * (1. - score), basis)
@@ -195,7 +202,27 @@ impl Confidence {
     }
     pub(crate) fn valid(self) -> bool {
         let bounded = |v: f64| (0.0..=1.0).contains(&v);
-        self.score.is_none_or(bounded) && bounded(self.curiosity)
+        self.score.is_none_or(bounded)
+            && bounded(self.curiosity)
+            && match self.level {
+                ConfidenceLevel::Unknown
+                | ConfidenceLevel::Partial
+                | ConfidenceLevel::Conflicted => self.score.is_none(),
+                ConfidenceLevel::Checked => self.score == Some(1.),
+                ConfidenceLevel::Accepted => self.score.is_none_or(|p| p == 1.),
+                ConfidenceLevel::Rejected => self.score.is_none_or(|p| p == 0.),
+                level => self
+                    .score
+                    .is_some_and(|p| ConfidenceLevel::for_score(p) == level),
+            }
+    }
+    pub(crate) fn valid_issued(self) -> bool {
+        self.valid()
+            && !matches!(
+                self.level,
+                ConfidenceLevel::Accepted | ConfidenceLevel::Rejected
+            )
+            && self.basis != Basis::Grade
     }
     pub fn describe(self) -> String {
         let why = match self.basis {

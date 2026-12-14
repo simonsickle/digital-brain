@@ -324,3 +324,154 @@ fn only_the_bundled_fast_single_pass_profile_requests_word_scores() {
     c.input = "Write a poem".into();
     assert!(fast.request(&c).get("logprobs").is_none());
 }
+
+#[test]
+fn calibration_scores_the_issued_answer_once_and_leaves_the_next_grade_alone() {
+    use brain::self_model::Domain;
+    let mut b = Brain::default();
+    let summary = |b: &Brain| {
+        b.self_report(Aspect::Calibration, None)
+            .calibration
+            .unwrap()
+    };
+    ask(&mut b, Q, GUESS);
+    let original = b.assessment().unwrap().score.unwrap();
+    b.execute(Command::Feedback { reward: 1. }, &Reflex)
+        .unwrap();
+    assert_eq!(summary(&b).total.graded, 0);
+    grade(&mut b, false);
+    assert!(
+        b.execute(Command::Grade { correct: true }, &Reflex)
+            .is_err()
+    );
+    let a = summary(&b);
+    assert_eq!(a.total.graded, 1);
+    assert_eq!(a.total.correct, 0);
+    assert_eq!(a.total.mean(), Some(original));
+    assert_eq!(a.total.brier(), Some(original.powi(2)));
+    assert_eq!(a.levels[&Level::Tentative].graded, 1);
+    assert!(a.describe().contains("too few grades"));
+    assert!(!a.describe().contains("Lena"));
+    assert!(
+        b.self_report(Aspect::Confidence, None)
+            .description
+            .contains("original confidence was 50%")
+    );
+    ask(&mut b, OTHER, "I have no idea.");
+    grade(&mut b, true);
+    assert_eq!(summary(&b).total.graded, 1);
+    let router = Router {
+        fast: Box::new(Reflex),
+        deep: None,
+    };
+    b.execute(say("17+25"), &router).unwrap();
+    let initial = serde_json::to_string(&b).unwrap();
+    for question in ["How well calibrated are you?", "Are you overconfident?"] {
+        let r = b
+            .execute(say(question), &Reflex)
+            .unwrap()
+            .self_report
+            .unwrap();
+        assert_eq!(r.calibration.unwrap().total.graded, 1);
+        assert_eq!(initial, serde_json::to_string(&b).unwrap());
+    }
+    grade(&mut b, true);
+    let state: Brain = serde_json::from_str(&serde_json::to_string(&b).unwrap()).unwrap();
+    state.self_model.validate().unwrap();
+    let a = summary(&state);
+    assert_eq!(a.total.graded, 2);
+    assert_eq!(a.levels[&Level::Checked].accuracy(), Some(1.));
+    assert_eq!(a.total.brier(), Some(original.powi(2) / 2.));
+    assert_eq!(
+        state
+            .self_model
+            .calibration
+            .summary(Some(Domain::Knowledge))
+            .total
+            .graded,
+        1
+    );
+    b.wiring.access.report = false;
+    assert!(
+        b.self_report(Aspect::Calibration, None)
+            .calibration
+            .is_none()
+    );
+}
+
+#[test]
+fn a_bias_in_past_confidence_is_visible_only_in_the_relevant_skill() {
+    for (right, direction) in [(false, "overconfident"), (true, "underconfident")] {
+        let mut b = Brain::default();
+        let mut sum = 0.;
+        let mut loss = 0.;
+        let view = |b: &Brain, q| {
+            Context::new(
+                b,
+                &Stimulus::parse(q),
+                Action::Respond,
+                vec![Action::Respond],
+                2,
+                0.,
+            )
+        };
+        for i in 0..16 {
+            ask(&mut b, &format!("Who owns gallery{i}?"), "Ana");
+            let p = b.assessment().unwrap().score.unwrap();
+            sum += p;
+            loss += (p - f64::from(right)).powi(2);
+            grade(&mut b, right);
+            if i < 4 {
+                assert!(view(&b, Q).signals.get("calibration").is_none());
+            }
+        }
+        let a = b.self_report(Aspect::Calibration, None);
+        assert!(a.description.contains(direction), "{}", a.description);
+        let total = a.calibration.unwrap().total;
+        assert_eq!(total.graded, 16);
+        assert!((total.expected - sum).abs() < 1e-10);
+        assert!((total.brier().unwrap() - loss / 16.).abs() < 1e-10);
+        let past = view(&b, Q).signals["calibration"].clone();
+        assert_eq!(past["scored"], 16);
+        assert_eq!(past["accuracy_percent"], if right { 100 } else { 0 });
+        assert!(!past.to_string().contains("Ana"));
+        assert!(view(&b, "17+25").signals.get("calibration").is_none());
+        assert_eq!(b.self_model.recent.len(), 12);
+        b.self_model.validate().unwrap();
+    }
+}
+
+#[test]
+fn checkpoints_reject_broken_calibration_or_an_already_graded_prediction() {
+    let mut b = Brain::default();
+    ask(&mut b, Q, GUESS);
+    grade(&mut b, false);
+    let mut checkpoint = serde_json::to_value(&b).unwrap();
+    let check = |v| {
+        serde_json::from_value::<Brain>(v)
+            .unwrap()
+            .self_model
+            .validate()
+    };
+    for (key, bad) in [
+        ("graded", 0),
+        ("correct", 2),
+        ("expected", 1),
+        ("squared_error", -1),
+    ] {
+        let mut v = checkpoint.clone();
+        v["self_model"]["calibration"]["knowledge"]["tentative"][key] = bad.into();
+        assert!(check(v).is_err(), "{key}");
+    }
+    let mut corrupted = checkpoint.clone();
+    corrupted["self_model"]["latest"]["assessment"]["level"] = "accepted".into();
+    corrupted["self_model"]["latest"]["assessment"]["score"] = 1.into();
+    assert!(check(corrupted).is_err());
+    checkpoint["self_model"]
+        .as_object_mut()
+        .unwrap()
+        .remove("calibration");
+    let old: Brain = serde_json::from_value(checkpoint).unwrap();
+    old.self_model.validate().unwrap();
+    assert_eq!(old.self_model.calibration.summary(None).total.graded, 0);
+}

@@ -96,6 +96,7 @@ Try “Why did you do that?”, “How confident are you?”, “What have you l
 {"op":"know","question":"Where is Lima?"}
 {"op":"self_report","aspect":"choice"}
 {"op":"self_report","aspect":"confidence"}
+{"op":"self_report","aspect":"calibration"}
 {"op":"self_report","aspect":"learning"}
 {"op":"self_report","aspect":"gaps"}
 {"op":"self_report","aspect":"intent"}
@@ -104,6 +105,8 @@ Try “Why did you do that?”, “How confident are you?”, “What have you l
 ```
 
 The same reports are available as `/self`, `/self choice`, `/self gaps` and the other aspect names. [How the self-model is tested](docs/research/self-model.md).
+
+Ask “Are you overconfident?” or use `/self calibration` after grading a few answers with `/grade correct` or `/grade wrong`. The brain compares the confidence it expressed at the time with the grades you gave. In the lab, open **Self-awareness & research → Calibration** to compare the prediction and the result at each confidence level.
 
 To see the brain return to an unfinished question after sleep, run `target/release/brain --reader .local/reader run < scripts/curious-reader.jsonl`. The [two-source example](docs/research/two-questions.md) follows a clue from an instrument catalogue to a biography.
 

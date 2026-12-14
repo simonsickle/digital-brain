@@ -40,3 +40,13 @@ Treat these numbers as **subjective control signals**. They are distinct from th
 * The REPL exposes `confidence` for the latest scored response and `curiosity` for the question in focus. A missing score gives zero activation. Try `:signals` or `:link curiosity reflect 0.2`. The limbic `curiosity_gain` scales the urge to ask and invest more effort. Physical interrupts and urgent needs still take priority.
 
 The integration tests transfer only graded histories between otherwise identical agents. They compare effort on matching and unrelated questions, hold reward separate from accuracy, and make two questions eligible after sleep. They also test a delayed response arriving after another question, a high-confidence error, reduced curiosity gain, urgent thirst, one-time requests and old saved states.
+
+## Was I too confident?
+
+`/self calibration` compares the score issued **before feedback** with the correctness grade on the same response. Suppose one answer received a score of 0.5 and was wrong, then a checked calculation scored 1 and was right. The mean confidence was 75%, one of two answers was correct, and the mean squared probability error (the Brier score) was 0.125. Lower errors are better. A later source check, reward, thought or self-report cannot change which original score gets graded.
+
+The [record](../../src/confidence/record.rs) stores four running totals for each domain and level. These are the number graded, number correct, sum of original scores and sum of squared errors. It can span many more examples than the twelve most recent graded attempts. No answer text is needed. Old checkpoints start with empty totals. Missing scores, including recognized abstentions, remain outside this comparison even if they receive a grade for handling the question well.
+
+After five scored grades the report describes a difference of at least five percentage points between mean confidence and observed accuracy. These thresholds control when to mention a pattern. They are not a test of statistical significance. The grade sample may be selective. The lab shows the individual levels because overconfidence in one group and underconfidence in another can cancel out. On a subsequent question the cortex receives an aggregate for its own domain once that domain has five scored grades.
+
+For a structured report send `{"op":"self_report","aspect":"calibration"}` in `run` mode. The Rust API also exposes `brain.self_model.calibration.summary(Some(Domain::Knowledge))` for a single skill.

@@ -155,12 +155,13 @@ footer{padding:20px 0 30px;color:var(--muted);font-size:12px}
 .desk [hidden]{display:none!important}
 #causes{margin-bottom:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fbfcf9;font-size:12px}
 #causes select{margin-top:5px;padding:6px 8px}
-#causes table{width:100%;border-collapse:collapse;font:12px/1.4 system-ui;font-variant-numeric:tabular-nums}
-#causes th{text-align:left;font-weight:500}
-#causes td,#causes thead th+th{text-align:right;white-space:nowrap}
-#causes tr+tr{border-top:1px solid var(--line)}
-#causes thead{color:var(--muted);border-bottom:1px solid var(--line)}
-#causes th,#causes td{padding:5px 0}
+.desk table{width:100%;border-collapse:collapse;font:12px/1.4 system-ui;font-variant-numeric:tabular-nums}
+.desk th{text-align:left;font-weight:500}
+.desk td,.desk thead th+th{text-align:right;white-space:nowrap}
+.desk tr+tr{border-top:1px solid var(--line)}
+.desk thead{color:var(--muted);border-bottom:1px solid var(--line)}
+.desk th,.desk td{padding:5px 0}
+#calibration{margin-bottom:16px}
 #causes td:nth-child(2){min-width:62px}
 #causes td:last-child{width:62px}
 #causes .balance{background:linear-gradient(to right,#e9eeea 49%,#84968c 49%,#84968c 51%,#e9eeea 51%);border-radius:2px;position:relative;height:5px;margin:3px 0 2px}
@@ -193,10 +194,14 @@ footer{padding:20px 0 30px;color:var(--muted);font-size:12px}
 <h3>Ask for a self-report</h3>
 <div class="controls">
 <button data-aspect="overview">Overview</button><button data-aspect="choice">Why that choice?</button>
-<button data-aspect="confidence">Confidence</button><button data-aspect="learning">Lessons</button>
+<button data-aspect="confidence">Confidence</button><button data-aspect="calibration">Calibration</button><button data-aspect="learning">Lessons</button>
 <button data-aspect="gaps">Open questions</button><button data-aspect="intent">Next move</button><button data-aspect="curiosity">Curiosity</button><button data-aspect="feelings">Why that feeling?</button>
 </div>
 <p id="self-voice" class="prompt" role="status">Ask about the last decision, a prediction or an error. Reading a report preserves the current grade.</p>
+<table id="calibration" hidden aria-label="Original confidence compared with later grades">
+<thead><tr><th>Level</th><th>Predicted</th><th>Correct</th></tr></thead>
+<tbody id="calibration-rows"></tbody>
+</table>
 <div id="causes" hidden>
 <label for="feeling-axis">Compare one feeling</label>
 <select id="feeling-axis">
@@ -712,6 +717,19 @@ function paintResearch({brain:b,resources:r,outcome:o,assessment,focus_question}
     del.onclick=()=>send({op:'forget_reference',title:d.title});
  }
  const report=o.self_report;
+ if(report?.calibration?.total.graded){
+    put('calibration-rows','');
+    for(const [level,v] of Object.entries(report.calibration.levels)){
+       const row=node($('calibration-rows'),'tr','');
+       node(row,'th',level[0].toUpperCase()+level.slice(1)).scope='row';
+       node(row,'td',percentage(v.expected/v.graded));
+       node(row,'td',v.correct+' / '+v.graded+' · '+percentage(v.correct/v.graded));
+    }
+    $('calibration').hidden=false;
+ }else if(!$('calibration').hidden&&(cmd.op!=='updates'||b.body.stage!=='Awake'||!b.wiring.access.report)){
+    $('calibration').hidden=true;put('calibration-rows','');
+    if(!report)put('self-voice','Ask for a new report to compare the current state.');
+ }
  if(report?.explanation)showFeelings(report.explanation);
  else if(!$('causes').hidden&&(cmd.op!=='updates'||b.body.stage!=='Awake'||!b.wiring.access.report)){
     $('causes').hidden=true;$('feeling-axis').onchange=null;
