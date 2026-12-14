@@ -30,6 +30,10 @@ start_model() {
   done
 }
 args=()
+if [[ ${BRAIN_VISION:-0} == 1 ]]; then
+  scripts/vision.sh
+  args+=(--vision .local/vision)
+fi
 if [[ -n ${BRAIN_TONE_MODEL:-} ]]; then args+=(--tone-model "$BRAIN_TONE_MODEL"); fi
 if [[ ${BRAIN_READER:-$mode} != offline && ${BRAIN_READER:-1} != 0 ]]; then
   scripts/reader.sh

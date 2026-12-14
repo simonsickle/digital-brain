@@ -158,11 +158,18 @@ fn run(req: &mut Request, lab: &mut Lab) -> Result<String> {
     } else {
         let cmd: Command = if media {
             Command::Sense {
-                stimulus: brain::sensors::decode(&data)?,
+                stimulus: brain::sensors::decode_media(
+                    &data,
+                    lab.session.brain.sight.encoder.is_some(),
+                )?,
             }
         } else {
             serde_json::from_slice(&data)?
         };
+        ensure!(
+            !matches!(cmd, Command::LabelImage { view: None, .. }),
+            "supply the view id with a visual label"
+        );
         lab.step(cmd, req.url().starts_with("/live"))?
     };
     let session = &lab.session;

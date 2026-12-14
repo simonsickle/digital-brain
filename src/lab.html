@@ -51,6 +51,14 @@ section>.row:first-child{margin-bottom:14px}
 .track{height:7px;background:#ebeee9;border-radius:4px;overflow:hidden}
 .fill{height:100%;border-radius:4px}
 #forecast{width:100%;display:block;margin:5px 0}
+#visual{background:#f3f7f0;border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:12px;overflow-wrap:anywhere}
+#visual [hidden]{display:none!important}
+#visual-crop{border-radius:7px;display:block}
+#visual-copy{flex:1 1 160px;min-width:0}
+#visual-guess{font-size:14px;line-height:1.45;margin-top:5px}
+#visual form{margin:9px 0 0}
+#visual select,#visual input{max-width:100%;min-width:0;flex:1 1 150px}
+#visual details{margin:10px 0 0}
 #legend{font-size:12px;gap:14px}
 #legend span:before{content:'●';margin-right:5px}
 #legend span:nth-child(1){color:var(--green)}
@@ -269,6 +277,26 @@ footer{padding:20px 0 30px;color:var(--muted);font-size:12px}
 <div class="controls" id="stimuli"></div>
 <input type="file" id="upload" hidden accept="image/png,image/jpeg,audio/wav,.ppm">
 <div class="controls" style="margin-top:9px"><button id="observe">Image or WAV</button><button id="think">Think</button><button id="auto">▶ Run freely</button></div>
+<div id="visual" hidden>
+<div class="controls">
+<canvas width="80" height="80" id="visual-crop" hidden aria-label="Center of the current image"></canvas>
+<div id="visual-copy"><div class="row"><small>Visual memory</small><span id="visual-count" class="note"></span></div>
+<p id="visual-guess" role="status"></p></div>
+</div>
+<form id="visual-lesson" hidden>
+<input id="visual-label" type="text" autocomplete="off" maxlength="48" list="learned-labels" aria-label="Label for this image" placeholder="What is this?" required>
+<datalist id="learned-labels"></datalist>
+<button type="submit" class="primary">Teach label</button>
+</form>
+<details id="visual-manage" hidden>
+<summary>Manage labels</summary>
+<form id="remove-label">
+<select id="known-labels" aria-label="Learned labels" required></select>
+<button type="submit">Forget label</button>
+</form>
+<p class="note">Forgetting clears every example of the selected label. Earlier conversations stay in memory.</p>
+</details>
+</div>
 <div id="speech-control" hidden>
 <div class="row"><label><input type="checkbox" id="live" checked>Live reactions</label><span id="speech-state" role="status"></span></div>
 <p id="live-details" class="note"></p></div>
@@ -844,8 +872,64 @@ function updateMode(){
  put('live-details',$('live').checked?'Local decisions are immediate. You can interrupt while the model responds.':'The model may choose an allowed action. Each turn waits for the response.');
 }
 $('live').onchange=updateMode;
+async function previewCrop(file,id){
+ const canvas=$('visual-crop');
+ try{
+   const pixels=await createImageBitmap(file,{imageOrientation:'none'});
+   if(state?.view?.id===id){
+     const size=Math.round(Math.min(pixels.width,pixels.height)*7/8);
+     canvas.getContext('2d').drawImage(pixels,Math.floor((pixels.width-size)/2),Math.floor((pixels.height-size)/2),size,size,0,0,80,80);
+     canvas.hidden=false;
+   }
+   pixels.close();
+ }catch{ /* Some browsers cannot preview PNM. Recognition still works. */ }
+}
+function paintVision(data,command){
+ const box=$('visual');
+ const labels=Object.entries(data.visual_memory);
+ box.hidden=!data.resources.vision && !labels.length;
+ if(box.hidden)return;
+ const view=data.view, guess=view?.recognition.neighbors;
+ const count=labels.reduce((sum,[,n])=>sum+n,0);
+ put('visual-count',labels.length+' labels · '+count+' views');
+ const form=$('visual-lesson');
+ if(form.dataset.view!==(view?.id||'')){
+   const canvas=$('visual-crop');
+   canvas.hidden=true;
+   canvas.getContext('2d').clearRect(0,0,80,80);
+   $('visual-label').value='';
+   form.dataset.view=view?.id||'';
+   if(view&&command.file)previewCrop(command.file,view.id);
+ }
+ form.hidden=!view||!!guess?.repeated;
+ let note=data.resources.vision?'Choose an image to teach a category or test a new view.':'The visual encoder is off.';
+ if(view){
+   const p=view.recognition.confidence;
+   note=guess?.repeated?'You labeled this view “'+guess.closest.label+'”.':!guess?'What should I call this?':
+     (p.score<0.30?'No reliable match':'Closest label “'+guess.closest.label+'”')+' · '+confidenceLabel(p).replace(/^\s*·\s*/,'')+' · curiosity '+percentage(p.curiosity);
+ }
+ if(command.op==='label_image')note='Learned “'+command.label+'”. Try another view.';
+ if(command.op==='forget_image')note='Removed the examples of “'+command.label+'”.';
+ put('visual-guess',note);
+ $('visual-manage').hidden=!labels.length;
+ const list=$('known-labels'), hints=$('learned-labels'), prior=list.value;
+ list.replaceChildren(); hints.replaceChildren();
+ for(const [label,n] of labels){
+   node(list,'option',label+' · '+n).value=label;
+   node(hints,'option','').value=label;
+ }
+ if(Object.hasOwn(data.visual_memory,prior))list.value=prior;
+}
+$('visual-lesson').onsubmit=e=>{
+ e.preventDefault();
+ if(state.view)send({op:'label_image',label:$('visual-label').value.trim(),view:state.view.id});
+};
+$('remove-label').onsubmit=e=>{
+ e.preventDefault();send({op:'forget_image',label:$('known-labels').value});
+};
 function paint(data,command){
  const {brain:b,outcome:o,backend}=data;state=data;
+ paintVision(data,command);
  $('speech-control').hidden=!data.speech.enabled;
  for(const done of data.speech.completed){
    const item=waiting.get(done.id);

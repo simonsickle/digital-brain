@@ -100,6 +100,7 @@ impl Brain {
         }
         if stage != Stage::Awake {
             self.motor.pending = None;
+            self.sight.dismiss();
         }
         if stage == Stage::Nrem {
             self.memory.consolidate(b.minute);

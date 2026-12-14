@@ -154,5 +154,6 @@ __CODE__
     // Adapter activation belongs to this launch, even in a trusted cell.
     next.agency.plastic = brain.agency.plastic;
     next.listener = brain.listener.clone();
+    next.sight.encoder = brain.sight.encoder.clone();
     Ok(next)
 }

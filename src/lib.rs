@@ -90,6 +90,8 @@ pub struct Brain {
     /// Process-local shared weights. Saved sessions contain no model bytes.
     #[serde(skip)]
     pub listener: Option<std::sync::Arc<social::Listener>>,
+    #[serde(default, skip_serializing_if = "vision::Sight::is_empty")]
+    pub sight: vision::Sight,
     #[serde(default)]
     pub circuit: repl::Circuit,
     #[serde(default)]
@@ -138,6 +140,7 @@ impl Default for Brain {
         let mut b = Self {
             version: 1,
             listener: None,
+            sight: Default::default(),
             circuit: Default::default(),
             self_model: Default::default(),
             notebook: Default::default(),
@@ -188,6 +191,10 @@ pub struct Turn {
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
+#[allow(
+    clippy::large_enum_variant,
+    reason = "Keep a measured stimulus inline so each reflex event can be decoded without a box"
+)]
 pub enum Command {
     Say {
         text: String,
@@ -195,6 +202,15 @@ pub enum Command {
     Sense {
         stimulus: Stimulus,
     },
+    LabelImage {
+        label: String,
+        #[serde(default)]
+        view: Option<String>,
+    },
+    ForgetImage {
+        label: String,
+    },
+    VisualMemory,
     Scene {
         items: Vec<Stimulus>,
     },
@@ -325,6 +341,7 @@ impl Command {
                 | Self::Source { .. }
                 | Self::Report
                 | Self::Tone { .. }
+                | Self::VisualMemory
                 | Self::Know { .. }
                 | Self::SelfReport { .. }
                 | Self::Status
@@ -371,6 +388,8 @@ impl Command {
 }
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct Outcome {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub visual_memory: Option<std::collections::BTreeMap<String, usize>>,
     pub turn: Option<Turn>,
     pub report: Option<Report>,
     pub self_report: Option<SelfReport>,
@@ -406,6 +425,30 @@ impl Brain {
         use Command::*;
         let mut out = Outcome::default();
         match command {
+            LabelImage { .. } | ForgetImage { .. } | VisualMemory => {
+                match command {
+                    LabelImage { label, view } => {
+                        ensure!(
+                            self.body.stage == Stage::Awake && self.wiring.access.report,
+                            "no image in view"
+                        );
+                        self.sight.label(view.as_deref(), &label)?;
+                    }
+                    ForgetImage { label } => {
+                        self.sight.concepts.forget(&label)?;
+                        self.sight.dismiss();
+                    }
+                    _ => {}
+                }
+                out.visual_memory = Some(
+                    self.sight
+                        .concepts
+                        .inventory()
+                        .into_iter()
+                        .map(|(s, n)| (s.to_owned(), n))
+                        .collect(),
+                );
+            }
             Say { text } if Command::asks_for_report(&text) => out.report = Some(self.introspect()),
             Say { text } => {
                 if let Some(aspect) = Aspect::detect(&text) {
@@ -594,7 +637,9 @@ impl Brain {
                 self.monitor.grade(correct)?;
                 self.self_model.grade(correct);
                 if let Some(a) = &self.self_model.latest {
-                    self.notebook.graded(a, correct);
+                    if a.forecast.domain != self_model::Domain::Vision {
+                        self.notebook.graded(a, correct);
+                    }
                     if let Some(score) = a.assessment.and_then(|j| j.score) {
                         let error = (f64::from(correct) - score).abs();
                         let affect = &mut self.affect;
@@ -744,6 +789,7 @@ impl Brain {
         requested: Option<Option<research::Permission>>,
     ) -> Result<Turn> {
         let reflex = self.wiring.reflex.scene(&scene)?;
+        self.sight.dismiss();
         if self.body.stage != Stage::Awake {
             if !reflex.interrupts {
                 self.advance(1);
@@ -804,6 +850,22 @@ impl Brain {
             });
         };
         let mut s = scene.swap_remove(winner);
+        // A photograph is available only through deliberate local input.
+        // A picture that lost attention or met the sleep gate cannot teach.
+        let recognition = if !reflex.interrupts
+            && self.wiring.access.report
+            && requested.is_none()
+            && s.mask == 0.
+            && let Some(frame) = s.frame.take()
+        {
+            self.sight.see(&frame, self.body.minute)?
+        } else {
+            None
+        };
+        if let Some(seen) = &recognition {
+            let curiosity = self.encoding_interest(seen.confidence.curiosity);
+            s.novelty += (1. - s.novelty) * 0.65 * curiosity;
+        }
         // Only a winning, unstructured statement may use the optional
         // listener. The hard interrupt and access gates have already run.
         let inferred = if s.infer_expression
@@ -854,13 +916,17 @@ impl Brain {
         {
             context.signals["tone_estimate"] = serde_json::json!(estimate);
         }
-        let forecast = self.self_model.forecast(&s.text, false);
-        let personal = if requested.is_none() {
+        let forecast = if recognition.is_some() {
+            self.self_model.in_domain(self_model::Domain::Vision, false)
+        } else {
+            self.self_model.forecast(&s.text, false)
+        };
+        let personal = if requested.is_none() && recognition.is_none() {
             self.remember_personal(&context)
         } else {
             None
         };
-        if decision.preferred != Action::Orient && personal.is_none() {
+        if decision.preferred != Action::Orient && personal.is_none() && recognition.is_none() {
             let search =
                 if requested.is_some() || self.notebook.should_check(&s.text, forecast.domain) {
                     let grant = requested
@@ -885,7 +951,24 @@ impl Brain {
                 };
             context.search = search.map(Box::new);
         }
-        let (proposal, source, warning, audit) = if let Some(answer) = personal
+        let (proposal, source, warning, audit) = if let Some(seen) = &recognition {
+            context.signals["vision"] = serde_json::to_value(seen)?;
+            let evidence = match &seen.neighbors {
+                Some(n) if n.repeated => Evidence::Cited,
+                Some(_) => Evidence::Unchecked,
+                None => Evidence::Insufficient,
+            };
+            let proposal = Proposal {
+                action: decision.preferred,
+                reply: seen.describe(),
+            };
+            (
+                proposal,
+                "vision".to_owned(),
+                None,
+                Audit::new("vision", evidence, 0),
+            )
+        } else if let Some(answer) = personal
             .or_else(|| self.investigate(&context))
             .or_else(|| self.story_input(&context))
         {
@@ -902,8 +985,12 @@ impl Brain {
         let audit = self.monitor.record(audit);
         self.self_model
             .begin(self.body.minute, &s.text, forecast, &audit, &proposal.reply);
-        if let Some(a) = &self.self_model.latest {
-            self.notebook.consider(&audit, a, &s.text);
+        if let Some(a) = &mut self.self_model.latest {
+            if let Some(seen) = &recognition {
+                a.assessment = Some(seen.confidence);
+            } else {
+                self.notebook.consider(&audit, a, &s.text);
+            }
         }
         let audit = Some(audit);
         self.monitor.answered_at = Some(self.body.minute);

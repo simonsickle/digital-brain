@@ -114,7 +114,7 @@ impl Experience {
     }
 }
 impl Brain {
-    fn encoding_interest(&self, curiosity: f64) -> f64 {
+    pub(crate) fn encoding_interest(&self, curiosity: f64) -> f64 {
         let available = (1. - self.body.alarm) * self.control;
         clamp(curiosity * self.wiring.limbic.curiosity_gain * available)
     }
@@ -129,11 +129,17 @@ impl Brain {
             return;
         }
         let Some(j) = a.assessment else { return };
-        if !self
-            .notebook
-            .gaps()
-            .iter()
-            .any(|g| g.question.eq_ignore_ascii_case(a.question.trim()))
+        // A picture can leave the same feeling of unresolved information
+        // as a verbal question. Its remedy is a label, never a text search.
+        let open_view = a.forecast.domain == crate::self_model::Domain::Vision
+            && j.basis == crate::confidence::Basis::Appearance
+            && self.sight.current().is_some();
+        if !open_view
+            && !self
+                .notebook
+                .gaps()
+                .iter()
+                .any(|g| g.question.eq_ignore_ascii_case(a.question.trim()))
         {
             return;
         }

@@ -16,6 +16,7 @@ pub enum Domain {
     Text,
     Creative,
     Knowledge,
+    Vision,
     Conversation,
 }
 
@@ -30,6 +31,7 @@ impl Domain {
             Self::Text => "literal text",
             Self::Creative => "creative",
             Self::Knowledge => "factual",
+            Self::Vision => "visual",
             Self::Conversation => "conversational",
         }
     }
@@ -240,7 +242,9 @@ pub struct SelfModel {
 
 impl SelfModel {
     pub fn forecast(&self, text: &str, review: bool) -> Forecast {
-        let domain = Domain::of(text);
+        self.in_domain(Domain::of(text), review)
+    }
+    pub(crate) fn in_domain(&self, domain: Domain, review: bool) -> Forecast {
         let by_type = if review {
             &self.revisions
         } else {
@@ -481,6 +485,11 @@ impl Brain {
         self.self_model.latest.as_ref()?.current()
     }
     fn curiosity(&self) -> String {
+        if let Some(view) = self.sight.current()
+            && view.recognition.confidence.score.is_none_or(|p| p < 0.85)
+        {
+            return view.recognition.describe();
+        }
         if let Some(goal) = self.notebook.goals().first() {
             return format!("I want to investigate “{}”", goal.question);
         }

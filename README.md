@@ -22,6 +22,7 @@ Open **http://127.0.0.1:3030** on the machine running the lab. The first run dow
 | `scripts/lab.sh fast` | The 0.5B language model and reader, about 625 MB of weights |
 | `scripts/lab.sh offline` | Simulation, templates, arithmetic and quotation search without model downloads |
 | `BRAIN_READER=0 scripts/lab.sh fast` | Only the fast language model |
+| `BRAIN_VISION=1 scripts/lab.sh offline` | Learn labels from your pictures with a 10 MB local image encoder |
 | `BRAIN_WEB=1 scripts/lab.sh` | Also allow Wikipedia and Europe PMC searches for approved topics |
 | `BRAIN_STATE=.local/second.brain LAB_PORT=3031 scripts/lab.sh` | A separate history and lab |
 
@@ -32,7 +33,7 @@ For a first run without model downloads, use `scripts/lab.sh offline`. A termina
 ## Try it
 
 1. Send “My dog is called Juniper.” Try **Alarm**, advance two hours, then try **Bell alone**. Watch the learned threat response after the original alarm subsides.
-2. Try **Awkward** and **Comfort**. Compare social pain, pulse, shame, and the selected action. **Loss** starts a slower grief process. **Image or WAV** accepts PNG, JPEG, PNM and WAV. The Rust decoder reports visual brightness, contrast and color or audio duration, peak and RMS. It cannot identify objects or transcribe speech.
+2. Try **Awkward** and **Comfort**. Compare social pain, pulse, shame, and the selected action. **Loss** starts a slower grief process. **Image or WAV** accepts PNG, JPEG, PNM and WAV. The decoder reports brightness, contrast and color or audio duration, peak and RMS. Turn on [visual learning](#teach-a-visual-category) to recognize things you show it. WAV processing does not transcribe speech.
 3. Use **Think** for a single autonomous decision. **Run freely** repeats deliberation with 15 simulated minutes per cycle while the page stays open. The world supplies food, water and three places with different reinforcement. Inspect the visit counts, reward and learned adapter values. The model can write a work and pass it and estimates to a virtual descendant. Descendants are bounded records with their own exploration policy.
 4. Advance to the shaded sleep period. Look for compaction, replay and suppression of ordinary input. After waking ask “What is my dog called?” Try the same sequence under bright light.
 5. Compare “Quick answer” with “Think carefully” on a multistep problem. The policy panel shows the allocated budget. A second model pass can take tens of seconds on CPU. **Inspect decision & model context** shows the full pre-routing view. The fast prompt filters low-salience signals.
@@ -87,6 +88,31 @@ Set `stimulus.speaker` in `sense` or `scene` to distinguish people. Ordinary cha
 Try “I felt embarrassed at work” and “Your joke was embarrassing” from the same starting point. The first can evoke concern. The second can lead to social pain and an attempt at repair. A speaker's distress can affect how the agent feels without counting as a personal loss or a punishment. See [the social examples and controls](docs/research/social.md).
 
 To add a small [local tone observer](docs/research/tone.md), run `scripts/tone.sh fit` once. Start `BRAIN_TONE_MODEL=.local/tone/listener.bin scripts/lab.sh offline`, type “I had a horrible day.” and click **Check tone**. The preview leaves the conversation untouched. Send it to see how the cue affects concern.
+
+## Teach a visual category
+
+Start `BRAIN_VISION=1 scripts/lab.sh offline` or add `BRAIN_VISION=1` to the fast or dual launcher. The first run downloads a separate, checksum-pinned encoder. Choose **Image or WAV** and show a centered photo. In **Visual memory**, enter a label such as “teapot” and press **Teach label**. Show a different view. A tentative match prompts a question. Teach a second category and try a third, unfamiliar object. **Manage labels** removes all teaching examples of a category.
+
+The REPL uses the same memory.
+
+```sh
+scripts/vision.sh
+target/release/brain --vision .local/vision --state .local/objects.brain repl
+```
+
+```text
+/observe first.jpg
+/label teapot
+/observe second.png
+/self confidence
+/self curiosity
+/visual-memory
+/forget-label teapot
+```
+
+Use `observe first.jpg --label teapot` with the same global options for one command. Teach while that picture is still in view. A new sensory turn or sleep dismisses it. Grades update the reported performance of visual judgments. Only a label teaches the appearance. The image turn itself uses local computation and gives a deterministic response, including when live speech is on. No image is uploaded to a model service.
+
+Use a private state file. It retains visual prototypes, duplicate fingerprints, labels and the usual conversation records. The REPL can temporarily retain a crop for replay. Forgetting a category leaves earlier dialogue and feedback intact. The [recognition experiment](docs/research/vision.md) covers confidence, recognition of unfamiliar categories and limitations.
 
 ## Ask the brain about itself
 

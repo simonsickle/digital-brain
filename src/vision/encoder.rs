@@ -307,6 +307,10 @@ impl Encoder {
 
     /// Center crop at source resolution first to bound the work on thin images.
     pub fn encode(&self, image: &RgbImage) -> Result<Embedding> {
+        self.describe(&Self::prepare(image)?)
+    }
+
+    pub(super) fn prepare(image: &RgbImage) -> Result<RgbImage> {
         let (w, h) = image.dimensions();
         ensure!(
             (1..=4096).contains(&w) && (1..=4096).contains(&h),
@@ -320,7 +324,7 @@ impl Encoder {
             SIDE as u32,
             imageops::FilterType::CatmullRom,
         );
-        self.describe(&pixels)
+        Ok(pixels)
     }
 
     fn features(&self, pixels: &RgbImage) -> Vec<f32> {
@@ -352,7 +356,7 @@ impl Encoder {
         pool(&y, CHANNELS)
     }
 
-    fn describe(&self, pixels: &RgbImage) -> Result<Embedding> {
+    pub(super) fn describe(&self, pixels: &RgbImage) -> Result<Embedding> {
         let mut y = self.head.apply(&self.features(pixels));
         activate(&mut y, true);
         let norm = y.iter().map(|a| a * a).sum::<f32>().sqrt();

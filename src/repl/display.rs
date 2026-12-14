@@ -31,6 +31,9 @@ pub(super) fn outcome(
     out: &Outcome,
     thinking: bool,
 ) -> Result<()> {
+    if let Some(labels) = &out.visual_memory {
+        writeln!(text, "Visual memory · {}", serde_json::to_string(labels)?)?;
+    }
     if let Some(t) = &out.turn {
         writeln!(
             text,

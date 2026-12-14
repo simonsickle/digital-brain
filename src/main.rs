@@ -25,6 +25,9 @@ struct Options {
     /// Directory prepared by scripts/reader.sh for local extractive QA
     #[arg(long, global = true)]
     reader: Option<PathBuf>,
+    /// Directory prepared by scripts/vision.sh for learning visual categories
+    #[arg(long, global = true)]
+    vision: Option<PathBuf>,
     /// Permit fixed search providers for explicitly supplied public topics
     #[arg(long, global = true)]
     web: bool,
@@ -96,7 +99,12 @@ enum Mode {
         interval_ms: u64,
     },
     /// Process a local PNG, JPEG, PNM or WAV file
-    Observe { file: PathBuf },
+    Observe {
+        file: PathBuf,
+        /// Teach this view after recording the initial prediction
+        #[arg(long)]
+        label: Option<String>,
+    },
     /// Print effective decision parameters as JSON
     Wiring,
     /// Emit reflex and limbic events immediately. Speech runs on a separate worker.
@@ -175,7 +183,15 @@ fn save(b: &Brain, path: &Path) -> Result<()> {
     }
     let mut f = opts.open(&tmp)?;
     let result = (|| -> Result<()> {
-        serde_json::to_writer(&mut f, b)?;
+        {
+            let mut writer = io::BufWriter::new(&mut f);
+            serde_json::to_writer(&mut writer, b)?;
+            writer.flush()?;
+        }
+        ensure!(
+            f.metadata()?.len() < 8 * 1024 * 1024,
+            "state too large to reload"
+        );
         f.sync_all()?;
         fs::rename(&tmp, path)?;
         Ok(())
@@ -206,11 +222,25 @@ impl Session {
         let (reader, web) = self.cortex.resources();
         let visible =
             self.brain.body.stage == brain::Stage::Awake && self.brain.wiring.access.report;
+        // The lab gets labels, counts and the current comparison. Prototypes
+        // and crop fingerprints belong to the local checkpoint only.
+        let public;
+        let brain = if self.brain.sight.is_empty() {
+            &self.brain
+        } else {
+            public = Brain {
+                sight: Default::default(),
+                ..self.brain.clone()
+            };
+            &public
+        };
         json!({
-            "brain":self.brain, "outcome":out,
+            "brain":brain, "outcome":out,
+            "visual_memory":self.brain.sight.concepts.inventory(),
+            "view":visible.then(||self.brain.sight.current()).flatten(),
             "assessment":visible.then(|| self.brain.assessment()).flatten(),
             "focus_question":visible.then(|| self.brain.notebook.focus().map(|g| &g.question)).flatten(),
-            "resources":{"listener":self.brain.listener.is_some(),"reader":reader,"web":web,"investigating":self.brain.notebook.pending()},
+            "resources":{"listener":self.brain.listener.is_some(),"reader":reader,"vision":self.brain.sight.encoder.is_some(),"web":web,"investigating":self.brain.notebook.pending()},
             "backend":self.cortex.name(),"plastic":self.brain.agency.plastic,
             "tone":self.brain.experience.tone(),"blend":self.brain.experience.blend(),"adapter_actions":brain::PLASTIC_ACTIONS
         })
@@ -223,6 +253,9 @@ impl Session {
         let autonomous = matches!(cmd, Command::Think);
         let teaching = matches!(cmd, Command::TeachRule { .. } | Command::Vocabulary { .. });
         let out = self.step(cmd)?;
+        if let Some(labels) = &out.visual_memory {
+            println!("  Visual memory · {}", serde_json::to_string(labels)?);
+        }
         if teaching {
             let r = &self.brain.reader;
             println!(
@@ -398,6 +431,14 @@ impl Session {
 fn clock(t: u64) -> String {
     format!("D{} {:02}:{:02}", 1 + t / 1440, t % 1440 / 60, t % 60)
 }
+fn parse_with_vision(line: &str) -> Result<Command> {
+    if let Some(path) = line.strip_prefix("/observe ") {
+        return Ok(Command::Sense {
+            stimulus: brain::sensors::capture(Path::new(path))?,
+        });
+    }
+    parse(line)
+}
 fn parse(line: &str) -> Result<Command> {
     let (verb, arg) = line.split_once(' ').unwrap_or((line, ""));
     Ok(match verb {
@@ -553,6 +594,14 @@ fn parse(line: &str) -> Result<Command> {
         "/observe" => Command::Sense {
             stimulus: brain::sensors::read(Path::new(arg))?,
         },
+        "/label" => Command::LabelImage {
+            label: arg.to_owned(),
+            view: None,
+        },
+        "/visual-memory" => Command::VisualMemory,
+        "/forget-label" => Command::ForgetImage {
+            label: arg.to_owned(),
+        },
         "/status" => Command::Status,
         _ if verb.starts_with('/') => bail!("unknown command"),
         _ => Command::Say { text: line.into() },
@@ -568,6 +617,15 @@ fn main() -> Result<()> {
         brain.wiring = serde_json::from_reader(fs::File::open(path)?)?;
     }
     brain.wiring.validate()?;
+    let parse: fn(&str) -> Result<Command> = if let Some(path) = opts.vision {
+        brain.sight.encoder = Some(Arc::new(
+            brain::vision::Encoder::load(&path)
+                .context("preparing vision, run scripts/vision.sh first")?,
+        ));
+        parse_with_vision
+    } else {
+        parse
+    };
     if let Some(path) = opts.tone_model {
         brain.listener = Some(Arc::new(
             brain::social::Listener::load(&path).context("loading local tone weights")?,
@@ -672,9 +730,25 @@ fn main() -> Result<()> {
             println!("{}", evaluate(listener, &load_tsv(&data)?));
         }
         Mode::Adapters { directory } => adapter::write(&directory)?,
-        Mode::Observe { file } => session.show(Command::Sense {
-            stimulus: brain::sensors::read(&file)?,
-        })?,
+        Mode::Observe { file, label } => {
+            ensure!(
+                label.is_none() || session.brain.sight.encoder.is_some(),
+                "use --vision DIRECTORY to teach a label"
+            );
+            let stimulus = if session.brain.sight.encoder.is_some() {
+                brain::sensors::capture(&file)?
+            } else {
+                brain::sensors::read(&file)?
+            };
+            ensure!(
+                label.is_none() || stimulus.frame.is_some(),
+                "a label requires an image"
+            );
+            session.show(Command::Sense { stimulus })?;
+            if let Some(label) = label {
+                session.show(Command::LabelImage { label, view: None })?;
+            }
+        }
         Mode::Wiring => println!("{}", serde_json::to_string_pretty(&session.brain.wiring)?),
         Mode::Live {
             steps,

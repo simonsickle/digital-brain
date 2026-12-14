@@ -1,30 +1,51 @@
-//! Local transducers. Extract low-level features only; no file content or paths go to a model.
+//! Local transducers. Raw files and paths never go to the language model.
 use crate::{Senses, Stimulus, clamp};
 use anyhow::{Result, bail, ensure};
 use std::{io::Cursor, path::Path};
 pub fn read(path: &Path) -> Result<Stimulus> {
+    read_media(path, false)
+}
+/// Keep a bounded crop for the optional image encoder.
+pub fn capture(path: &Path) -> Result<Stimulus> {
+    read_media(path, true)
+}
+fn read_media(path: &Path, with_frame: bool) -> Result<Stimulus> {
     ensure!(
         path.is_file() && path.metadata()?.len() <= 16 * 1024 * 1024,
         "expected a regular file up to 16 MiB"
     );
-    decode(&std::fs::read(path)?)
+    use std::io::Read;
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)?
+        .take(16 * 1024 * 1024 + 1)
+        .read_to_end(&mut bytes)?;
+    decode_media(&bytes, with_frame)
 }
 pub fn decode(data: &[u8]) -> Result<Stimulus> {
+    decode_media(data, false)
+}
+pub fn decode_media(data: &[u8], with_frame: bool) -> Result<Stimulus> {
     ensure!(data.len() <= 16 * 1024 * 1024, "sensor data too large");
     if data.starts_with(b"RIFF") {
         audio(data)
     } else {
-        vision(data)
+        vision(data, with_frame)
     }
 }
-fn vision(data: &[u8]) -> Result<Stimulus> {
+fn vision(data: &[u8], with_frame: bool) -> Result<Stimulus> {
     let mut reader = image::ImageReader::new(Cursor::new(data)).with_guessed_format()?;
     let mut limit = image::Limits::default();
     limit.max_image_width = Some(4096);
     limit.max_image_height = Some(4096);
     limit.max_alloc = Some(96 * 1024 * 1024);
     reader.limits(limit);
-    let im = reader.decode()?.thumbnail(128, 128).to_rgb8();
+    let decoded = reader.decode()?;
+    let im = decoded.thumbnail(128, 128).to_rgb8();
+    let frame = if with_frame {
+        Some(crate::vision::Frame::new(&decoded.into_rgb8())?)
+    } else {
+        None
+    };
     let mut totals = [0.; 3];
     let mut light = 0.;
     let mut sq = 0.;
@@ -61,6 +82,7 @@ fn vision(data: &[u8]) -> Result<Stimulus> {
             ..Default::default()
         },
         novelty: clamp(contrast * 2.),
+        frame,
         ..Default::default()
     })
 }

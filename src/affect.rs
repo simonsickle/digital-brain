@@ -30,6 +30,10 @@ pub struct Stimulus {
     /// opt into learned tone estimation, even if their text sounds emotional.
     #[serde(skip)]
     pub infer_expression: bool,
+    /// Present only for a deliberately supplied local image. The
+    /// file name, raw stream and metadata never enter a stimulus.
+    #[serde(skip)]
+    pub frame: Option<crate::vision::Frame>,
 }
 impl Stimulus {
     pub fn parse(text: &str) -> Self {
