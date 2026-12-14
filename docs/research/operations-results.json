@@ -1,0 +1,138 @@
+{
+  "rows": {
+    "end": 250,
+    "start": 5
+  },
+  "tasks": {
+    "boolean_expressions": {
+      "after": {
+        "calls": 0,
+        "correct": 245,
+        "errors": 0,
+        "exact_route": 245,
+        "sources": {
+          "boolean": 245
+        },
+        "wrong_exact": 0
+      },
+      "before": {
+        "calls": 0,
+        "correct": 0,
+        "errors": 0,
+        "exact_route": 0,
+        "sources": {
+          "reflex": 245
+        },
+        "wrong_exact": 0
+      },
+      "first_misses_after": [],
+      "gains": 245,
+      "losses": 0,
+      "n": 245
+    },
+    "dyck_languages": {
+      "after": {
+        "calls": 0,
+        "correct": 245,
+        "errors": 0,
+        "exact_route": 245,
+        "sources": {
+          "brackets": 245
+        },
+        "wrong_exact": 0
+      },
+      "before": {
+        "calls": 0,
+        "correct": 0,
+        "errors": 0,
+        "exact_route": 0,
+        "sources": {
+          "reflex": 245
+        },
+        "wrong_exact": 0
+      },
+      "first_misses_after": [],
+      "gains": 245,
+      "losses": 0,
+      "n": 245
+    },
+    "multistep_arithmetic_two": {
+      "after": {
+        "calls": 0,
+        "correct": 245,
+        "errors": 0,
+        "exact_route": 245,
+        "sources": {
+          "arithmetic": 245
+        },
+        "wrong_exact": 0
+      },
+      "before": {
+        "calls": 0,
+        "correct": 0,
+        "errors": 0,
+        "exact_route": 0,
+        "sources": {
+          "reflex": 245
+        },
+        "wrong_exact": 0
+      },
+      "first_misses_after": [],
+      "gains": 245,
+      "losses": 0,
+      "n": 245
+    },
+    "navigate": {
+      "after": {
+        "calls": 0,
+        "correct": 245,
+        "errors": 0,
+        "exact_route": 245,
+        "sources": {
+          "walk": 245
+        },
+        "wrong_exact": 0
+      },
+      "before": {
+        "calls": 0,
+        "correct": 0,
+        "errors": 0,
+        "exact_route": 0,
+        "sources": {
+          "reflex": 245
+        },
+        "wrong_exact": 0
+      },
+      "first_misses_after": [],
+      "gains": 245,
+      "losses": 0,
+      "n": 245
+    },
+    "word_sorting": {
+      "after": {
+        "calls": 0,
+        "correct": 245,
+        "errors": 0,
+        "exact_route": 245,
+        "sources": {
+          "text": 245
+        },
+        "wrong_exact": 0
+      },
+      "before": {
+        "calls": 0,
+        "correct": 0,
+        "errors": 0,
+        "exact_route": 0,
+        "sources": {
+          "reflex": 245
+        },
+        "wrong_exact": 0
+      },
+      "first_misses_after": [],
+      "gains": 245,
+      "losses": 0,
+      "n": 245
+    }
+  }
+}

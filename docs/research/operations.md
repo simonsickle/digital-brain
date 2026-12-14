@@ -43,3 +43,19 @@ done
 target/release/examples/operations --data "$work" \
   --before "$work/before/target/release/brain" --after target/release/brain
 ```
+
+## Results on the reserved questions
+
+All 1,225 replies from [a9f5ab5](https://github.com/simonsickle/digital-brain/commit/a9f5ab5) matched the references. The older executable routed every one of these particular prompts to its template fallback. Both runs were offline. An independent replay through the command-line interface reproduced the source and correctness counts. The [full results](operations-results.json) include all errors and counts of incorrect exact answers. Both were zero for the new solver on these inputs.
+
+| Task | Previous correct /245 | New correct /245 | New route |
+| --- | ---: | ---: | --- |
+| Boolean expressions | 0 | 245 | `boolean` |
+| Dyck languages | 0 | 245 | `brackets` |
+| Multistep arithmetic two | 0 | 245 | `arithmetic` |
+| Navigation | 0 | 245 | `walk` |
+| Word sorting | 0 | 245 | `text` |
+
+**The control for arithmetic matters.** In a separate check, removing the final equals sign from each arithmetic prompt let the previous executable solve all 245. The gain on that task came entirely from recognizing the request. The other four tasks added new procedures. All five use repetitive question forms that were known during development. This result shows coverage of those forms through the regular interface. It does not tell us how well the system will interpret arbitrary wording.
+
+The new binary had SHA-256 `4174b72961f652f35642280a86eb8a39703dafac8283869888baa3620360c842`. The scorer binary had SHA-256 `673e944513e16829340f4bc001183d3ab946c428b3a014007a935f4ee03edc8f`.
