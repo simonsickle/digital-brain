@@ -326,3 +326,23 @@ With no noise the fixed and adaptive policies each found the answer within three
 cargo test --locked --test causal
 cargo run --locked --release --example experiments
 ```
+
+## Finding a source and assessing a passage
+
+The first part of looking for an answer is identifying a relevant document. The [inverted index](../../src/research/index.rs) retains separate term counts for titles and body text. It ranks with BM25, boosting title matches, discounting common terms and controlling for document length. The comparator counts distinct shared content words with the same tokenizer. Tie breaks use corpus order. [BEIR](https://arxiv.org/abs/2104.08663) provides [SciFact](https://aclanthology.org/2020.emnlp-main.609/) claims and judged paper IDs. The text used for ranking excludes document IDs, relevance judgments and previous model answers.
+
+The index includes all 5,183 papers. The [development split](rank-dev.json) provided 809 judged training queries. The [test split](rank-test.json) includes all 300 judged test queries. Recall averages the fraction of relevant papers retrieved per query. MRR weights the first relevant rank. nDCG rewards putting relevant sources early. See the [protocol](protocol.md#seeking-evidence-and-estimating-knowledge-gaps) for the archive and frozen files.
+
+| Test ranker | Recall @1 | Recall @5 | Recall @10 | MRR @10 | nDCG @10 |
+|---|---:|---:|---:|---:|---:|
+| Shared terms | 0.397 | 0.571 | 0.638 | 0.489 | 0.517 |
+| BM25 with title weights | 0.548 | 0.722 | 0.796 | 0.646 | 0.678 |
+
+The second part is estimating whether a passage actually helps answer the question. [The lexical estimator](../../src/research/support.rs) compares a question with a paragraph and selects a verbatim sentence. Its features include content coverage, matching names, quantities, consecutive phrases and negation. The [fit results](support-fit.json) show how little high-confidence evidence this can produce. On 7,990 training questions there were only five scores of at least 0.8. This is a weak indicator of answerability. A returned paper can contradict the claim, and a sentence with matching words can omit the answer.
+
+To repeat the ranking result set `D` to the extracted `scifact` directory. No language model or remote inference is involved.
+
+```sh
+cargo run --release --locked --example evidence -- rank "$D/corpus.jsonl" "$D/queries.jsonl" "$D/qrels/test.tsv"
+cargo test --locked --test retrieval
+```

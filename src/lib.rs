@@ -18,6 +18,7 @@ pub mod planning;
 pub mod probes;
 pub mod proof;
 pub mod reason;
+pub mod research;
 pub mod semantics;
 pub mod sensors;
 mod verification;
