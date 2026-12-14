@@ -61,16 +61,42 @@ fn assess(q: &str, doc: &Document, coverage: f64, reader: Option<&Extractor>) ->
         margin: None,
         truncated: false,
         indirect: false,
+        recheck: None,
     };
-    if let Some(s) = reader.and_then(|m| m.read(q, text)) {
-        c.margin = Some(s.margin);
-        c.truncated = s.truncated;
+    if let Some(model) = reader
+        && let Some(s) = model.read(q, text)
+    {
+        use super::rephrase;
         let answer = &text[s.start..s.end];
-        let exact = CALIBRATION.exact.predict(s.margin);
+        let mut margin = s.margin;
+        let initial = CALIBRATION.exact.predict(margin);
+        let mut exact = initial;
+        let excerpt = quote(text, s.start, s.end);
+        let valid = !s.truncated && super::notebook::valid_text(answer, 200);
+        let alternative = rephrase::alternative(q);
+        let grounded = alternative.is_none() || rephrase::grounded(q, &excerpt, answer);
+        if valid
+            && grounded
+            && (rephrase::REVIEW..rephrase::THRESHOLD).contains(&initial)
+            && let Some(question) = alternative
+            && let Some(second) = model.read(&question, text)
+            && (s.start, s.end) == (second.start, second.end)
+            && !second.truncated
+            && CALIBRATION.exact.predict(second.margin) >= rephrase::THRESHOLD
+        {
+            margin = second.margin;
+            exact = CALIBRATION.exact.predict(margin);
+            c.recheck = Some(rephrase::Recheck {
+                question,
+                initial_estimate: initial,
+            });
+        }
+        c.margin = Some(margin);
+        c.truncated = s.truncated;
         c.exact = Some(exact);
-        c.answerable = CALIBRATION.answerable.predict(s.margin);
-        if exact >= 0.80 && !s.truncated && answer.chars().count() <= 200 {
-            c.quote = quote(text, s.start, s.end);
+        c.answerable = CALIBRATION.answerable.predict(margin);
+        if valid && grounded && exact >= rephrase::THRESHOLD {
+            c.quote = excerpt;
             c.answer = Some(answer.to_owned());
         }
     }
@@ -214,6 +240,9 @@ pub(super) fn find(
     if citations.iter().any(|c| c.truncated) {
         notes.push("At least one input exceeded the reader window budget.".into())
     }
+    if citations.iter().any(|s| s.recheck.is_some()) && notes.len() < 8 {
+        notes.push("A second phrasing selected the same words and cleared the reading threshold. Both readings used one source.".into());
+    }
     let connections = paths::connections(docs, &order);
     if !connections.is_empty() && notes.len() < 8 {
         notes.push(
@@ -251,6 +280,7 @@ mod tests {
             margin: Some(if answer.is_some() { 14. } else { -5. }),
             truncated: false,
             indirect: false,
+            recheck: None,
         };
         let discovery = make(Some("1958"), "The discovery was in 1958.");
         let song = make(None, "This song came out in 2026.");

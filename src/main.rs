@@ -306,6 +306,13 @@ impl Session {
                             s.url.as_deref().unwrap_or("local")
                         );
                         println!("      “{}”", s.quote);
+                        if let Some(recheck) = &s.recheck {
+                            println!(
+                                "      First estimate {:.0}%. Same span on “{}”",
+                                100. * recheck.initial_estimate,
+                                recheck.question
+                            );
+                        }
                         if s.indirect {
                             println!("      Linked source. Follow-up needed.");
                         }

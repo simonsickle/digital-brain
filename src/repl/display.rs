@@ -53,6 +53,14 @@ pub(super) fn outcome(
                 for (i, c) in f.citations.iter().enumerate() {
                     let tag = if c.indirect { " (linked)" } else { "" };
                     writeln!(text, "  [{}] {}{} · {:?}", i + 1, c.title, tag, c.quote)?;
+                    if let Some(recheck) = &c.recheck {
+                        writeln!(
+                            text,
+                            "  First estimate {:.0}%. Same span on {:?}",
+                            100. * recheck.initial_estimate,
+                            recheck.question
+                        )?;
+                    }
                 }
                 for link in &f.connections {
                     writeln!(

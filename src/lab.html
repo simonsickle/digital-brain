@@ -634,6 +634,7 @@ function showEvidence(box,f){
        if(!c.quote.includes(link.mention))excerpt(el,link.quote,link.mention);
     }
     if(c.indirect){node(el,'div','Linked source · follow-up needed','note');continue;}
+    if(c.recheck)node(el,'div','First estimate '+percentage(c.recheck.initial_estimate)+' · same span on “'+c.recheck.question+'”','note');
     const mode=c.exact==null?'Lexical estimate':'Reader estimate';
     node(el,'div',mode+' · '+percentage(c.answerable)+' answerable'+(c.exact==null?'':' · '+percentage(c.exact)+' exact match')+(c.truncated?' · incomplete window':''),'note');
  }

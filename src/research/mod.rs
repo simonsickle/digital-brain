@@ -3,6 +3,8 @@
 pub mod index;
 pub mod paths;
 pub mod reader;
+mod rephrase;
+pub use rephrase::Recheck;
 pub mod support;
 
 mod agenda;
@@ -105,6 +107,8 @@ pub struct Citation {
     pub truncated: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub indirect: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recheck: Option<Recheck>,
 }
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Finding {
@@ -140,6 +144,9 @@ impl Finding {
             connection.validate(&self.citations)?;
         }
         for (i, s) in self.citations.iter().enumerate() {
+            if let Some(recheck) = &s.recheck {
+                recheck.validate(&self.question, s)?;
+            }
             if s.indirect {
                 ensure!(
                     i != 0
