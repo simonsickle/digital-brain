@@ -29,6 +29,10 @@ The first run works offline after compilation. The second uses the [optional Min
 
 An ordinary question with a relevant library entry can trigger lookup on its own. An explicit `/research` also searches observations. For a queued question, the limbic policy increases the score for reflection. An urgent need can win first. A background investigation does not become a new personal observation or take the grade for a previous conversation. If you mark an answer wrong, add relevant material and let the agent think, it can use that material for a new attempt. A positive grade on this review can replace the previous reply. The first attempt remains in the performance statistics.
 
+## Following a name into another source
+
+If a passage mentions the title of another document, the two can appear together in the reading list. Run `target/release/brain run < scripts/connections.jsonl` for an example. The reference is shown with an exact quotation. A title alone cannot confirm a claim. See [following a reference](connections.md) for assumptions, tests and evaluation.
+
 ## Returning to unfinished work
 
 [Einstein and colleagues](https://doi.org/10.1037/0096-3445.134.3.327) tested how a cue can bring a prior intention back to mind during another task. The simulator borrows this distinction between maintaining a goal and responding to an event. A queue holds eight explicit requests. A separate list holds up to twelve unresolved knowledge or recall questions. Examples include a failed search, disagreement or a negative correctness grade. Both lists survive sleep and saving.

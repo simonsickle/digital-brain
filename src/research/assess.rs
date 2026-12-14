@@ -1,10 +1,6 @@
 //! Select exact quotations and retain conflicting evidence. A retrieval
 //! score affects reading order only. It is never an accuracy estimate.
-use super::{
-    Citation, Document, Extractor, Finding, Request, Verdict,
-    index::{self, Index, Scoring},
-    support,
-};
+use super::{Citation, Document, Extractor, Finding, Request, Verdict, index, paths, support};
 use crate::clip;
 use std::{collections::BTreeSet, sync::LazyLock};
 
@@ -64,6 +60,7 @@ fn assess(q: &str, doc: &Document, coverage: f64, reader: Option<&Extractor>) ->
         exact: None,
         margin: None,
         truncated: false,
+        indirect: false,
     };
     if let Some(s) = reader.and_then(|m| m.read(q, text)) {
         c.margin = Some(s.margin);
@@ -153,21 +150,22 @@ pub(super) fn find(
     mut notes: Vec<String>,
 ) -> Finding {
     let q = &req.question;
-    let mut index = Index::default();
-    for d in docs {
-        index.add(&d.title, &d.text);
-    }
-    let mut seen = BTreeSet::new();
-    let mut citations: Vec<_> = index
-        .search(q, Scoring::Bm25, 12)
-        .into_iter()
-        .filter(|h| h.coverage >= 0.10 || h.matched >= 2 || req.permission.is_some())
-        .filter(|h| seen.insert(docs[h.index].text.to_lowercase()))
-        .take(3)
-        .map(|h| assess(q, &docs[h.index], h.coverage, reader))
+    let candidates = paths::select(q, docs, req.permission.is_some(), paths::Method::Linked);
+    let mut ranked: Vec<_> = candidates
+        .iter()
+        .map(|h| {
+            let mut citation = assess(
+                q,
+                &docs[h.index],
+                h.coverage,
+                if h.direct { reader } else { None },
+            );
+            citation.indirect = !h.direct;
+            (h.index, citation)
+        })
         .collect();
     // Prefer an actual extraction to a high-scoring keyword match.
-    citations.sort_by(|a, b| {
+    ranked.sort_by(|(_, a), (_, b)| {
         b.answer.is_some().cmp(&a.answer.is_some()).then_with(|| {
             if a.answer.is_some() {
                 b.margin.unwrap().total_cmp(&a.margin.unwrap())
@@ -176,9 +174,13 @@ pub(super) fn find(
             }
         })
     });
+    let (mut order, mut citations): (Vec<_>, Vec<_>) = ranked.into_iter().unzip();
     let verdict = if let Some(first) = citations.first() {
-        if let Some(i) = (1..citations.len()).find(|&i| disagreement(q, first, &citations[i])) {
+        if let Some(i) = (1..citations.len())
+            .find(|&i| !citations[i].indirect && disagreement(q, first, &citations[i]))
+        {
             citations.swap(1, i);
+            order.swap(1, i);
             notes.push(
                 "Possible conflict between sources. Check their dates, assumptions and units."
                     .into(),
@@ -206,7 +208,14 @@ pub(super) fn find(
     if citations.iter().any(|c| c.truncated) {
         notes.push("At least one input exceeded the reader window budget.".into())
     }
+    let connections = paths::connections(docs, &order);
+    if !connections.is_empty() && notes.len() < 8 {
+        notes.push(
+            "A source mentions another title. Check the relationship before relying on it.".into(),
+        );
+    }
     Finding {
+        connections,
         minute: req.minute,
         question: q.to_owned(),
         public_topic: req.public_topic().map(String::from),
@@ -235,6 +244,7 @@ mod tests {
             exact: None,
             margin: Some(if answer.is_some() { 14. } else { -5. }),
             truncated: false,
+            indirect: false,
         };
         let discovery = make(Some("1958"), "The discovery was in 1958.");
         let song = make(None, "This song came out in 2026.");

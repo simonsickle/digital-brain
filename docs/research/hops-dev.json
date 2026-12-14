@@ -1,0 +1,137 @@
+{
+  "all": {
+    "questions": 50,
+    "supporting_titles": 100,
+    "unavailable_titles": 0,
+    "independent": {
+      "all_at_two": 18,
+      "all_at_three": 24,
+      "found_at_two": 67,
+      "found_at_three": 73,
+      "total_selected": 150,
+      "indirect": 0,
+      "indirect_correct": 0
+    },
+    "coverage": {
+      "all_at_two": 23,
+      "all_at_three": 27,
+      "found_at_two": 72,
+      "found_at_three": 76,
+      "total_selected": 150,
+      "indirect": 0,
+      "indirect_correct": 0
+    },
+    "linked": {
+      "all_at_two": 34,
+      "all_at_three": 42,
+      "found_at_two": 83,
+      "found_at_three": 91,
+      "total_selected": 150,
+      "indirect": 0,
+      "indirect_correct": 0
+    },
+    "pair_vs_independent_at_two": {
+      "gains": 16,
+      "losses": 0
+    },
+    "pair_vs_independent_at_three": {
+      "gains": 18,
+      "losses": 0
+    },
+    "pair_vs_coverage_at_three": {
+      "gains": 16,
+      "losses": 1
+    },
+    "changed_three_on_reversal": 0
+  },
+  "bridge": {
+    "questions": 38,
+    "supporting_titles": 76,
+    "unavailable_titles": 0,
+    "independent": {
+      "all_at_two": 12,
+      "all_at_three": 18,
+      "found_at_two": 49,
+      "found_at_three": 55,
+      "total_selected": 114,
+      "indirect": 0,
+      "indirect_correct": 0
+    },
+    "coverage": {
+      "all_at_two": 13,
+      "all_at_three": 16,
+      "found_at_two": 50,
+      "found_at_three": 53,
+      "total_selected": 114,
+      "indirect": 0,
+      "indirect_correct": 0
+    },
+    "linked": {
+      "all_at_two": 25,
+      "all_at_three": 31,
+      "found_at_two": 62,
+      "found_at_three": 68,
+      "total_selected": 114,
+      "indirect": 0,
+      "indirect_correct": 0
+    },
+    "pair_vs_independent_at_two": {
+      "gains": 13,
+      "losses": 0
+    },
+    "pair_vs_independent_at_three": {
+      "gains": 13,
+      "losses": 0
+    },
+    "pair_vs_coverage_at_three": {
+      "gains": 15,
+      "losses": 0
+    },
+    "changed_three_on_reversal": 0
+  },
+  "comparison": {
+    "questions": 12,
+    "supporting_titles": 24,
+    "unavailable_titles": 0,
+    "independent": {
+      "all_at_two": 6,
+      "all_at_three": 6,
+      "found_at_two": 18,
+      "found_at_three": 18,
+      "total_selected": 36,
+      "indirect": 0,
+      "indirect_correct": 0
+    },
+    "coverage": {
+      "all_at_two": 10,
+      "all_at_three": 11,
+      "found_at_two": 22,
+      "found_at_three": 23,
+      "total_selected": 36,
+      "indirect": 0,
+      "indirect_correct": 0
+    },
+    "linked": {
+      "all_at_two": 9,
+      "all_at_three": 11,
+      "found_at_two": 21,
+      "found_at_three": 23,
+      "total_selected": 36,
+      "indirect": 0,
+      "indirect_correct": 0
+    },
+    "pair_vs_independent_at_two": {
+      "gains": 3,
+      "losses": 0
+    },
+    "pair_vs_independent_at_three": {
+      "gains": 5,
+      "losses": 0
+    },
+    "pair_vs_coverage_at_three": {
+      "gains": 1,
+      "losses": 1
+    },
+    "changed_three_on_reversal": 0
+  }
+}

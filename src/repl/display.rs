@@ -49,6 +49,21 @@ pub(super) fn outcome(
             writeln!(text, "  Warning · {w:?}")?;
         }
         if let Some(audit) = &t.audit {
+            if let Some(f) = &audit.finding {
+                for (i, c) in f.citations.iter().enumerate() {
+                    let tag = if c.indirect { " (linked)" } else { "" };
+                    writeln!(text, "  [{}] {}{} · {:?}", i + 1, c.title, tag, c.quote)?;
+                }
+                for link in &f.connections {
+                    writeln!(
+                        text,
+                        "  [{}] mentions [{}] in {:?}",
+                        link.from + 1,
+                        link.to + 1,
+                        link.quote
+                    )?;
+                }
+            }
             for check in &audit.checks {
                 writeln!(text, "  {check:?}")?;
             }

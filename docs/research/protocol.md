@@ -193,3 +193,23 @@ File SHA-256 digests follow.
 * Baseline executable — `b33790440cb7ea6aba358fd1019ad826cee82f9e554173f7628f7f17e7ed6035`
 * `examples/operations.rs` — `240fadd432709cc0317a3d63d3c243235f996ef57907c87b685133c14085189f`
 * Result of `LC_ALL=C sha256sum src/operations.rs src/operations/*.rs src/{affect,deduction,exact,reason,self_model}.rs | sha256sum` in Bash — `5f19cfd976ada22d0cc9ad66bbf64be226f31c0c2355ee8ba77dc33e602178ca`
+
+## Finding two sources for one question
+
+Use [HotpotQA](https://arxiv.org/abs/1809.09600) in the distractor configuration, dataset `hotpotqa/hotpot_qa`, recorded revision `1908d6afbbead072334abe2965f91bd2709910ab`. Use rows 0–49 of train for development. Reserve rows 0–499 of validation for a single final comparison after freezing the ranker, scorer and weights. Load five datasets-server responses at offsets 0, 100, 200, 300 and 400. Include all rows and both question types. Check unique question IDs and reject incomplete downloads. No question IDs, type labels, supporting facts, sentence labels, gold answers or learned answer probabilities enter the selection process. The tool sees the question and the supplied titles and paragraphs, with each paragraph formed by concatenating its sentences. The title sets can contain repeated names in the annotations. Deduplicate these, preserve exact spelling and keep unavailable titles in the denominator.
+
+The primary outcome is how often **all annotated supporting titles appear within three selected documents**. This measures retrieval in a small candidate set with distractors. Answering the question correctly, locating the exact supporting sentences and open-domain search are separate tasks. Also report complete sets at two, the number of individual supporting titles retrieved at both cutoffs, the number of newly linked leads hitting a reference title and all breakdowns by question type. Count three-title set changes on reversal of input order. Report paired gains and losses, with a descriptive two-sided exact binomial test among cases that switch between complete and incomplete coverage.
+
+Compare the three policies in [paths.rs](../../src/research/paths.rs). Keep identical word processing, candidate passages and the three-quote limit. First use the existing individual BM25 order. Next compare pairs using normalized scores plus half a point per title that appears in the question and half a point times the fraction of question terms covered by the pair. Finally allow a title in the other passage to connect two documents, with a 0.7 point bonus per connected pair. A connection can bring in one otherwise ineligible document. The first individual match always fits. Keep the original policy for questions with no relevant title cues or when a personal observation is one of the original top three. Do not rank a guess from an LLM.
+
+Development explored relative weights for these three signals. The independent, coverage and linked policies found all supporting titles within three documents for 24, 27 and 42 of the 50 development questions. Source files and input responses have the following SHA-256 digests.
+
+* `src/research/paths.rs` — `871e5a577c6967e5714ed1e929c62c1b3786328192c3b1b199a387b82a039c46`
+* `src/research/index.rs` — `367275fe9472529ce9569806239cea6e766bd830c61ffaca2ed7df5ed18b134f`
+* `examples/hops.rs` — `94fa15c3d0b96e7bed3d98a422a71d542d3df1edfdc1b1b6fcb8c5e2b4bcbecc`
+* Development — `47dd779eb9deab68bf1dcbcfe0967f9a40560879c8881b8212d75f7eeb27a411`
+* Validation 0 — `d2d4806c1337dc8e60958ac06647c630716479695bac029336f0e8ae3ba2234b`
+* Validation 100 — `442a605c314ce2e4554b8b65e4e822ccee0d27918ad9734107e33046797ca79c`
+* Validation 200 — `576d3d3e67a2df3ed7b91cb4dcb962afc8787b1197855e43f5ae651f28a2d231`
+* Validation 300 — `8cb9add5c8fef5ca9d6f1465c7e126b9e26b5b07324a2bebc463d2282f75729e`
+* Validation 400 — `83646e9e4ffc30e7cad7b73b91ec7974b035b580dab6d181f467e43e36b70e3e`

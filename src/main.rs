@@ -306,6 +306,17 @@ impl Session {
                             s.url.as_deref().unwrap_or("local")
                         );
                         println!("      “{}”", s.quote);
+                        if s.indirect {
+                            println!("      Linked source. Follow-up needed.");
+                        }
+                    }
+                    for link in &f.connections {
+                        println!(
+                            "  [{}] mentions [{}] in “{}”",
+                            link.from + 1,
+                            link.to + 1,
+                            link.quote
+                        );
                     }
                 }
                 for check in &a.checks {

@@ -613,18 +613,27 @@ function showEvidence(box,f){
  node(box,'p',f.question,'prompt');
  node(box,'p',f.documents+(f.documents===1?' source considered · ':' sources considered · ')+f.citations.length+' quoted'+(f.public_topic?' · topic “'+f.public_topic+'”':''),'note');
  for(const msg of f.notes)node(box,'p',msg,'note');
+ function excerpt(el,quote,hit){
+    const line=node(el,'blockquote',''),p=hit?quote.indexOf(hit):-1;
+    if(p>=0){
+       line.append(quote.slice(0,p));node(line,'mark',hit);
+       line.append(quote.slice(p+hit.length));
+    }else line.textContent=quote;
+ }
  for(const [i,c] of f.citations.entries()){
     const el=node(box,'div','','reading');
     node(el,'small','['+(i+1)+'] '+labelOrigin[c.origin]+' · ');
     if(c.url&&/^https:\/\/(en\.wikipedia\.org|europepmc\.org)\//.test(c.url)){
        const a=node(el,'a',c.title);a.href=c.url;a.rel='noreferrer noopener';a.target='_blank';
     }else node(el,'strong',c.title);
-    const quote=node(el,'blockquote','');
-    const p=c.answer?c.quote.indexOf(c.answer):-1;
-    if(p>=0){
-       quote.append(c.quote.slice(0,p));
-       node(quote,'mark',c.answer);quote.append(c.quote.slice(p+c.answer.length));
-    }else quote.textContent=c.quote;
+    const refs=(f.connections||[]).filter(x=>x.from===i);
+    const hit=c.answer||refs.find(l=>c.quote.includes(l.mention))?.mention;
+    excerpt(el,c.quote,hit);
+    for(const link of refs){
+       node(el,'div','['+(i+1)+'] mentions ['+(link.to+1)+'] · '+link.mention,'note');
+       if(!c.quote.includes(link.mention))excerpt(el,link.quote,link.mention);
+    }
+    if(c.indirect){node(el,'div','Linked source · follow-up needed','note');continue;}
     const mode=c.exact==null?'Lexical estimate':'Reader estimate';
     node(el,'div',mode+' · '+percentage(c.answerable)+' answerable'+(c.exact==null?'':' · '+percentage(c.exact)+' exact match')+(c.truncated?' · incomplete window':''),'note');
  }

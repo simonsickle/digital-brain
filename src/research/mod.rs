@@ -1,6 +1,7 @@
 //! Search is independent of the language model. A retrieved statement
 //! preserves its source and remains evidence to evaluate.
 pub mod index;
+pub mod paths;
 pub mod reader;
 pub mod support;
 
@@ -102,6 +103,8 @@ pub struct Citation {
     pub exact: Option<f64>,
     pub margin: Option<f32>,
     pub truncated: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub indirect: bool,
 }
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Finding {
@@ -112,6 +115,8 @@ pub struct Finding {
     pub verdict: Verdict,
     pub notes: Vec<String>,
     pub citations: Vec<Citation>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub connections: Vec<paths::Connection>,
     #[serde(skip)]
     pub(crate) revision: u64,
     #[serde(skip)]
@@ -123,6 +128,7 @@ impl Finding {
         validate_question(&self.question)?;
         ensure!(
             self.citations.len() <= 3
+                && self.connections.len() <= 3
                 && self.notes.len() <= 8
                 && self.notes.iter().all(|s| valid_text(s, 240)),
             "invalid research report"
@@ -130,7 +136,20 @@ impl Finding {
         if let Some(t) = &self.public_topic {
             Permission::new(t, Provider::Wikipedia)?;
         }
-        for s in &self.citations {
+        for connection in &self.connections {
+            connection.validate(&self.citations)?;
+        }
+        for (i, s) in self.citations.iter().enumerate() {
+            if s.indirect {
+                ensure!(
+                    i != 0
+                        && s.answer.is_none()
+                        && s.margin.is_none()
+                        && s.exact.is_none()
+                        && self.connections.iter().any(|l| l.from == i || l.to == i),
+                    "an indirect lead must have a source connection and cannot assert an answer"
+                );
+            }
             ensure!(
                 valid_text(&s.title, 160)
                     && valid_text(&s.quote, 480)
