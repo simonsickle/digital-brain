@@ -233,7 +233,7 @@ impl SelfModel {
     pub(crate) fn begin(&mut self, minute: u64, text: &str, forecast: Forecast, audit: &Audit) {
         self.latest = Some(Attempt {
             minute,
-            question: clip(text, 240),
+            question: clip(text, 512),
             forecast,
             method: clip(&audit.route, 80),
             evidence: audit.evidence,
@@ -284,7 +284,7 @@ impl SelfModel {
         }
         for a in self.recent.iter().chain(self.latest.iter()) {
             ensure!(
-                a.question.chars().count() <= 240
+                a.question.chars().count() <= 512
                     && a.method.chars().count() <= 80
                     && a.forecast.correct <= a.forecast.examples
                     && (0.0..=1.0).contains(&a.forecast.probability)
@@ -312,45 +312,51 @@ pub enum Aspect {
     Learning,
     Gaps,
     Intent,
+    Curiosity,
 }
 impl Aspect {
     pub fn detect(text: &str) -> Option<Self> {
-        Some(
-            match text
-                .trim()
-                .trim_end_matches(['?', '.', '!'])
-                .to_ascii_lowercase()
-                .as_str()
-            {
-                "how did you decide"
-                | "why did you do that"
-                | "why did you choose that"
-                | "why did you make that decision" => Self::Choice,
-                "how confident are you"
-                | "are you sure"
-                | "how sure are you"
-                | "do you trust your last answer" => Self::Confidence,
-                "what have you learned"
-                | "what did you learn"
-                | "what have you learned about yourself"
-                | "what mistakes have you made" => Self::Learning,
-                "what do you need to find out"
-                | "what are you unsure about"
-                | "what would change your mind"
-                | "what don't you know"
-                | "what are your blind spots" => Self::Gaps,
-                "what will you do next" | "what do you want" | "what are you trying to do" => {
-                    Self::Intent
-                }
-                "who are you"
-                | "what do you know about yourself"
-                | "tell me about yourself"
-                | "are you self aware"
-                | "are you self-aware"
-                | "what are you aware of about yourself" => Self::Overview,
-                _ => return None,
-            },
-        )
+        let raw = text
+            .trim()
+            .trim_end_matches(['?', '.', '!'])
+            .to_ascii_lowercase();
+        let raw = raw
+            .strip_prefix("hello, ")
+            .or_else(|| raw.strip_prefix("hi, "))
+            .unwrap_or(&raw);
+        Some(match raw {
+            "what are you curious about"
+            | "what are you curious about today"
+            | "what do you want to learn"
+            | "what do you want to know" => Self::Curiosity,
+            "how did you decide"
+            | "why did you do that"
+            | "why did you choose that"
+            | "why did you make that decision" => Self::Choice,
+            "how confident are you"
+            | "are you sure"
+            | "how sure are you"
+            | "do you trust your last answer" => Self::Confidence,
+            "what have you learned"
+            | "what did you learn"
+            | "what have you learned about yourself"
+            | "what mistakes have you made" => Self::Learning,
+            "what do you need to find out"
+            | "what are you unsure about"
+            | "what would change your mind"
+            | "what don't you know"
+            | "what are your blind spots" => Self::Gaps,
+            "what will you do next" | "what do you want" | "what are you trying to do" => {
+                Self::Intent
+            }
+            "who are you"
+            | "what do you know about yourself"
+            | "tell me about yourself"
+            | "are you self aware"
+            | "are you self-aware"
+            | "what are you aware of about yourself" => Self::Overview,
+            _ => return None,
+        })
     }
 }
 
@@ -369,6 +375,59 @@ pub struct SelfReport {
 }
 
 impl Brain {
+    fn curiosity(&self) -> String {
+        if let Some(goal) = self.notebook.goals().first() {
+            return format!("I want to investigate “{}”", goal.question);
+        }
+        if let Some(g) = self
+            .notebook
+            .active_gap()
+            .or_else(|| self.notebook.gaps().last())
+        {
+            return if let Some(title) = &g.triggered_by {
+                format!(
+                    "I want to see whether “{title}” helps answer “{}”",
+                    g.question
+                )
+            } else {
+                format!(
+                    "I have an unresolved question. “{}” I need more evidence.",
+                    g.question
+                )
+            };
+        }
+        if let Some(study) = self.science.learner() {
+            return if study.contradicted() {
+                "I want to find an explanation for the observation that none of my hypotheses predicted.".into()
+            } else if study.pending().is_some() {
+                "I want to see whether the pending experiment will change my prediction.".into()
+            } else {
+                format!(
+                    "I want to compare the explanations for my study. So far I have {} measurements.",
+                    study.completed()
+                )
+            };
+        }
+        if !self.goal.trim().is_empty() {
+            return format!(
+                "I want to find a next step toward my goal, “{}”.",
+                self.goal
+            );
+        }
+        let i = self.agency.choose();
+        let place = ["garden", "noisy street", "library"][i];
+        let count = self.agency.visits[i];
+        if count == 0 {
+            format!(
+                "I’m curious about the {place}. I haven’t visited it yet. I want to see what I can learn there."
+            )
+        } else {
+            format!(
+                "I want to revisit the {place} and check my reward prediction. My estimate is {:+.2} after {count} visits.",
+                self.agency.estimates[i]
+            )
+        }
+    }
     pub fn self_report(&self, aspect: Aspect, question: Option<&str>) -> SelfReport {
         let stage = self.body.stage;
         let mut r = SelfReport {
@@ -552,6 +611,7 @@ impl Brain {
             text
         } else {
             match aspect {
+                Aspect::Curiosity => self.curiosity(),
                 Aspect::Confidence => describe_confidence(),
                 Aspect::Learning => describe_learning(),
                 Aspect::Choice => r.choice.as_ref().map_or_else(

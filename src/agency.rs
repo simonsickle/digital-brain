@@ -282,6 +282,10 @@ impl Brain {
             crate::resolve(cortex, &context)
         };
         self.notebook.accept(&audit);
+        if let Some(q) = &question {
+            self.notebook
+                .consider(&audit, &q.text, self.body.minute, &reply);
+        }
         if audit.evidence == crate::Evidence::Fallback
             && let Some(req) = &context.search
         {

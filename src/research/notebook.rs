@@ -77,6 +77,7 @@ pub struct Goal {
 #[serde(default)]
 pub struct Notebook {
     pub(crate) sources: Vec<Document>,
+    pub(crate) gaps: Vec<super::Gap>,
     pub(crate) goals: Vec<Goal>,
     pub(crate) findings: Vec<Finding>,
     #[serde(skip)]
@@ -112,6 +113,7 @@ impl Notebook {
                 && self.findings.len() <= RESULTS,
             "invalid notebook size"
         );
+        ensure!(self.verify_gaps(), "invalid open question memory");
         for d in &self.sources {
             ensure!(
                 d.origin == Origin::Reference
@@ -146,15 +148,20 @@ impl Notebook {
             .iter_mut()
             .find(|v| v.title.eq_ignore_ascii_case(title))
         {
+            if old.text == text {
+                return Ok(());
+            }
             *old = source;
             self.invalidate(title);
         } else {
             ensure!(self.sources.len() < SOURCES, "reference library is full");
             self.sources.push(source);
         }
+        self.cue(title);
         Ok(())
     }
     fn invalidate(&mut self, title: &str) {
+        self.retire_trigger(title);
         self.findings.retain(|f| {
             !f.citations
                 .iter()
@@ -174,6 +181,7 @@ impl Notebook {
     pub fn clear(&mut self) {
         self.sources.clear();
         self.goals.clear();
+        self.gaps.clear();
         self.findings.clear();
         self.permits.clear();
         self.open = None;
@@ -212,13 +220,22 @@ impl Notebook {
         Ok(())
     }
     pub(crate) fn has_goal(&self) -> bool {
-        !self.pending() && !self.goals.is_empty()
+        !self.pending() && (!self.goals.is_empty() || self.active_gap().is_some())
     }
     pub(crate) fn next_goal(&mut self, minute: u64, memory: &Memory) -> Option<Request> {
         if !self.has_goal() {
             return None;
         }
-        let goal = self.goals.remove(0);
+        let goal = if self.goals.is_empty() {
+            let g = self.active_gap()?;
+            Goal {
+                question: g.question.clone(),
+                opened: g.opened,
+                permit: None,
+            }
+        } else {
+            self.goals.remove(0)
+        };
         self.ticket = self.ticket.wrapping_add(1);
         self.open = Some(self.ticket);
         Some(self.request(
@@ -262,6 +279,7 @@ impl Notebook {
         permission: Option<Permission>,
         background: Option<u64>,
     ) -> Request {
+        self.scheduled(q);
         let permission = permission.or_else(|| {
             self.permits
                 .iter()
@@ -341,6 +359,7 @@ impl Notebook {
             return;
         }
         self.cancel(f.background);
+        self.after_search(f);
         if self.findings.len() >= RESULTS {
             self.findings.remove(0);
         }
@@ -350,7 +369,22 @@ impl Notebook {
         if let Some(goal) = self.goals.first() {
             return Some(format!("I intend to investigate “{}”", goal.question));
         }
+        if let Some(g) = self.active_gap() {
+            return Some(format!("I have a new source to check for “{}”", g.question));
+        }
+        if let Some(g) = self.gaps.last()
+            && self.latest().is_none_or(|f| f.question != g.question)
+        {
+            return Some(format!("I still need evidence for “{}”", g.question));
+        }
         let f = self.latest()?;
+        if !self
+            .gaps
+            .iter()
+            .any(|g| g.question.eq_ignore_ascii_case(&f.question))
+        {
+            return None;
+        }
         match f.verdict {
             Verdict::Missing => Some(format!(
                 "I could find no useful evidence for “{}”",

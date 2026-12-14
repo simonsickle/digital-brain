@@ -4,8 +4,10 @@ pub mod index;
 pub mod reader;
 pub mod support;
 
+mod agenda;
 mod assess;
 mod notebook;
+pub use agenda::{Gap, Reason};
 mod web;
 use crate::{
     Action, Answer, Audit, Evidence, clip,

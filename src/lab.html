@@ -179,7 +179,7 @@ footer{padding:20px 0 30px;color:var(--muted);font-size:12px}
 <div class="controls">
 <button data-aspect="overview">Overview</button><button data-aspect="choice">Why that choice?</button>
 <button data-aspect="confidence">Confidence</button><button data-aspect="learning">Lessons</button>
-<button data-aspect="gaps">Open questions</button><button data-aspect="intent">Next move</button>
+<button data-aspect="gaps">Open questions</button><button data-aspect="intent">Next move</button><button data-aspect="curiosity">Curiosity</button>
 </div>
 <p id="self-voice" class="prompt" role="status">Ask about the last decision, a prediction or an error. Reading a report preserves the current grade.</p>
 <small>Prior performance</small>
@@ -204,6 +204,8 @@ footer{padding:20px 0 30px;color:var(--muted);font-size:12px}
 <p id="research-mode" class="note"></p>
 <div class="row"><small id="agenda"></small><button type="button" id="work-on-next">Think</button></div>
 <div id="waiting-goals" class="note"></div>
+<details id="gap-list" hidden><summary id="gap-count"></summary>
+<p class="note">A relevant new source can prompt another attempt. Dismiss an item to stop following it.</p><div id="gaps" class="shelf"></div></details>
 <details id="reference-library">
 <summary>Reference library</summary>
 <form id="add-reference">
@@ -599,7 +601,20 @@ function paintResearch({brain:b,resources:r,outcome:o},cmd){
  put('research-summary',n.sources.length+' saved · '+n.goals.length+' queued · '+(r.web?'Web enabled':'Local only'));
  put('research-mode',(r.reader?'Neural reader on. ':'Quotation search only. ')+(r.web?'Select a provider to send one public topic.':'Public search is off. Start with --web to enable it.'));
  for(const x of $('lookup-source').options)x.disabled=!!x.value&&!r.web;
- put('agenda',r.investigating?'Investigating…':n.goals.length+' queued');
+ const ready=n.gaps.filter(g=>g.triggered_by).length;
+ put('agenda',r.investigating?'Investigating…':n.goals.length+' queued'+(ready?' · '+ready+' ready to revisit':''));
+ $('gap-list').hidden=!n.gaps.length;
+ put('gap-count',n.gaps.length+' unanswered question'+(n.gaps.length===1?'':'s'));
+ put('gaps','');
+ for(const gap of [...n.gaps].reverse()){
+    const row=node($('gaps'),'div','','row note');
+    const item=node(row,'div','');
+    node(item,'strong',gap.question);
+    node(item,'p',gap.triggered_by?'New evidence · '+gap.triggered_by:gap.reason.replaceAll('_',' ')+' · '+gap.checks+(gap.checks===1?' follow-up':' follow-ups'));
+    const dismiss=node(row,'button','Dismiss');
+    dismiss.setAttribute('aria-label','Dismiss '+gap.question);
+    dismiss.onclick=()=>send({op:'dismiss',question:gap.question});
+ }
  put('waiting-goals',n.goals.map(v=>v.question).join(' · '));
  put('shelf',n.sources.length?'':'No saved passages.');
  for(const d of n.sources){

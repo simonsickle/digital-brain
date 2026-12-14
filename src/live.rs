@@ -270,6 +270,11 @@ impl Live {
         }
         brain.notebook.accept(&speech.audit);
         brain.self_model.delivered(&speech.audit);
+        if let Some(a) = &brain.self_model.latest {
+            brain
+                .notebook
+                .consider(&speech.audit, &a.question, a.minute, &speech.reply);
+        }
         brain.monitor.pending.is_some()
     }
 }

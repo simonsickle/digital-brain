@@ -206,6 +206,9 @@ pub enum Command {
         title: String,
     },
     ClearResearch,
+    Dismiss {
+        question: String,
+    },
     Research {
         question: String,
         #[serde(default)]
@@ -390,6 +393,9 @@ impl Brain {
             }
             ForgetReference { title } => self.notebook.forget(&title)?,
             ClearResearch => self.notebook.clear(),
+            Dismiss { question } => {
+                ensure!(self.notebook.dismiss(&question), "unknown open question");
+            }
             Pursue {
                 question,
                 public_topic,
@@ -534,6 +540,9 @@ impl Brain {
             Grade { correct } => {
                 self.monitor.grade(correct)?;
                 self.self_model.grade(correct);
+                if let Some(a) = &self.self_model.latest {
+                    self.notebook.graded(a, correct);
+                }
                 if correct
                     && let Some(review) = &self.monitor.review
                     && let Some(e) = self.memory.working.last_mut()
@@ -788,6 +797,8 @@ impl Brain {
             resolve(cortex, &context)
         };
         self.notebook.accept(&audit);
+        self.notebook
+            .consider(&audit, &s.text, self.body.minute, &proposal.reply);
         let audit = self.monitor.record(audit);
         self.self_model
             .begin(self.body.minute, &s.text, forecast, &audit);

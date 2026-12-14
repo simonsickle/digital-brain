@@ -1,0 +1,11 @@
+{"op":"research","question":"Where was the telescope built?"}
+{"op":"say","text":"I am making plans for tomorrow."}
+{"op":"advance","minutes":1500}
+{"op":"read","title":"Weather","text":"The lake is frozen."}
+{"op":"say","text":"What are you curious about?"}
+{"op":"read","title":"Archive","text":"The telescope was built in Marseille in 1924."}
+{"op":"say","text":"What are you curious about?"}
+{"op":"think"}
+{"op":"think"}
+{"op":"think"}
+{"op":"think"}

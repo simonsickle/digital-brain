@@ -291,6 +291,12 @@ pub trait Cortex: Send {
 }
 pub struct Reflex;
 impl Cortex for Reflex {
+    fn infer(&self, ctx: &Context) -> Result<crate::Answer> {
+        Ok(crate::Answer {
+            proposal: self.propose(ctx)?,
+            audit: crate::Audit::new("template", crate::Evidence::Unchecked, 0),
+        })
+    }
     fn name(&self) -> &str {
         "reflex"
     }

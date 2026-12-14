@@ -55,10 +55,13 @@ The browser measures a different path from a reflex. It includes HTTP, a forecas
 ```bash
 scripts/reader.sh
 target/release/brain --reader .local/reader run < scripts/research.jsonl
+target/release/brain --reader .local/reader run < scripts/resume.jsonl
 target/release/brain --reader .local/reader --state research.brain chat
 ```
 
 Use `/read Observatory log | The telescope was built in Marseille in 1924.` and `/pursue Where was the telescope built?`. Then use `/think` to let the agent decide when to investigate. For an immediate query try `/research When was the telescope built?`. The optional 133 MB reader extracts text and can abstain. Without it the brain can still rank related passages.
+
+Ask “What are you curious about?” to see which question, experiment or place the agent wants to investigate. An unanswered question can survive sleep. New material that matches it can prompt a fresh attempt on a later autonomous turn. Use `/dismiss Where was the telescope built?` to remove the intention. Try the second example above to see it find Marseille after a simulated night.
 
 Public search requires `--web` and an approved topic. Try `/wiki Rainbow | What causes a rainbow?` or `/papers sleep | What changes during sleep?`. Only the approved topic is sent to the search provider. See [search, citations, privacy and limits](docs/research/seeking.md).
 
@@ -73,6 +76,7 @@ Try “Why did you do that?”, “How confident are you?”, “What have you l
 {"op":"self_report","aspect":"learning"}
 {"op":"self_report","aspect":"gaps"}
 {"op":"self_report","aspect":"intent"}
+{"op":"self_report","aspect":"curiosity"}
 ```
 
 The same reports are available as `/self`, `/self choice`, `/self gaps` and the other aspect names. [How the self-model is tested](docs/research/self-model.md).

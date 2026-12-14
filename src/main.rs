@@ -367,6 +367,9 @@ fn parse(line: &str) -> Result<Command> {
         }
         "/forget" => Command::ForgetReference { title: arg.into() },
         "/clear-research" => Command::ClearResearch,
+        "/dismiss" => Command::Dismiss {
+            question: arg.into(),
+        },
         "/research" | "/pursue" | "/wiki" | "/papers" => {
             let (public_topic, question) = if matches!(verb, "/wiki" | "/papers") {
                 let (topic, q) = arg

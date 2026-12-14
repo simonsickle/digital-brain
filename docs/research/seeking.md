@@ -29,6 +29,16 @@ The first run works offline after compilation. The second uses the [optional Min
 
 An ordinary question with a relevant library entry can trigger lookup on its own. An explicit `/research` also searches observations. For a queued question, the limbic policy increases the score for reflection. An urgent need can win first. A background investigation does not become a new personal observation or take the grade for a previous conversation. If you mark an answer wrong, add relevant material and let the agent think, it can use that material for a new attempt. A positive grade on this review can replace the previous reply. The first attempt remains in the performance statistics.
 
+## Returning to unfinished work
+
+[Einstein and colleagues](https://doi.org/10.1037/0096-3445.134.3.327) tested how a cue can bring a prior intention back to mind during another task. The simulator borrows this distinction between maintaining a goal and responding to an event. A queue holds eight explicit requests. A separate list holds up to twelve unresolved knowledge or recall questions. Examples include a failed search, disagreement or a negative correctness grade. Both lists survive sleep and saving.
+
+Only new or changed reference text can reactivate a dormant question automatically. The title and body must match two different content terms, or one for a short query with at most two terms. An active question can compete for attention on a later autonomous turn. Explicit requests take precedence. Among reactivated questions, fewer attempts win, followed by corrections and disputes, then age. Starting a search consumes its cue. No timer keeps repeating a failed query. A supported finding or a positive grade retires the intention. A match alone never counts as an answer.
+
+Run `target/release/brain --reader .local/reader run < scripts/resume.jsonl`. The agent cannot initially place the telescope. It sleeps, ignores an unrelated weather observation and detects a reason to revisit the question after receiving the archive. It then cites the text containing Marseille. Without the optional reader, the agent can show the quotation and keep the question open.
+
+Use `/self curiosity` to inspect the next interest without consuming the cue, advancing the simulation or accessing hidden payoffs. The lab exposes the same report and a **Dismiss** button. In chat, `/dismiss Where was the telescope built?` cancels that remembered intention. This leaves the source, prior grades and any separately queued request intact. The stream equivalent is `{"op":"dismiss","question":"Where was the telescope built?"}`. Automatic revisits search locally. They never renew public search permissions.
+
 ## Approved public searches
 
 Web lookup is off by default. In a local terminal run the following.
