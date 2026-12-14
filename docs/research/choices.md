@@ -105,3 +105,25 @@ for part in Easy Challenge; do
     --data ".local/$part.json" > ".local/$part.jsonl"
 done
 ```
+
+The report accepts one or more result files in the order you supply them.
+
+```sh
+cargo run --release --locked --example choice_report -- .local/Easy.jsonl .local/Challenge.jsonl
+```
+
+## Results on the next 200 questions
+
+I ran the [frozen policies](protocol.md#when-to-ask-the-larger-model) from [ce89244](https://github.com/simonsickle/digital-brain/commit/ce89244) on validation rows 100–199 from each split. The larger model was worth waiting for when accuracy mattered. The shortcut saved 91.054 seconds across 200 decisions while missing 16 answers that the usual dual-model router got right. That is a 20.9% reduction in total waiting time and an eight percentage point loss in accuracy.
+
+| Policy | Easy /100 | Challenge /100 | Total /200 | Model calls | Questions sent to 4B | 4B calls | Median ms | Mean ms | p95 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Fast 0.5B | 72 | 53 | 125 | 473 | 0 | 0 | 471 | 865.1 | 1,953 |
+| `--cascade` | 89 | 87 | 176 | 327 | 121 | 127 | 1,993.5 | 1,725.2 | 3,647 |
+| `--deep` | 98 | 94 | 192 | 206 | 196 | 202 | 2,046.5 | 2,180.5 | 3,290 |
+
+The cascade gained 52 correct answers and lost one against fast alone (paired two-sided exact binomial p = 1.20 × 10⁻¹⁴). Against the dual router it gained zero and lost 16 (p = 0.0000305). On the 75 early exits the fast answer was wrong 16 times, including seven of 26 exits on Challenge. The 4B model got all 75 right. The more difficult split also illustrates the latency risk. On Challenge the cascade median was 2,198.5 ms compared with 2,142 ms for the ordinary dual route. Asking two models in sequence can cost more than asking one.
+
+Four questions took the ordinary fast path under all three policies. On the other 196 questions the screened label always agreed with the first fast pass. In all 121 escalations the independent 4B result agreed with the ordinary dual result. All 600 responses had valid labels. There were no transport failures or interrupted reviews. After subtracting a three-question startup check, server logs showed 677 fast and 329 larger evaluations, exactly matching the report. These are single runs on a shared CPU with prompt reuse disabled. A public dataset can overlap model training. The result informs this particular routing choice on short science questions.
+
+[Full results](cascade-results.json) list Easy first, then Challenge. The two raw JSONL files contain measured times and will vary between machines. Their run-specific SHA-256 digests were `9588462419607f3cb5938e0e68885d4e38781b20d51be575acd01127b8aaeb3d` and `7a20ccdc1a3e57dfef2cb75e0ead5f0a2aab1044ad57da093ca6ef1320cedf6b`. The release executable was `8c4c4e8e003cafa917e89ec4d6ee98099ff1be135444cb95ea0d164d8a5b1a4c`.

@@ -6,6 +6,8 @@ The research question is which changes let this agent use information more accur
 
 [Option order and effort](choices.md) compares two releases on 200 science questions. It separates better formatting from better choices, and records cases where extra inference spoiled a correct answer.
 
+[When to ask the larger model](choices.md#results-on-the-next-200-questions) compares three policies on another 200 questions. The fast shortcut saved 75 larger calls and lost 16 correct answers.
+
 ## Run the experiments
 
 From the repository root, with a current stable Rust toolchain, run the following commands. The first six work without weights or a running model.
