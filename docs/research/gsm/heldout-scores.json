@@ -1,0 +1,154 @@
+{
+  "all": {
+    "baseline": {
+      "accuracy": 0.8229166666666666,
+      "correct": 79,
+      "ms": {
+        "max": 51044,
+        "mean": 26449.760416666668,
+        "median": 25571.0,
+        "p95": 41046
+      },
+      "n": 96,
+      "non_numeric": 3,
+      "warnings": 0,
+      "wilson95": [
+        0.7345895948319192,
+        0.8863949213433322
+      ]
+    },
+    "both_right": 78,
+    "both_wrong": 13,
+    "exact_mcnemar_two_sided": 0.375,
+    "improved": 4,
+    "regressed": 1,
+    "revised": {
+      "accuracy": 0.8541666666666666,
+      "correct": 82,
+      "ms": {
+        "max": 82404,
+        "mean": 22538.708333333332,
+        "median": 16447.5,
+        "p95": 65232
+      },
+      "n": 96,
+      "non_numeric": 2,
+      "warnings": 0,
+      "wilson95": [
+        0.7699818497355329,
+        0.9110979421986138
+      ]
+    }
+  },
+  "revised_evidence": {
+    "agreement": {
+      "accuracy": 0.9508196721311475,
+      "correct": 58,
+      "ms": {
+        "max": 24343,
+        "mean": 12473.032786885246,
+        "median": 12090.0,
+        "p95": 19476
+      },
+      "n": 61,
+      "non_numeric": 0,
+      "warnings": 0,
+      "wilson95": [
+        0.8650887247278409,
+        0.9831340173312375
+      ]
+    },
+    "disagreement": {
+      "accuracy": 0.6428571428571429,
+      "correct": 18,
+      "ms": {
+        "max": 82404,
+        "mean": 41580.21428571428,
+        "median": 36899.5,
+        "p95": 76075
+      },
+      "n": 28,
+      "non_numeric": 1,
+      "warnings": 0,
+      "wilson95": [
+        0.4583030651442781,
+        0.7929417049226233
+      ]
+    },
+    "reviewed": {
+      "accuracy": 1.0,
+      "correct": 6,
+      "ms": {
+        "max": 70404,
+        "mean": 39640.666666666664,
+        "median": 33729.5,
+        "p95": 70404
+      },
+      "n": 6,
+      "non_numeric": 0,
+      "warnings": 0,
+      "wilson95": [
+        0.6096657120978346,
+        1.0
+      ]
+    },
+    "unchecked": {
+      "accuracy": 0.0,
+      "correct": 0,
+      "ms": {
+        "max": 771,
+        "mean": 771.0,
+        "median": 771.0,
+        "p95": 771
+      },
+      "n": 1,
+      "non_numeric": 1,
+      "warnings": 0,
+      "wilson95": [
+        0.0,
+        0.7934506856227626
+      ]
+    }
+  },
+  "without_explicit_warnings": {
+    "baseline": {
+      "accuracy": 0.8229166666666666,
+      "correct": 79,
+      "ms": {
+        "max": 51044,
+        "mean": 26449.760416666668,
+        "median": 25571.0,
+        "p95": 41046
+      },
+      "n": 96,
+      "non_numeric": 3,
+      "warnings": 0,
+      "wilson95": [
+        0.7345895948319192,
+        0.8863949213433322
+      ]
+    },
+    "both_right": 78,
+    "both_wrong": 13,
+    "exact_mcnemar_two_sided": 0.375,
+    "improved": 4,
+    "regressed": 1,
+    "revised": {
+      "accuracy": 0.8541666666666666,
+      "correct": 82,
+      "ms": {
+        "max": 82404,
+        "mean": 22538.708333333332,
+        "median": 16447.5,
+        "p95": 65232
+      },
+      "n": 96,
+      "non_numeric": 2,
+      "warnings": 0,
+      "wilson95": [
+        0.7699818497355329,
+        0.9110979421986138
+      ]
+    }
+  }
+}

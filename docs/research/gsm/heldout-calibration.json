@@ -1,0 +1,41 @@
+{
+  "by_method": {
+    "brier": 0.11776836718415702,
+    "history": {
+      "fast:Unchecked": {
+        "correct": 0,
+        "graded": 1,
+        "squared_error": 0.25
+      },
+      "quantitative:Agreement": {
+        "correct": 58,
+        "graded": 61,
+        "squared_error": 3.495200666982976
+      },
+      "quantitative:Disagreement": {
+        "correct": 18,
+        "graded": 28,
+        "squared_error": 7.048765530541901
+      },
+      "quantitative:Reviewed": {
+        "correct": 6,
+        "graded": 6,
+        "squared_error": 0.511797052154195
+      }
+    },
+    "n": 96,
+    "roc_auc": 0.6785714285714286
+  },
+  "pooled": {
+    "brier": 0.13149691480532696,
+    "history": {
+      "all:Unchecked": {
+        "correct": 82,
+        "graded": 96,
+        "squared_error": 12.62370382131139
+      }
+    },
+    "n": 96,
+    "roc_auc": 0.37674216027874563
+  }
+}

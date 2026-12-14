@@ -123,13 +123,23 @@ The first candidate generated a program and a formula, then sometimes consulted 
 |---|---:|---:|---:|
 | First 48, [baseline](gsm/baseline-gsm.jsonl) | 42/48 | 27.32 s | 42.68 s |
 | First 48, [first candidate](gsm/cg-revised.jsonl) | 41/48 | 11.53 s | 53.29 s |
+| Next 96, [baseline](gsm/heldout-baseline.jsonl) | 79/96 | 25.57 s | 41.05 s |
+| Next 96, [revised candidate](gsm/heldout-hybrid.jsonl) | 82/96 | 16.45 s | 65.23 s |
 
 The [paired results](gsm/cg-scores.json) count two gains, three losses and four shared errors. The two-sided exact McNemar p-value was 1.0. Removing the one pair with an explicit connection warning gives 42/47 and 41/47. A warning-free answer could still hide a failed internal calculation or review in the first candidate. See `checks` in each row. These questions subsequently became development data.
+
+The [frozen follow-up](gsm/heldout-scores.json) alternated the order of both programs over 96 unused questions. Both succeeded on 78 and failed on 13. There were four gains and one regression, two-sided exact McNemar p = 0.375. Both arms completed without an explicit connection warning. Three baseline replies and two revised replies did not parse as numbers and counted as wrong. Mean latency fell from 26.45 to 22.54 seconds and median latency fell by 36%. The 95th percentile rose by 24.19 seconds. The small number of changes in correctness leaves the accuracy effect unresolved.
+
+The revised version reached 58/61 when its two calculations agreed and 18/28 when they disagreed. Median latency in those groups was 12.09 and 36.90 seconds respectively. Six further cases used review and all were correct. The one remaining question was routed to the small model and missed. This illustrates two different failure modes. Agreement can reflect a shared misinterpretation. Extra effort can still leave an unresolved disagreement.
+
+The [calibration replay](gsm/heldout-calibration.json) scored each forecast before revealing its answer. On the same 96 records, the Brier score was 0.118 for separate evidence classes versus 0.131 for a pooled rate. ROC AUC was 0.679 versus 0.377. This is a retrospective simulation of receiving a grade after every answer. No labels were fed back during the paired model runs. The ordering and sample size matter, especially for forecasting rare errors. The two rounds used different candidates and question sets and should not be pooled.
 
 To rerun either candidate, supply the [public GSM8K test JSONL](https://github.com/openai/grade-school-math/tree/master/grade_school_math/data) and local binaries. Keep the two model servers running. A single binary emits one row per prompt. The two-binary command emits paired records in alternating order of execution. The scorer accepts two files in matching row order. The published rows can be rescored without a model or dataset.
 
 ```sh
 cargo run --release --locked --example score -- docs/research/gsm/{baseline-gsm,cg-revised}.jsonl
+cargo run --release --locked --example score -- docs/research/gsm/{heldout-baseline,heldout-hybrid}.jsonl
+cargo run --release --locked --example calibrate -- docs/research/gsm/heldout-hybrid.jsonl
 cargo run --release --locked --example paired -- --data test.jsonl --binary "$OLD" --against "$NEW" --start 48 --count 96 > pairs.jsonl
 jq -c .baseline pairs.jsonl > baseline.jsonl
 jq -c .revised pairs.jsonl > revised.jsonl
