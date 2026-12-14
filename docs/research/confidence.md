@@ -39,6 +39,26 @@ Treat these numbers as **subjective control signals**. They are distinct from th
 * A sufficiently interesting unverified candidate can prompt one [check of prior observations](seeking.md#checking-a-tentative-answer-against-memory). Without a matching observation, a candidate or lead can elicit one request for evidence during autonomous reflection. The agent cannot grant itself a public lookup. Asking, rehearsing or rephrasing a question earns no novelty reward and supplies no new observation.
 * A new matching reference allows a local check. A relevant statement in ordinary chat after a request for evidence can trigger one too. The priority of a ready question is `(curiosity + correction bonus) / (1 + 0.45 × checks)`. The bonus is 0.08 for mistakes and conflicts. Older questions break ties. Assigned research precedes spontaneous projects. A dormant question with no new evidence cannot continually restart the reader.
 * The size of an unexpected grade increases surprise. An error also increases interest in proportion to the old score. Stronger surprise can coexist with a lower estimate of accuracy.
+
+## Does a question feel interesting?
+
+There are two time scales. The notebook can hold a question for days. A separate, brief response in [experience](../../src/experience.rs) describes how strongly that gap in knowledge affects the agent now. Asking for a report cannot refresh it.
+
+* A newly delivered answer with an open question produces an activation of `0.7 × clamp(curiosity × gain × control × (1 − alarm))`. The largest recent activation persists, losing a twelfth each simulated minute. A second model response to a superseded turn cannot set it.
+* Curiosity in the emotional blend combines this activity with surprise about outcomes. Both depend on perceived agency and fall with negative valence. Two agents can give the same candidate the same confidence and experience different intensities of curiosity.
+* The question and a matching observation in reply to a request for evidence compete more strongly for retention. Each gets at most 42% of the remaining distance to maximal salience, reduced by the same state variables. Multiple questions cannot stack bonuses on a single observation. The change affects which texts can be recalled. It has no influence on a source's truth value or the grade of an answer. Generating a guess supplies no reward.
+
+[Gruber et al.](https://doi.org/10.1016/j.neuron.2014.08.060) studied how curiosity affects later memory. [Gruber and Ranganath](https://pmc.ncbi.nlm.nih.gov/articles/PMC6891259/) describe a role for appraisal in deciding whether to explore. The findings for incidental material depend on the task. [Murphy et al.](https://pmc.ncbi.nlm.nih.gov/articles/PMC7812865/) found a timing effect for unrelated faces, while [Keller et al.](https://pmc.ncbi.nlm.nih.gov/articles/PMC10948872/) found poorer retention of unrelated school facts during high curiosity. The simulator limits the explicit memory effect to the question and matching information. The coefficients and time constant are design choices.
+
+To reproduce the retention test, run `cargo test --locked --test confidence curiosity_selectively -- --nocapture`. The test sweeps the salience of 128 distinct competing observations from 0 through 1 in steps of 0.01. Each item of interest competes separately. Both arms receive the same question, a scripted tentative guess and the same opportunity to request evidence. The foreground action is held at Respond. A different preceding action can itself change interest.
+
+| Observation retained after compaction | Gain 0 | Gain 1 |
+| --- | ---: | ---: |
+| Question about who designed the copper barometer | 32 | 44 |
+| Unrelated statement about cleaning a yellow barometer | 17 | 17 |
+| Statement naming the designer of the copper barometer | 17 | 31 |
+
+Counts give the number of interference levels at which that memory survived, out of 101. The levels are deterministic conditions on the same examples. This tests the simulator's bounded memory policy. It cannot predict human recall rates.
 * The REPL exposes `confidence` for the latest scored response and `curiosity` for the question in focus. A missing score gives zero activation. Try `:signals` or `:link curiosity reflect 0.2`. The limbic `curiosity_gain` scales the urge to ask and invest more effort. Physical interrupts and urgent needs still take priority.
 
 The integration tests transfer only graded histories between otherwise identical agents. They compare effort on matching and unrelated questions, hold reward separate from accuracy, and make two questions eligible after sleep. They also test a delayed response arriving after another question, a high-confidence error, reduced curiosity gain, urgent thirst, one-time requests and old saved states.

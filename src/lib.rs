@@ -929,6 +929,8 @@ impl Brain {
         );
         self.notebook
             .refresh_observations(&self.memory, Some(self.body.minute));
+        self.notice_uncertainty();
+        self.notice_evidence();
         self.advance(1);
         Ok(Turn {
             source,

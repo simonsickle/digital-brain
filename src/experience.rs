@@ -20,6 +20,10 @@ pub struct Experience {
     pub mastery: f64,
     pub prediction: f64,
     pub mismatch: f64,
+    /// Short-lived response to a gap in knowledge. The notebook holds
+    /// the durable question and the original numerical assessment.
+    #[serde(default)]
+    pub information_gap: f64,
     pub social_pain: f64,
     #[serde(default)]
     pub concern: f64,
@@ -48,6 +52,7 @@ impl Default for Experience {
             mastery: 0.5,
             prediction: 0.,
             mismatch: 0.,
+            information_gap: 0.,
             social_pain: 0.,
             concern: 0.,
             resonance: 0.,
@@ -66,6 +71,9 @@ impl Default for Experience {
     }
 }
 impl Experience {
+    fn openness_to_exploration(&self) -> f64 {
+        self.agency * (1. - clamp(-self.valence)).powi(2)
+    }
     /// Independent, overlapping intensities. They do not sum to a probability.
     pub fn blend(&self) -> [(&'static str, f64); 11] {
         let approach = clamp(self.valence);
@@ -83,8 +91,10 @@ impl Experience {
             ("content", approach * (1. - self.activation)),
             (
                 "curious",
-                // Prediction error can invite exploration when the outcome feels safe.
-                self.mismatch.abs() * self.agency * (1. - aversion).powi(2) * 0.46,
+                // A surprise and an unresolved answer can both invite
+                // exploration. They share the same control and safety gate.
+                clamp(0.46 * self.mismatch.abs() + self.information_gap)
+                    * self.openness_to_exploration(),
             ),
             ("ambivalent", clamp(self.yearning * approach * 2.)),
         ]
@@ -104,6 +114,67 @@ impl Experience {
     }
 }
 impl Brain {
+    fn encoding_interest(&self, curiosity: f64) -> f64 {
+        let available = (1. - self.body.alarm) * self.control;
+        clamp(curiosity * self.wiring.limbic.curiosity_gain * available)
+    }
+
+    /// Mark the question itself, never the candidate text. Called once
+    /// on synchronous delivery or once when a live response is accepted.
+    pub(crate) fn notice_uncertainty(&mut self) {
+        let Some(a) = &self.self_model.latest else {
+            return;
+        };
+        if a.forecast.review || a.graded.is_some() || a.evidence == crate::Evidence::Deferred {
+            return;
+        }
+        let Some(j) = a.assessment else { return };
+        if !self
+            .notebook
+            .gaps()
+            .iter()
+            .any(|g| g.question.eq_ignore_ascii_case(a.question.trim()))
+        {
+            return;
+        }
+        let intensity = self.encoding_interest(j.curiosity);
+        let Some(e) = self.memory.working.last_mut() else {
+            return;
+        };
+        if e.minute != a.minute || e.text != a.question || intensity == 0. {
+            return;
+        }
+        let x = &mut self.experience;
+        let activation = 0.7 * intensity;
+        x.information_gap = x.information_gap.max(activation);
+        let interest = activation * x.openness_to_exploration();
+        self.affect.interest += (1. - self.affect.interest) * 0.5 * interest;
+        e.salience += (1. - e.salience) * 0.6 * interest;
+    }
+
+    /// Give a matching observation one chance to compete more strongly
+    /// for retention. Multiple questions cannot stack bonuses on one turn.
+    pub(crate) fn notice_evidence(&mut self) {
+        let curiosity = self
+            .notebook
+            .gaps()
+            .iter()
+            .filter(|g| g.observation == Some(self.body.minute))
+            .filter_map(|g| g.assessment.map(|j| j.curiosity))
+            .fold(0., f64::max);
+        if curiosity == 0. {
+            return;
+        }
+        let interest =
+            self.encoding_interest(curiosity) * self.experience.openness_to_exploration();
+        if let Some(e) = self.memory.working.last_mut()
+            && e.minute == self.body.minute
+            && e.speaker.as_deref() == Some("")
+        {
+            e.salience += (1. - e.salience) * 0.42 * interest;
+        }
+    }
+
     pub(crate) fn interpret(&mut self, s: &Stimulus) {
         let implicit = self.learning.anticipate(&s.text);
         let trace = crate::AppraisalTrace::capture(self, s, implicit);
@@ -163,6 +234,7 @@ impl Brain {
             110.,
         );
         approach(&mut x.mismatch, 0., 16.);
+        approach(&mut x.information_gap, 0., 12.);
         approach(
             &mut x.agency,
             0.4 * self.control + 0.38 * x.mastery + 0.22 * x.self_worth,

@@ -278,6 +278,7 @@ impl Live {
                 .map_or(a.question.as_str(), |e| &e.text);
             brain.notebook.consider(&speech.audit, a, text);
         }
+        brain.notice_uncertainty();
         brain.monitor.pending.is_some()
     }
 }

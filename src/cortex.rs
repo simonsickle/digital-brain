@@ -89,7 +89,15 @@ impl Context {
         if x.concern > 0.01 {
             signals["concern"] = json!(pct(x.concern));
         }
-        if x.prediction.abs() > 0.2 || x.yearning > 0.2 || x.shame > 0.2 || x.concern > 0.12 {
+        if x.information_gap > 0.02 && !orient {
+            signals["recent_uncertainty"] = json!(pct(x.information_gap));
+        }
+        if x.prediction.abs() > 0.2
+            || x.yearning > 0.2
+            || x.shame > 0.2
+            || x.concern > 0.12
+            || x.information_gap > 0.2
+        {
             signals["feelings"] = json!(
                 x.blend()
                     .into_iter()

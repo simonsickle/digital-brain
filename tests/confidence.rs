@@ -912,15 +912,169 @@ fn calibration_follows_the_delivered_worker_and_never_the_superseded_one() {
     let mut live = Live::default();
     let (_, old) = live.step(&mut b, say(OTHER), true).unwrap();
     let (_, fresh) = live.step(&mut b, say(Q), true).unwrap();
+    let before = b.memory.working.last().unwrap().salience;
     assert!(!live.receive(&mut b, old.unwrap().speak(&Scored::new(-4.)).unwrap()));
     assert!(b.assessment().is_none());
+    assert_eq!(b.experience.information_gap, 0.);
+    assert_eq!(b.memory.working.last().unwrap().salience, before);
     assert!(live.receive(&mut b, fresh.unwrap().speak(&Scored::new(-0.85)).unwrap()));
+    assert!(b.experience.information_gap > 0.2);
+    assert!(b.memory.working.last().unwrap().salience > before);
     let score = b.assessment().unwrap();
     assert_eq!(score.level, Level::Tentative);
     assert!(score.model.is_some());
     grade(&mut b, false);
     assert_eq!(b.self_model.models.fast.graded, 1);
     assert_eq!(b.self_model.recent[0].assessment, Some(score));
+}
+
+#[test]
+fn the_same_question_feels_different_with_uncertainty_and_control() {
+    let trial = |logp, gain, mastery| {
+        let mut b = Brain::default();
+        b.wiring.limbic.curiosity_gain = gain;
+        // Each appraisal recomputes perceived agency from mastery,
+        // control, self-worth and obstacles. Intervene on an input.
+        b.experience.mastery = mastery;
+        // Exploring consumes interest. Match the preceding action.
+        b.wiring.limbic.bias.insert(Action::Respond, 1.);
+        b.execute(say(Q), &Scored::new(logp)).unwrap();
+        assert_eq!(b.last_action, Some(Action::Respond));
+        b
+    };
+    let intensity = |b: &Brain| {
+        b.experience
+            .blend()
+            .into_iter()
+            .find(|(s, _)| *s == "curious")
+            .unwrap()
+            .1
+    };
+    let mut engaged = trial(-0.85, 1., 0.8);
+    let weak = trial(-4., 1., 0.8);
+    let muted = trial(-0.85, 0., 0.8);
+    let low_control = trial(-0.85, 1., 0.12);
+    for b in [&engaged, &weak, &muted, &low_control] {
+        println!(
+            "gain {} mastery {:.2} forecast {:.3} agency {:.3} interest {:.3} curious {:.3}",
+            b.wiring.limbic.curiosity_gain,
+            b.experience.mastery,
+            b.assessment().unwrap().score.unwrap(),
+            b.experience.agency,
+            b.affect.interest,
+            intensity(b)
+        );
+    }
+    assert_eq!(engaged.assessment(), muted.assessment());
+    assert_eq!(engaged.assessment(), low_control.assessment());
+    assert!(engaged.experience.agency > low_control.experience.agency);
+    assert_eq!(engaged.experience.tone(), "curious");
+    assert!(intensity(&engaged) > intensity(&weak));
+    assert!(intensity(&engaged) > intensity(&muted));
+    assert!(intensity(&engaged) > intensity(&low_control));
+    assert!(engaged.affect.interest > weak.affect.interest);
+    assert!(engaged.affect.interest > muted.affect.interest);
+    assert!(engaged.affect.interest > low_control.affect.interest);
+    assert_eq!(muted.chemistry.dopamine, engaged.chemistry.dopamine);
+    let salience = engaged.memory.working.last().unwrap().salience;
+    assert!(salience > weak.memory.working.last().unwrap().salience);
+    assert!(salience > muted.memory.working.last().unwrap().salience);
+    assert!(salience > low_control.memory.working.last().unwrap().salience);
+    let pulse = engaged.experience.information_gap;
+    for _ in 0..5 {
+        engaged.self_report(Aspect::Confidence, None);
+        engaged.self_report(Aspect::Curiosity, None);
+    }
+    assert_eq!(pulse, engaged.experience.information_gap);
+    assert_eq!(salience, engaged.memory.working.last().unwrap().salience);
+    let next = Context::new(
+        &engaged,
+        &Stimulus::parse("Hello."),
+        Action::Respond,
+        vec![Action::Respond],
+        2,
+        0.,
+    );
+    assert!(next.signals["recent_uncertainty"].as_i64().unwrap() > 10);
+    let mut state = serde_json::to_value(&engaged).unwrap();
+    state["experience"]
+        .as_object_mut()
+        .unwrap()
+        .remove("information_gap");
+    let restored: Brain = serde_json::from_value(state).unwrap();
+    assert_eq!(restored.experience.information_gap, 0.);
+    engaged.advance(96);
+    assert!(engaged.experience.information_gap < pulse / 1000.);
+    assert_eq!(engaged.notebook.gaps().len(), 1);
+    assert_eq!(engaged.self_model.calibration.summary(None).total.graded, 0);
+}
+
+// Measure retention across a fixed range of competition strengths.
+// A single probe competes with 128 distinct later observations for 128 slots.
+fn retention(probe: &brain::Episode) -> usize {
+    let mut donor = Brain::default();
+    let other = (0..128)
+        .map(|i| {
+            donor
+                .execute(say(&format!("A garden record {i}.")), &Reflex)
+                .unwrap();
+            let mut e = donor.memory.working.last().unwrap().clone();
+            e.minute = probe.minute + i + 1;
+            e
+        })
+        .collect::<Vec<_>>();
+    (0..=100)
+        .filter(|strength| {
+            let mut mem = brain::Memory::default();
+            mem.encode(probe.clone(), 4);
+            for mut e in other.iter().cloned() {
+                e.salience = f64::from(*strength) / 100.;
+                mem.encode(e, 4);
+            }
+            mem.consolidate(probe.minute + 130);
+            assert_eq!(mem.long_term.len(), 128);
+            assert!(mem.long_term.iter().all(|t| !t.gist.contains("Lena")));
+            mem.long_term.iter().any(|t| t.gist == probe.text)
+        })
+        .count()
+}
+
+#[test]
+fn curiosity_selectively_changes_what_survives_memory_pressure() {
+    let mut arms = Vec::new();
+    for gain in [0., 1.] {
+        let mut b = Brain::default();
+        b.wiring.limbic.curiosity_gain = gain;
+        b.wiring.limbic.bias.insert(Action::Respond, 1.);
+        ask(&mut b, Q, GUESS);
+        assert_eq!(b.last_action, Some(Action::Respond));
+        let q = b.memory.working.last().unwrap().clone();
+        // Fix the opportunity for a response in both arms.
+        b.wiring.limbic.curiosity_gain = 1.;
+        assert_eq!(b.think(&Reflex).unwrap().source, "curiosity");
+        b.wiring.limbic.curiosity_gain = gain;
+        b.execute(say("The yellow barometer was cleaned yesterday."), &Reflex)
+            .unwrap();
+        let unrelated = b.memory.working.last().unwrap().clone();
+        assert_eq!(b.notebook.ready(), 0);
+        b.execute(say(CLUE), &Reflex).unwrap();
+        assert_eq!(b.notebook.ready(), 1);
+        let related = b.memory.working.last().unwrap().clone();
+        arms.push([q, unrelated, related]);
+    }
+    for i in 0..3 {
+        let control = retention(&arms[0][i]);
+        let interested = retention(&arms[1][i]);
+        println!(
+            "{} · retained in {control} vs {interested} of 101 competitions",
+            arms[0][i].text
+        );
+        if i == 1 {
+            assert_eq!(control, interested);
+        } else {
+            assert!(interested > control);
+        }
+    }
 }
 
 #[test]
