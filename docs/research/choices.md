@@ -22,3 +22,47 @@ For a machine-readable demonstration run `target/release/brain --llm run < scrip
 5. Agreement and disagreement are recorded separately. One model voting repeatedly can be consistently wrong. The procedure does not establish an answer by proof. The self-report distinguishes the number of votes from earlier correctness grades.
 
 The specialized path uses the loopback server's grammar and token scores. `--plain` and the fast model's `--full-context` use the conventional chat path. The [evaluation plan](protocol.md#sensitivity-to-option-position) fixes the sample, controls and metrics.
+
+## Paired results
+
+The first 100 ARC-Easy and first 100 ARC-Challenge validation questions ran on the same CPU host with one Qwen2.5-0.5B-Instruct Q4_K_M server. Each attempt used an independent brain process. The measured time includes process startup, inference and output. The model stayed in memory across questions. The [frozen comparison](protocol.md#sensitivity-to-option-position) used revisions `1f60ec7` and `cb36a50`.
+
+| Metric | Easy, 100 questions | Challenge, 100 questions | Combined, 200 questions |
+|---|---:|---:|---:|
+| Correct label only, baseline | 25 | 25 | 50 |
+| Correct label only, revised | 72 | 49 | 121 |
+| Correct leading label, baseline | 66 | 42 | 108 |
+| Correct leading label, revised | 72 | 49 | 121 |
+| First selection correct, before rechecking | 69 | 43 | 112 |
+| Rechecking fixed / spoiled | 7 / 4 | 14 / 8 | 21 / 12 |
+| Median time, baseline → revised | 1,537 → 315 ms | 1,761 → 766 ms | 1,626 → 494 ms |
+| 95th percentile, baseline → revised | 2,094 → 1,131 ms | 2,264 → 1,316 ms | 2,232 → 1,280 ms |
+
+The largest change was complying with the requested format. The baseline returned just a label 111 times. The revised version did so 199 times. One question fell back to general conversation and stayed in the denominator. Neither arm had a runtime error. The revised agent issued 490 model requests versus 391 for the baseline. Most of the revised requests generated a single token. A higher request count can cost more on a remote service.
+
+On the exact metric, 82 wrong answers became correct and 11 correct answers became wrong (two-sided paired sign test, p < 0.0001). Allowing extra text leaves 33 improvements and 20 regressions (p = 0.098). Reordering alone changed 21 wrong first selections to correct and 12 correct ones to wrong (p = 0.163). These data support a speed and format improvement on this sample. The direction of the underlying accuracy change still needs replication.
+
+The 102 eligible questions answered on the first presentation yielded 76 correct. Of 97 rechecked cases, 16 were unanimous (10 correct) and 81 had disagreement (35 correct). Rechecking targeted uncertain decisions, so comparing these groups directly would select on difficulty. A small gap or a disagreement is a reason to seek independent evidence. The model can be confidently mistaken. [Full counts and hashes](arc-results.json) include split-level paired comparisons.
+
+## Reproduction
+
+Run `scripts/model.sh` in another terminal. The following commands build the two revisions in a fresh temporary directory and run the scorer. Use the pinned dataset revision in the protocol if the public data service has changed. Compare response hashes with the results file.
+
+```bash
+work=$(mktemp -d)
+for ref in 1f60ec7 cb36a50
+do
+  mkdir "$work/$ref"
+  git archive "$ref" | tar -xf - -C "$work/$ref"
+  cargo build --release --locked --manifest-path "$work/$ref/Cargo.toml"
+done
+cargo build --release --locked --example choices --manifest-path "$work/cb36a50/Cargo.toml"
+for split in Easy Challenge
+do
+  curl -fsSL "https://datasets-server.huggingface.co/rows?dataset=allenai%2Fai2_arc&config=ARC-${split}&split=validation&offset=0&length=100" -o "$work/$split.json"
+  "$work/cb36a50/target/release/examples/choices" \
+    --before "$work/1f60ec7/target/release/brain" \
+    --after "$work/cb36a50/target/release/brain" \
+    --data "$work/$split.json" --count 100 > "$work/$split-run.jsonl"
+done
+```

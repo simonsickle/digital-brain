@@ -2,6 +2,8 @@
 
 The research question is which changes let this agent use information more accurately, keep track of its own uncertainty and respond differently after different experiences. The model has a particular history, body and limited point of view. Its first-person descriptions are generated from those records. None of these experiments measures phenomenal consciousness or suffering.
 
+[Option order and effort](choices.md) compares two releases on 200 science questions. It separates better formatting from better choices, and records cases where extra inference spoiled a correct answer.
+
 ## Run the experiments
 
 From the repository root, with a current stable Rust toolchain, run the following commands. The first six work without weights or a running model.

@@ -1,0 +1,169 @@
+{
+  "Easy": {
+    "n": 100,
+    "before": {
+      "exact": 25,
+      "leading": 66,
+      "format": 46,
+      "median": 1536.5,
+      "p95": 2094,
+      "calls": 197,
+      "errors": 0
+    },
+    "after": {
+      "exact": 72,
+      "leading": 72,
+      "format": 100,
+      "median": 315.0,
+      "p95": 1131,
+      "calls": 196,
+      "errors": 0
+    },
+    "first": 69,
+    "change_from_first": {
+      "up": 7,
+      "down": 4,
+      "p": 0.548828
+    },
+    "vs_exact": {
+      "up": 52,
+      "down": 5,
+      "p": 6.40187e-11
+    },
+    "vs_leading_correct": {
+      "up": 13,
+      "down": 7,
+      "p": 0.263176
+    },
+    "selected": 100,
+    "interrupted": 0,
+    "categories": {
+      "agreement": {
+        "n": 7,
+        "correct": 5
+      },
+      "disagreement": {
+        "n": 25,
+        "correct": 12
+      },
+      "unchecked": {
+        "n": 68,
+        "correct": 55
+      }
+    },
+    "file_sha256": "553514adb26be752d757751931e57b10b39ef22e15729b9a72e6cdf00a657ee1"
+  },
+  "Challenge": {
+    "n": 100,
+    "before": {
+      "exact": 25,
+      "leading": 42,
+      "format": 65,
+      "median": 1760.5,
+      "p95": 2264,
+      "calls": 194,
+      "errors": 0
+    },
+    "after": {
+      "exact": 49,
+      "leading": 49,
+      "format": 99,
+      "median": 765.5,
+      "p95": 1316,
+      "calls": 294,
+      "errors": 0
+    },
+    "first": 43,
+    "change_from_first": {
+      "up": 14,
+      "down": 8,
+      "p": 0.286279
+    },
+    "vs_exact": {
+      "up": 30,
+      "down": 6,
+      "p": 6.96017e-05
+    },
+    "vs_leading_correct": {
+      "up": 20,
+      "down": 13,
+      "p": 0.296206
+    },
+    "selected": 99,
+    "interrupted": 0,
+    "categories": {
+      "agreement": {
+        "n": 9,
+        "correct": 5
+      },
+      "disagreement": {
+        "n": 56,
+        "correct": 23
+      },
+      "unchecked": {
+        "n": 34,
+        "correct": 21
+      }
+    },
+    "file_sha256": "6228ee5260675bbff54c28902a4656ddf19824375739790b060853a260e4dd25"
+  },
+  "Overall": {
+    "n": 200,
+    "before": {
+      "exact": 50,
+      "leading": 108,
+      "format": 111,
+      "median": 1626.0,
+      "p95": 2232,
+      "calls": 391,
+      "errors": 0
+    },
+    "after": {
+      "exact": 121,
+      "leading": 121,
+      "format": 199,
+      "median": 493.5,
+      "p95": 1280,
+      "calls": 490,
+      "errors": 0
+    },
+    "first": 112,
+    "change_from_first": {
+      "up": 21,
+      "down": 12,
+      "p": 0.162756
+    },
+    "vs_exact": {
+      "up": 82,
+      "down": 11,
+      "p": 1.41599e-14
+    },
+    "vs_leading_correct": {
+      "up": 33,
+      "down": 20,
+      "p": 0.0983706
+    },
+    "selected": 199,
+    "interrupted": 0,
+    "categories": {
+      "agreement": {
+        "n": 16,
+        "correct": 10
+      },
+      "disagreement": {
+        "n": 81,
+        "correct": 35
+      },
+      "unchecked": {
+        "n": 102,
+        "correct": 76
+      }
+    }
+  },
+  "binaries": {
+    "baseline": "aadbdfb3d1522b629f18954326007ee6beb3ca2de4210ba174198d421d5445f4",
+    "candidate": "07b00160aa118a27a6047d9d3f34832f69d4b4cb024212e66629d209491b1b85",
+    "scorer": "39b70cd1b7222614ff86a6235ae2a4b27d843d1d0fb31cefacacaaa6d79a40d3"
+  },
+  "units": "Time in wall-clock milliseconds per fresh brain process. Model server already running."
+}
