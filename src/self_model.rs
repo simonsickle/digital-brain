@@ -460,20 +460,16 @@ impl Brain {
     /// original assessment or taking ownership of the user's next grade.
     fn later_finding(&self) -> Option<&crate::research::Finding> {
         let a = self.self_model.latest.as_ref()?;
-        if a.graded.is_some() || a.evidence == Evidence::Deferred {
+        if a.graded == Some(true) || a.evidence == Evidence::Deferred {
             return None;
         }
-        self.notebook.later_finding(a)
+        self.notebook.later_finding(a).filter(|f| {
+            // Rejecting the initial guess settles that particular candidate.
+            // Only a supported alternative can supersede the rejection.
+            a.graded.is_none() || f.verdict == crate::research::Verdict::Supported
+        })
     }
     pub fn needs_check(&self) -> bool {
-        if self
-            .self_model
-            .latest
-            .as_ref()
-            .is_some_and(|a| a.graded == Some(false) && self.notebook.corrected(a))
-        {
-            return false;
-        }
         self.later_finding().map_or(self.monitor.unresolved, |f| {
             f.verdict != crate::research::Verdict::Supported
         })
@@ -608,15 +604,15 @@ impl Brain {
                 return "I have no recorded answer to assess.".to_string();
             };
             let mut s = String::new();
-            if a.graded == Some(false) && self.notebook.corrected(a) {
-                s.push_str("I found support for an answer after the response you marked wrong. ");
-            }
             if let Some(j) = self.assessment() {
                 s.push_str(&j.describe());
                 s.push(' ');
             }
             if self.later_finding().is_some() {
-                s.push_str("This assessment comes from a later source check. The original response is still the one you can grade. ");
+                s.push_str("This assessment comes from a later source check. ");
+                if a.graded.is_none() {
+                    s.push_str("The original response is still the one you can grade. ");
+                }
             }
             if (self.later_finding().is_some() || a.graded.is_some())
                 && let Some(p) = a.assessment.and_then(|j| j.score)
@@ -657,7 +653,7 @@ impl Brain {
                 s.push_str(if ok {
                     " You marked it correct."
                 } else {
-                    " You marked it wrong."
+                    " You marked the original response wrong."
                 })
             }
             s

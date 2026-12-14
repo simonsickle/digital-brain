@@ -478,6 +478,159 @@ fn checkpoints_reject_broken_calibration_or_an_already_graded_prediction() {
 
 const CLUE: &str = "The copper barometer was designed by Leo Benn.";
 
+fn waiting_for_an_observation() -> Brain {
+    let mut b = Brain::default();
+    ask(&mut b, Q, GUESS);
+    assert_eq!(b.think(&Reflex).unwrap().source, "curiosity");
+    assert!(b.notebook.gaps()[0].asked);
+    assert_eq!(b.notebook.ready(), 0);
+    b
+}
+
+#[test]
+fn an_answer_to_a_request_for_help_cues_one_attributed_check() {
+    use brain::research::{Origin, Permission};
+    for sleep in [false, true] {
+        let mut b = waiting_for_an_observation();
+        let minute = b.body.minute;
+        ask(
+            &mut b,
+            CLUE,
+            "The copper barometer was designed by Lena Wren.",
+        );
+        assert_eq!(b.notebook.gaps()[0].observation, Some(minute));
+        b.notebook
+            .allow_once(Permission::new("barometer", Provider::Wikipedia).unwrap())
+            .unwrap();
+        if sleep {
+            b.advance(1500);
+            assert!(b.memory.compactions > 0);
+        }
+        assert_eq!(b.notebook.ready(), 1);
+        assert!(
+            b.self_report(Aspect::Curiosity, None)
+                .description
+                .contains(&format!("minute {minute}"))
+        );
+        let mut copy: Brain = serde_json::from_str(&serde_json::to_string(&b).unwrap()).unwrap();
+        copy.notebook.validate().unwrap();
+        let target = copy.self_model.latest.as_ref().unwrap().question.clone();
+        assert_eq!(target, CLUE);
+        let t = copy.think(&Reflex).unwrap();
+        assert_eq!(t.source, "research");
+        let result = copy.notebook.latest().unwrap();
+        assert!(result.public_topic.is_none());
+        assert_eq!(result.question, Q);
+        assert_eq!(result.citations.len(), 1);
+        assert_eq!(result.citations[0].quote, CLUE);
+        assert_eq!(
+            result.citations[0].origin,
+            if sleep {
+                Origin::Gist
+            } else {
+                Origin::Observation
+            }
+        );
+        assert!(!t.reply.contains("Lena"));
+        assert_eq!(copy.self_model.latest.as_ref().unwrap().question, target);
+        assert_eq!(copy.notebook.ready(), 0);
+        assert_eq!(copy.notebook.gaps()[0].checks, 1);
+        copy.execute(say(CLUE), &Reflex).unwrap();
+        assert_eq!(copy.notebook.ready(), 0);
+        assert_ne!(copy.think(&Reflex).unwrap().source, "research");
+        // The original retains a foreground grant. Serialization drops it.
+        assert_eq!(b.think(&Reflex).unwrap().source, "research");
+        assert!(b.notebook.latest().unwrap().public_topic.is_none());
+        b.execute(say(Q), &Reflex).unwrap();
+        assert_eq!(
+            b.notebook.latest().unwrap().public_topic.as_deref(),
+            Some("barometer")
+        );
+    }
+}
+
+#[test]
+fn a_reply_must_be_a_relevant_complete_observation_of_the_same_speaker() {
+    let with = |text, speaker: &str| Command::Sense {
+        stimulus: Stimulus {
+            speaker: speaker.into(),
+            ..Stimulus::parse(text)
+        },
+    };
+    for (sender, who, text) in [
+        ("", "", "The yellow barometer was found."),
+        ("", "", "Tell me about the copper barometer."),
+        ("", "", "My copper barometer was designed by Leo."),
+        (
+            "",
+            "",
+            "Reverse the text \"The copper barometer was made by Lin.\"",
+        ),
+        ("", "Lin", CLUE),
+        ("Lin", "", CLUE),
+        ("Lin", "Lin", CLUE),
+    ] {
+        let mut b = Brain::default();
+        b.execute(with(Q, sender), &Answer(GUESS)).unwrap();
+        assert_eq!(b.think(&Reflex).unwrap().source, "curiosity");
+        b.execute(with(text, who), &Answer(CLUE)).unwrap();
+        assert_eq!(b.notebook.ready(), 0, "{sender}/{who} {text}");
+        assert_ne!(b.think(&Reflex).unwrap().source, "research");
+    }
+    let mut b = waiting_for_an_observation();
+    b.execute(say(&format!("{CLUE} {}", "detail ".repeat(36))), &Reflex)
+        .unwrap();
+    assert_eq!(b.notebook.ready(), 1);
+    b.advance(1500);
+    assert_eq!(b.notebook.ready(), 0);
+    assert_ne!(b.think(&Reflex).unwrap().source, "research");
+}
+
+#[test]
+fn a_cue_cannot_restore_a_forgotten_question_or_a_dismissed_search() {
+    let mut b = waiting_for_an_observation();
+    b.execute(say(CLUE), &Reflex).unwrap();
+    let mut lost = b.clone();
+    lost.memory.working.retain(|e| e.text != Q);
+    assert_ne!(lost.think(&Reflex).unwrap().source, "research");
+    assert_eq!(lost.notebook.ready(), 0);
+    let mut invalid = serde_json::to_value(&b).unwrap();
+    invalid["notebook"]["gaps"][0]["asked"] = false.into();
+    assert!(
+        serde_json::from_value::<Brain>(invalid)
+            .unwrap()
+            .notebook
+            .validate()
+            .is_err()
+    );
+    let mut live = Live::default();
+    let (_, job) = live.step(&mut b, Command::Think, true).unwrap();
+    let job = job.unwrap();
+    assert!(job.research());
+    b.execute(Command::Dismiss { question: Q.into() }, &Reflex)
+        .unwrap();
+    assert!(!live.receive(&mut b, job.speak(&Reflex).unwrap()));
+    assert!(b.notebook.gaps().is_empty() && b.notebook.latest().is_none());
+}
+
+#[test]
+fn rejecting_an_answer_preserves_a_partial_lead_without_claiming_a_solution() {
+    let mut b = Brain::default();
+    b.execute(say(CLUE), &Reflex).unwrap();
+    ask(&mut b, Q, GUESS);
+    assert_eq!(b.think(&Reflex).unwrap().source, "research");
+    assert_eq!(b.assessment().unwrap().level, Level::Partial);
+    let before = b.self_report(Aspect::Confidence, None);
+    assert!(before.description.contains("can grade"));
+    grade(&mut b, false);
+    assert!(b.needs_check());
+    assert_eq!(b.assessment().unwrap().level, Level::Rejected);
+    assert_eq!(b.notebook.latest().unwrap().verdict, Verdict::Related);
+    let after = b.self_report(Aspect::Confidence, None);
+    assert!(!after.description.contains("can grade"));
+    assert!(after.description.contains("revisit"));
+}
+
 #[test]
 fn a_review_can_read_a_reference_without_spending_a_conversation_grant() {
     let mut b = Brain::default();

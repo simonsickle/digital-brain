@@ -927,6 +927,8 @@ impl Brain {
             },
             capacity,
         );
+        self.notebook
+            .refresh_observations(&self.memory, Some(self.body.minute));
         self.advance(1);
         Ok(Turn {
             source,

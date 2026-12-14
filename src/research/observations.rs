@@ -1,7 +1,7 @@
 //! Read what was observed, keeping speaker, origin and time attached.
 //! Model completions, mental imagery and replays are not observations.
 use super::{
-    Document, Gap, Origin,
+    Document, Gap, Notebook, Origin,
     index::{keywords, words},
     notebook::valid_text,
 };
@@ -51,6 +51,44 @@ fn relevant(q: &BTreeSet<String>, text: &str) -> bool {
     n >= 2 && n * 2 >= q.len()
 }
 
+fn eligible(text: &str, question: &str, terms: Option<&BTreeSet<String>>) -> bool {
+    if !valid_text(text, if terms.is_some() { 800 } else { 4096 })
+        || text.contains('?')
+        || text.eq_ignore_ascii_case(question.trim())
+    {
+        return false;
+    }
+    // A quotation inside a task is part of the task. It cannot
+    // become independent evidence after compaction.
+    let domain = Domain::of(text);
+    !matches!(
+        domain,
+        Domain::Knowledge | Domain::Creative | Domain::Text | Domain::Selection
+    ) && terms.is_none_or(|q| domain == Domain::Conversation && relevant(q, text))
+}
+
+impl Notebook {
+    /// Only a new turn can cue a reply to our question. During compaction
+    /// and before a lookup, drop cues whose original texts are gone.
+    pub(crate) fn refresh_observations(&mut self, memory: &Memory, new: Option<u64>) {
+        for g in &mut self.gaps {
+            if !g.asked || g.checks != 0 || (new.is_none() && g.observation.is_none()) {
+                continue;
+            }
+            let previous = g.observation.take();
+            if !solo(memory, g) {
+                continue;
+            }
+            let terms = keywords(&g.question).into_iter().collect();
+            g.observation = statements(memory, "")
+                .filter(|(t, _, _)| *t > g.opened && (Some(*t) == new || Some(*t) == previous))
+                .filter(|(_, text, _)| eligible(text.trim(), &g.question, Some(&terms)))
+                .map(|(t, _, _)| t)
+                .max();
+        }
+    }
+}
+
 /// A deliberate lookup can use the current speaker's history. A
 /// spontaneous lookup gets only complete, topically matching statements.
 pub(super) fn documents<'a>(
@@ -63,23 +101,7 @@ pub(super) fn documents<'a>(
     let mut seen = BTreeSet::new();
     statements(memory, speaker).filter_map(move |(stamp, raw, origin)| {
         let text = raw.trim();
-        if !valid_text(text, if spontaneous { 800 } else { 4096 })
-            || text.contains('?')
-            || text.eq_ignore_ascii_case(q.trim())
-            || !seen.insert(text.to_lowercase())
-        {
-            return None;
-        }
-        // A quotation inside a task is part of the task. It cannot
-        // become independent evidence after compaction.
-        let domain = Domain::of(text);
-        if matches!(
-            domain,
-            Domain::Knowledge | Domain::Creative | Domain::Text | Domain::Selection
-        ) || terms
-            .as_ref()
-            .is_some_and(|q| domain != Domain::Conversation || !relevant(q, text))
-        {
+        if !eligible(text, q, terms.as_ref()) || !seen.insert(text.to_lowercase()) {
             return None;
         }
         Some(Document {

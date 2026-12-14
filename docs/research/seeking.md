@@ -35,13 +35,15 @@ A candidate near the middle of the confidence scale can prompt a spontaneous che
 
 The [memory filter](../../src/research/observations.rs) requires two distinct content words and at least half of the query's content words, after normalization. It skips questions, tasks, some personal pronouns, truncated summaries and statements longer than 800 characters. This is a relevance heuristic. A matching statement can be mistaken or deceptive. Recalling it yields a quote or a reading estimate. It cannot become independent confirmation of the statement. A model's own reply is never a source.
 
+If the agent asks for a source, you can reply in ordinary chat. For example, after a request about “Where was the telescope built?”, say “The telescope was built in Marseille in 1924.” A matching observation can prompt one check during a later `/think`. The notebook records only its time. It checks both original texts again after sleep and before reading. The check cannot spend a foreground search grant. Repeating the same statement cannot restart it. For more evidence after that check, add a reference with `/read`.
+
 Try the [release test](../../tests/extraction.rs) with the optional reader installed.
 
 ```sh
 cargo test --locked --release --test extraction a_tentative_guess -- --ignored
 ```
 
-The test supplies a statement about Marseille, then deliberately substitutes a guess of Rome. The agent sleeps, reloads and checks its own memory. Its answer grade still applies to the guess. The later finding can settle the question even when the original answer gets a negative grade. Dismissing or accepting a question also retires a spontaneous check still in progress. A late worker cannot silently restore the dismissed question.
+The test tries both orders. With the statement first, the agent guesses Rome, sleeps, reloads and checks its own memory. A negative grade applies to the guess. The confidence report still describes the later reading that supported Marseille. With the guess first, the agent requests evidence. The statement in reply becomes the new foreground turn, so the previous guess can no longer be graded. Dismissing or accepting a question also retires a spontaneous check still in progress. A late worker cannot silently restore the dismissed question.
 
 ## Following a name into another source
 

@@ -256,11 +256,16 @@ impl Notebook {
         if self.pending() {
             return None;
         }
+        self.refresh_observations(memory, None);
         let spontaneous = self.goals.is_empty();
         let (question, permit, speaker) = if !spontaneous {
             let goal = self.goals.remove(0);
             (goal.question, goal.permit, Some(""))
         } else if let Some(g) = self.active_gap() {
+            if g.triggered_by.is_none() {
+                let q = g.question.clone();
+                return self.read_observations(q, minute, memory);
+            }
             (
                 g.question.clone(),
                 None,
@@ -287,7 +292,14 @@ impl Notebook {
         {
             return None;
         }
-        let question = g.question.clone();
+        self.read_observations(g.question.clone(), minute, memory)
+    }
+    fn read_observations(
+        &mut self,
+        question: String,
+        minute: u64,
+        memory: &Memory,
+    ) -> Option<Request> {
         let docs: Vec<_> = super::observations::documents(memory, "", &question, true).collect();
         if docs.is_empty() {
             return None;

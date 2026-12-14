@@ -33,9 +33,16 @@ pub struct Gap {
     pub asked: bool,
     /// A new, matching document makes one more attempt worth considering.
     pub triggered_by: Option<String>,
+    /// Only the timestamp is retained. A check must still find the complete
+    /// question and statement with the right attribution in memory.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observation: Option<u64>,
 }
 
 impl Gap {
+    pub fn ready(&self) -> bool {
+        self.triggered_by.is_some() || self.observation.is_some()
+    }
     /// Curiosity about the answer and the cost of retrying are separate.
     pub fn priority(&self) -> f64 {
         let interest = self.assessment.map_or(0.14, |j| j.curiosity);
@@ -49,7 +56,7 @@ impl Gap {
     fn can_ask(&self) -> bool {
         !self.asked
             && self.checks == 0
-            && self.triggered_by.is_none()
+            && !self.ready()
             && self.reason == Reason::Unverified
             && self.assessment.is_some_and(|j| {
                 matches!(
@@ -62,6 +69,11 @@ impl Gap {
         let mut text = if let Some(title) = &self.triggered_by {
             format!(
                 "I want to see whether “{title}” helps answer “{}”",
+                self.question
+            )
+        } else if let Some(minute) = self.observation {
+            format!(
+                "I want to check what I heard at minute {minute} against “{}”",
                 self.question
             )
         } else {
@@ -131,10 +143,7 @@ impl Notebook {
         &self.gaps
     }
     pub fn ready(&self) -> usize {
-        self.gaps
-            .iter()
-            .filter(|g| g.triggered_by.is_some())
-            .count()
+        self.gaps.iter().filter(|g| g.ready()).count()
     }
     pub(super) fn cue(&mut self, title: &str) {
         let Some(doc) = self
@@ -168,7 +177,7 @@ impl Notebook {
         })
     }
     pub(crate) fn active_gap(&self) -> Option<&Gap> {
-        self.best(|g| g.triggered_by.is_some())
+        self.best(Gap::ready)
     }
     pub(crate) fn question_to_ask(&self) -> Option<&Gap> {
         if self.pending() || !self.goals.is_empty() || self.active_gap().is_some() {
@@ -201,6 +210,7 @@ impl Notebook {
             .find(|g| g.question.eq_ignore_ascii_case(q.trim()))
         {
             g.triggered_by = None;
+            g.observation = None;
             g.checks = g.checks.saturating_add(1);
         }
     }
@@ -234,11 +244,7 @@ impl Notebook {
             return;
         }
         if self.gaps.len() >= MAX_GAPS {
-            let drop = self
-                .gaps
-                .iter()
-                .position(|g| g.triggered_by.is_none())
-                .unwrap_or(0);
+            let drop = self.gaps.iter().position(|g| !g.ready()).unwrap_or(0);
             let old = self.gaps.remove(drop);
             self.retire_question(&old.question);
         }
@@ -250,6 +256,7 @@ impl Notebook {
             assessment,
             asked: false,
             triggered_by: None,
+            observation: None,
         });
     }
     pub(crate) fn later_finding(&self, a: &Attempt) -> Option<&Finding> {
@@ -309,6 +316,8 @@ impl Notebook {
             && self.gaps.iter().all(|g| {
                 validate_question(&g.question).is_ok()
                     && g.assessment.is_none_or(Confidence::valid)
+                    && g.observation
+                        .is_none_or(|t| g.asked && g.checks == 0 && t > g.opened)
                     && g.triggered_by.as_ref().is_none_or(|name| {
                         self.sources.iter().any(|s| {
                             s.origin == Origin::Reference

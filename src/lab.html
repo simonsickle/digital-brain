@@ -688,7 +688,7 @@ function paintResearch({brain:b,resources:r,outcome:o,assessment,focus_question}
  put('research-summary',n.sources.length+' saved · '+n.goals.length+' queued · '+(r.web?'Web enabled':'Local only'));
  put('research-mode',(r.reader?'Neural reader on. ':'Quotation search only. ')+(r.web?'Select a provider to send one public topic.':'Public search is off. Start with --web to enable it.'));
  for(const x of $('lookup-source').options)x.disabled=!!x.value&&!r.web;
- const ready=n.gaps.filter(g=>g.triggered_by).length;
+ const ready=n.gaps.filter(g=>g.triggered_by||g.observation!=null).length;
  put('agenda',r.investigating?'Investigating…':n.goals.length+' queued'+(ready?' · '+ready+' ready to revisit':''));
  $('gap-list').hidden=!n.gaps.length;
  put('gap-count',n.gaps.length+' unanswered question'+(n.gaps.length===1?'':'s'));
@@ -700,9 +700,10 @@ function paintResearch({brain:b,resources:r,outcome:o,assessment,focus_question}
     if(gap.assessment && b.body.stage==='Awake' && b.wiring.access.report){
         const j=gap.assessment;
         node(item,'p',(gap.question===focus_question?'In focus · ':'')+j.level+(j.score==null?'':' · confidence '+percentage(j.score))+' · curiosity '+percentage(j.curiosity));
-        if(gap.asked && !gap.triggered_by)node(item,'p','Asked for a source');
+        if(gap.asked && !gap.checks && !gap.triggered_by && gap.observation==null)node(item,'p','Asked for a source');
     }
-    node(item,'p',gap.triggered_by?'New evidence · '+gap.triggered_by:gap.reason.replaceAll('_',' ')+' · '+gap.checks+(gap.checks===1?' follow-up':' follow-ups'));
+    const cue=gap.triggered_by||(gap.observation!=null?'Observation at minute '+gap.observation:null);
+    node(item,'p',cue?'New evidence · '+cue:gap.reason.replaceAll('_',' ')+' · '+gap.checks+(gap.checks===1?' follow-up':' follow-ups'));
     const dismiss=node(row,'button','Dismiss');
     dismiss.setAttribute('aria-label','Dismiss '+gap.question);
     dismiss.onclick=()=>send({op:'dismiss',question:gap.question});

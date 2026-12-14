@@ -289,13 +289,32 @@ fn a_tentative_guess_leads_to_a_supported_recollection_after_compaction() {
     let mut b = Brain::default();
     let fact = "The telescope was built in Marseille in 1924.";
     let question = "Where was the telescope built?";
+    // Reverse the order. After a request for evidence, an ordinary
+    // statement cues a separate check and stays the foreground turn.
+    let model = equipped();
+    let mut prompted = Brain::default();
+    prompted.execute(say(question), &Guess).unwrap();
+    assert_eq!(prompted.think(&model).unwrap().source, "curiosity");
+    prompted.execute(say(fact), &Reflex).unwrap();
+    assert_eq!(prompted.notebook.ready(), 1);
+    prompted.advance(1500);
+    let answer = prompted.think(&model).unwrap();
+    assert_eq!(answer.source, "research");
+    let f = prompted.notebook.latest().unwrap();
+    assert_eq!(f.verdict, Verdict::Supported);
+    assert_eq!(f.citations[0].answer.as_deref(), Some("Marseille"));
+    assert_eq!(f.citations[0].origin, Origin::Gist);
+    assert!(prompted.notebook.gaps().is_empty());
+    assert_eq!(prompted.self_model.latest.as_ref().unwrap().question, fact);
+    assert!(prompted.self_model.recent.is_empty());
+
     b.execute(say(fact), &Reflex).unwrap();
     b.execute(say(question), &Guess).unwrap();
     let initial = b.assessment().unwrap();
     assert_eq!(initial.score, Some(0.5));
     b.advance(1500);
     let mut b: Brain = serde_json::from_str(&serde_json::to_string(&b).unwrap()).unwrap();
-    let turn = b.think(&equipped()).unwrap();
+    let turn = b.think(&model).unwrap();
     assert_eq!(turn.source, "research");
     let f = b.notebook.latest().unwrap();
     assert_eq!(f.verdict, Verdict::Supported);
@@ -320,6 +339,14 @@ fn a_tentative_guess_leads_to_a_supported_recollection_after_compaction() {
     assert!(!b.needs_check());
     assert!(b.notebook.gaps().is_empty());
     assert_eq!(b.self_model.recent[0].assessment, Some(initial));
+    let report = b.self_report(brain::Aspect::Confidence, None);
+    assert_eq!(report.assessment, Some(new));
+    assert_eq!(report.attempt.unwrap().graded, Some(false));
+    assert!(report.description.contains("original response wrong"));
+    assert!(report.description.contains("original confidence was 50%"));
+    assert!(report.description.contains("later source check"));
+    assert!(!report.description.contains("revisit"));
+    assert!(!report.description.contains("can grade"));
     assert_eq!(
         b.self_model.calibration.summary(None).total.brier(),
         Some(0.25)

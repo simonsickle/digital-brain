@@ -158,7 +158,8 @@ impl Context {
             && let Some(g) = b.notebook.focus()
             && let Some(j) = g.assessment
         {
-            signals["open_question"] = json!({"level":j.level,"curiosity":pct(j.curiosity),"new_source":g.triggered_by.is_some()});
+            signals["open_question"] =
+                json!({"level":j.level,"curiosity":pct(j.curiosity),"new_source":g.ready()});
         }
         if b.needs_check() {
             signals["previous_answer_unresolved"] = json!(true);
