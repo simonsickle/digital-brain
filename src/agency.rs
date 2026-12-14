@@ -189,6 +189,7 @@ impl Brain {
             let forecast = self.self_model.forecast(&q.text, true);
             let previous = Stimulus {
                 text: q.text.clone(),
+                speaker: q.speaker.clone().unwrap_or_default(),
                 ..Stimulus::default()
             };
             context = Context::new(
@@ -203,20 +204,23 @@ impl Brain {
             context.signals["reconsider"] = serde_json::json!(true);
             context.recent.clear();
             context.recalled.clear();
-            if self.notebook.should_check(&q.text, forecast.domain) {
+            let personal = self.remember_personal(&context);
+            if personal.is_none() && self.notebook.should_check(&q.text, forecast.domain) {
                 context.search = Some(Box::new(self.notebook.request(
                     &q.text,
                     self.body.minute,
                     &self.memory,
+                    &previous.speaker,
                     None,
                     None,
                 )));
             }
-            let (p, source, warning, audit) = if let Some(a) = self.investigate(&context) {
-                (a.proposal, a.audit.route.clone(), None, a.audit)
-            } else {
-                crate::resolve(cortex, &context)
-            };
+            let (p, source, warning, audit) =
+                if let Some(a) = personal.or_else(|| self.investigate(&context)) {
+                    (a.proposal, a.audit.route.clone(), None, a.audit)
+                } else {
+                    crate::resolve(cortex, &context)
+                };
             let audit =
                 self.monitor
                     .record_review(audit, q.minute, self.body.minute, &q.reply, &p.reply);

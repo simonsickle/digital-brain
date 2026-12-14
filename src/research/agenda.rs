@@ -106,6 +106,7 @@ impl Notebook {
     fn unresolved(&mut self, q: &str, minute: u64, reason: Reason) {
         let text = q.trim();
         if validate_question(text).is_err()
+            || crate::memory::personal::field(text).is_some()
             || !matches!(Domain::of(text), Domain::Knowledge | Domain::Recall)
         {
             return;

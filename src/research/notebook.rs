@@ -242,6 +242,7 @@ impl Notebook {
             &goal.question,
             minute,
             memory,
+            "",
             goal.permit,
             Some(self.ticket),
         ))
@@ -276,11 +277,17 @@ impl Notebook {
         q: &str,
         minute: u64,
         memory: &Memory,
+        speaker: &str,
         permission: Option<Permission>,
         background: Option<u64>,
     ) -> Request {
         self.scheduled(q);
         let permission = permission.or_else(|| {
+            // Background work may carry its own explicit approval. A cue
+            // must never consume a new grant meant for the conversation.
+            if background.is_some() {
+                return None;
+            }
             self.permits
                 .iter()
                 .position(|t| t.matches(q))
@@ -329,10 +336,15 @@ impl Notebook {
             .iter()
             .rev()
             .chain(memory.episodic.iter().rev())
+            .filter(|e| e.speaker.as_deref() == Some(speaker))
         {
             add(e.minute, &e.text, Origin::Observation)
         }
-        for t in &memory.long_term {
+        for t in memory
+            .long_term
+            .iter()
+            .filter(|t| !t.truncated && t.speaker.as_deref() == Some(speaker))
+        {
             add(t.minute, &t.gist, Origin::Gist)
         }
         Request {

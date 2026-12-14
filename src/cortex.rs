@@ -46,7 +46,8 @@ impl Context {
         let recalled = if orient || !b.workspace.has(crate::Origin::Recall) {
             Vec::new()
         } else {
-            b.memory.recall(&s.text, a.mood, recall_budget)
+            b.memory
+                .recall_for(&s.text, a.mood, recall_budget, Some(&s.speaker))
         };
         let follow_up = focus.len() <= 2
             || s.text.split_whitespace().any(|word| {
@@ -61,6 +62,7 @@ impl Context {
             .working
             .iter()
             .rev()
+            .filter(|e| e.speaker.as_deref() == Some(s.speaker.as_str()))
             .enumerate()
             .filter(|(i, e)| {
                 !orient

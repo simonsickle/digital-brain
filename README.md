@@ -65,6 +65,23 @@ Ask “What are you curious about?” to see which question, experiment or place
 
 Public search requires `--web` and an approved topic. Try `/wiki Rainbow | What causes a rainbow?` or `/papers sleep | What changes during sleep?`. Only the approved topic is sent to the search provider. See [search, citations, privacy and limits](docs/research/seeking.md).
 
+## Remember who said it
+
+Try `target/release/brain run < scripts/personal.jsonl`. Jo and Kai use the same words for different dogs. After a simulated night the agent answers each person from their own statements. A third speaker gets an explicit gap. In a single conversation try the following.
+
+```text
+My dog's name is Luna.
+What is my dog called?
+My dog's name is Olive.
+What is my dog called?
+Actually, my dog's name is Olive.
+What is my dog called?
+```
+
+The `personal` route recognizes short direct English statements about names, preferences and other attributes. The reply quotes the speaker and the audit records the simulated minute. Two conflicting statements prompt a question. An explicit correction can supersede the older ones. Only accessible, complete statements with a recorded speaker qualify. The route reads the original bounded memory, so an evicted statement is lost. It cannot infer a speaker for observations stored before attribution was added.
+
+Set `stimulus.speaker` in `sense` or `scene` to distinguish people. Ordinary chat uses the empty speaker label. Labels support attribution. Anyone with access to the full simulation, lab, logs or saved state can read all speakers' data.
+
 ## Ask the brain about itself
 
 Try “Why did you do that?”, “How confident are you?”, “What have you learned?” and “What would change your mind?” in chat or the REPL. These read recorded state and preserve the current grade. The brain can compare its previous decision with the same scores after removing neural-link contributions. To inspect the forecast for a question before making an attempt, use `/know Where is Lima?`. A weak record in the relevant area can increase the thinking budget.
@@ -118,6 +135,7 @@ $B run < scripts/reaching.jsonl
 $B run < scripts/proof.jsonl
 $B run < scripts/notes.jsonl
 $B run < scripts/discovery.jsonl
+$B run < scripts/personal.jsonl
 $B run < scripts/self.jsonl
 $B run < scripts/research.jsonl
 $B wiring > wiring.json

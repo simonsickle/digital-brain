@@ -128,7 +128,10 @@ impl Monitor {
         let verified = audit.evidence == Evidence::Exact;
         let attempted = verified
             || audit.calls > 0
-            || matches!(audit.route.as_str(), "rules" | "notes" | "research");
+            || matches!(
+                audit.route.as_str(),
+                "rules" | "notes" | "research" | "personal"
+            );
         if !deferred {
             audit.checks.push(
                 if !attempted {

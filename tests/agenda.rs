@@ -171,3 +171,22 @@ fn backlog_is_bounded_and_repeated_questions_share_a_single_intention() {
     b.execute(Command::ClearResearch, &Reflex).unwrap();
     assert!(b.notebook.gaps().is_empty());
 }
+
+#[test]
+fn matching_new_material_does_not_borrow_a_foreground_search_permission() {
+    let mut b = Brain::default();
+    probe(&mut b, Q);
+    b.execute(say("Hello."), &Reflex).unwrap();
+    b.notebook
+        .allow_once(brain::research::Permission::new("telescope", Provider::Wikipedia).unwrap())
+        .unwrap();
+    b.execute(read("Archive", DOC), &Reflex).unwrap();
+    go(&mut b, 4);
+    assert_eq!(b.notebook.gaps()[0].checks, 1);
+    assert!(b.notebook.latest().unwrap().public_topic.is_none());
+    probe(&mut b, Q);
+    assert_eq!(
+        b.notebook.latest().unwrap().public_topic.as_deref(),
+        Some("telescope")
+    );
+}

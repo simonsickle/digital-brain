@@ -1,0 +1,10 @@
+{"op":"sense","stimulus":{"speaker":"Jo","text":"My dog's name is Luna."}}
+{"op":"sense","stimulus":{"speaker":"Kai","text":"My dog is called Biscuit."}}
+{"op":"advance","minutes":1500}
+{"op":"sense","stimulus":{"speaker":"Kai","text":"What is my dog's name?"}}
+{"op":"sense","stimulus":{"speaker":"Jo","text":"What is my dog called?"}}
+{"op":"sense","stimulus":{"speaker":"Rae","text":"What is my dog called?"}}
+{"op":"sense","stimulus":{"speaker":"Jo","text":"My dog's name is Olive."}}
+{"op":"sense","stimulus":{"speaker":"Jo","text":"What is my dog called?"}}
+{"op":"sense","stimulus":{"speaker":"Jo","text":"Actually, my dog's name is Olive."}}
+{"op":"sense","stimulus":{"speaker":"Jo","text":"What is my dog called?"}}

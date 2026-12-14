@@ -772,19 +772,26 @@ impl Brain {
             salience,
         );
         let forecast = self.self_model.forecast(&s.text, false);
+        let personal = if requested.is_none() {
+            self.remember_personal(&context)
+        } else {
+            None
+        };
         if decision.preferred != Action::Orient
+            && personal.is_none()
             && (requested.is_some() || self.notebook.should_check(&s.text, forecast.domain))
         {
             context.search = Some(Box::new(self.notebook.request(
                 &s.text,
                 self.body.minute,
                 &self.memory,
+                &s.speaker,
                 requested.flatten(),
                 None,
             )));
         }
-        let (proposal, source, warning, audit) = if let Some(answer) = self
-            .investigate(&context)
+        let (proposal, source, warning, audit) = if let Some(answer) = personal
+            .or_else(|| self.investigate(&context))
             .or_else(|| self.story_input(&context))
         {
             (
@@ -826,6 +833,7 @@ impl Brain {
         self.memory.encode(
             Episode {
                 minute: self.body.minute,
+                speaker: Some(s.speaker),
                 text: s.text,
                 reply: reply.clone(),
                 salience,

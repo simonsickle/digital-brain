@@ -1,4 +1,5 @@
 //! Bounded, source-attributed memory. Never promote generated text to user facts.
+pub(crate) mod personal;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeSet,
@@ -9,6 +10,10 @@ type Index = Arc<OnceLock<BTreeSet<String>>>;
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Episode {
     pub minute: u64,
+    /// None for memories made before speaker attribution was recorded.
+    /// Some("") is the ordinary single-speaker conversation.
+    #[serde(default)]
+    pub speaker: Option<String>,
     pub text: String,
     pub reply: String,
     pub salience: f64,
@@ -19,7 +24,13 @@ pub struct Episode {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Trace {
     pub minute: u64,
+    /// None for memories made before speaker attribution was recorded.
+    /// Some("") is the ordinary single-speaker conversation.
+    #[serde(default)]
+    pub speaker: Option<String>,
     pub gist: String,
+    #[serde(default)]
+    pub truncated: bool,
     pub strength: f64,
     pub count: u64,
     pub valence: f64,
@@ -87,11 +98,12 @@ impl Memory {
     fn fold(&mut self) {
         for e in self.episodic.drain(..) {
             let gist = clip(&e.text, 200);
-            if let Some(t) = self
-                .long_term
-                .iter_mut()
-                .find(|t| t.gist.eq_ignore_ascii_case(&gist))
-            {
+            let truncated = gist.len() != e.text.len();
+            if let Some(t) = self.long_term.iter_mut().find(|t| {
+                t.speaker == e.speaker
+                    && t.truncated == truncated
+                    && t.gist.eq_ignore_ascii_case(&gist)
+            }) {
                 t.count += 1;
                 t.minute = e.minute;
                 t.strength = (t.strength.max(e.salience) + 0.13).min(1.);
@@ -99,6 +111,8 @@ impl Memory {
             } else {
                 self.long_term.push(Trace {
                     minute: e.minute,
+                    speaker: e.speaker,
+                    truncated,
                     gist,
                     strength: e.salience,
                     count: 1,
@@ -144,7 +158,20 @@ impl Memory {
         self.replays += 1;
     }
     pub fn recall(&self, query: &str, mood: f64, limit: usize) -> Vec<String> {
-        let keys = terms(query);
+        self.recall_for(query, mood, limit, None)
+    }
+    pub(crate) fn recall_for(
+        &self,
+        query: &str,
+        mood: f64,
+        limit: usize,
+        speaker: Option<&str>,
+    ) -> Vec<String> {
+        let mut keys = terms(query);
+        if let Some(field) = personal::field(query) {
+            keys.extend(terms(&field));
+        }
+        let visible = |who: &Option<String>| speaker.is_none_or(|s| who.as_deref() == Some(s));
         let mut candidates = vec![];
         let mut score = |s: &str, index: &Index, strength: f64, v: f64, time: u64| {
             let words = index.get_or_init(|| terms(s));
@@ -154,10 +181,10 @@ impl Memory {
                 candidates.push((rank, time, clip(s, 200)));
             }
         };
-        for t in &self.long_term {
+        for t in self.long_term.iter().filter(|t| visible(&t.speaker)) {
             score(&t.gist, &t.index, t.strength, t.valence, t.minute);
         }
-        for e in &self.episodic {
+        for e in self.episodic.iter().filter(|e| visible(&e.speaker)) {
             score(&e.text, &e.index, e.salience, e.valence, e.minute);
         }
         candidates.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.cmp(&a.1)));

@@ -484,24 +484,27 @@ impl Brain {
         let clock = self.body.minute;
         let cfg = &self.wiring.access;
         let query = s.map(|v| v.text.as_str()).unwrap_or(&self.goal);
-        let remembered = self.memory.recall(query, self.affect.mood, 1);
+        let remembered =
+            self.memory
+                .recall_for(query, self.affect.mood, 1, s.map(|v| v.speaker.as_str()));
         if let Some(m) = remembered.first() {
             let common = terms(query).intersection(&terms(m)).count();
-            let requested = query
-                .to_lowercase()
-                .split(|c: char| !c.is_alphanumeric())
-                .any(|w| {
-                    matches!(
-                        w,
-                        "remember"
-                            | "recall"
-                            | "recollect"
-                            | "earlier"
-                            | "previously"
-                            | "yesterday"
-                            | "my"
-                    )
-                });
+            let requested = crate::memory::personal::field(query).is_some()
+                || query
+                    .to_lowercase()
+                    .split(|c: char| !c.is_alphanumeric())
+                    .any(|w| {
+                        matches!(
+                            w,
+                            "remember"
+                                | "recall"
+                                | "recollect"
+                                | "earlier"
+                                | "previously"
+                                | "yesterday"
+                                | "my"
+                        )
+                    });
             pool.push(Candidate::inner(
                 Origin::Recall,
                 m.clone(),
