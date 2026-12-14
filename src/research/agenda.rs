@@ -27,6 +27,8 @@ pub struct Gap {
     pub reason: Reason,
     pub checks: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checked_library: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub assessment: Option<Confidence>,
     /// A request for help can be voiced once, without consuming a check.
     #[serde(default)]
@@ -143,7 +145,10 @@ impl Notebook {
         &self.gaps
     }
     pub fn ready(&self) -> usize {
-        self.gaps.iter().filter(|g| g.ready()).count()
+        self.gaps
+            .iter()
+            .filter(|g| g.ready() || self.can_consult(g))
+            .count()
     }
     pub(super) fn cue(&mut self, title: &str) {
         let Some(doc) = self
@@ -179,8 +184,30 @@ impl Notebook {
     pub(crate) fn active_gap(&self) -> Option<&Gap> {
         self.best(Gap::ready)
     }
-    pub(crate) fn question_to_ask(&self) -> Option<&Gap> {
+    /// Offer each uncertain factual question at most once for a given
+    /// collection. Ranking and file reads happen later, in the worker.
+    fn can_consult(&self, g: &Gap) -> bool {
+        self.library.as_ref().is_some_and(|index| {
+            g.checked_library != Some(index.stats().fingerprint)
+                && (g.reason != Reason::Unverified
+                    || g.assessment
+                        .is_none_or(|a| a.score.is_none_or(|p| p < 0.85)))
+                && Domain::of(&g.question) == Domain::Knowledge
+        })
+    }
+    pub(crate) fn library_gap(&self) -> Option<&Gap> {
+        self.library.as_ref()?;
         if self.pending() || !self.goals.is_empty() || self.active_gap().is_some() {
+            return None;
+        }
+        self.best(|g| self.can_consult(g))
+    }
+    pub(crate) fn question_to_ask(&self) -> Option<&Gap> {
+        if self.pending()
+            || !self.goals.is_empty()
+            || self.active_gap().is_some()
+            || self.library_gap().is_some()
+        {
             return None;
         }
         self.best(Gap::can_ask)
@@ -195,6 +222,7 @@ impl Notebook {
     }
     pub fn focus(&self) -> Option<&Gap> {
         self.active_gap()
+            .or_else(|| self.library_gap())
             .or_else(|| self.question_to_ask())
             .or_else(|| self.best(|_| true))
     }
@@ -253,6 +281,7 @@ impl Notebook {
             opened: minute,
             reason,
             checks: 0,
+            checked_library: None,
             assessment,
             asked: false,
             triggered_by: None,
@@ -306,7 +335,7 @@ impl Notebook {
                 return;
             }
             Verdict::Conflict => Reason::Conflict,
-            Verdict::Related => Reason::Unverified,
+            Verdict::Related | Verdict::Tentative | Verdict::Ambiguous => Reason::Unverified,
             Verdict::Missing => Reason::NoAnswer,
         };
         self.unresolved(&f.question, f.minute, reason, Some(Confidence::finding(f)));

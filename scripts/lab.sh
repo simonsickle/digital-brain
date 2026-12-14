@@ -30,6 +30,7 @@ start_model() {
   done
 }
 args=()
+if [[ -n ${BRAIN_LIBRARY:-} ]]; then args+=(--library "$BRAIN_LIBRARY"); fi
 if [[ ${BRAIN_VISION:-0} == 1 ]]; then
   scripts/vision.sh
   args+=(--vision .local/vision)

@@ -29,6 +29,29 @@ The first run works offline after compilation. The second uses the [optional Min
 
 An ordinary question with a relevant library entry can trigger lookup on its own. An explicit `/research` also searches observations. For a queued question, the limbic policy increases the score for reflection. An urgent need can win first. A background investigation does not become a new personal observation or take the grade for a previous conversation. If you mark an answer wrong, add relevant material and let the agent think, it can use that material for a new attempt. A positive grade on this review can replace the previous reply. The first attempt remains in the performance statistics.
 
+## Checking an attached library
+
+Give `--library` the path to an [index](library.md) at startup. The setting applies to chat, the REPL, JSON lines and the lab. For example, after running `scripts/reader.sh` once, try this offline.
+
+```sh
+mkdir -p .local
+printf '%s\n' '{"title":"Archive","text":"The telescope was built in Marseille in 1924."}' |
+  target/release/brain index .local/archive.idx
+target/release/brain --library .local/archive.idx --reader .local/reader chat
+```
+
+Ask `/research Where was the telescope built?` and inspect `/self confidence`. The estimate covers extracting an answer from the text. A convincing account can be inaccurate. Without a reader you still get a quotation. With the historical DBpedia collection and the reader, the brain uses [a separate estimate for answers after retrieval](archive.md). It can ask you to distinguish two people or works with the same name.
+
+An ordinary factual question can elicit a guess first. If its confidence is below 85%, or the brain found no answer, a later autonomous turn can consult the collection. Negative grades and conflicting evidence can also trigger a search. The most pressing eligible gap wins. Explicit projects and new evidence have priority. Setting the limbic curiosity gain to zero disables this independent initiative. A search does not change the grade for an earlier guess. Read `/self gaps` and `/self confidence` to distinguish open questions from later findings.
+
+The worker first checks the supplied notes and observations. If those already support an answer or show a conflict, it stops there. Otherwise it can [rank articles](passage-ranking.md) on disk. A later explicit question can reread a supported answer from the attached index. The automatic check records the collection fingerprint for that gap, including a miss. Sleeping and reloading the checkpoint with the same index cannot cause repeated searches on the same pending gap. Attaching a different collection can make it eligible again. Use `/research` for a deliberate retry.
+
+Searches of an attached collection run locally, with no public search grant. Preparing a reflex and choosing to investigate do not read the index. Reattach the file when resuming. Its path and file handle stay out of the checkpoint. The checkpoint can include a fingerprint, questions, source titles, quotations, and DBpedia resource links. Treat it as private. Clicking a link can disclose a topic to the website. Only attach collections you trust and keep the index read-only during use.
+
+```sh
+cargo test --locked --release --test consult -- --ignored --test-threads=1
+```
+
 ## Checking a tentative answer against memory
 
 A candidate near the middle of the confidence scale can prompt a spontaneous check. If an assigned project or a changed reference needs attention, it comes first. Otherwise the brain looks for a complete statement from the ordinary single-speaker conversation before it asks for more information. Both the original question and a statement must have recorded attribution. A matching question has to be present at its original timestamp. Unattributed older records and named speakers stay outside this path.

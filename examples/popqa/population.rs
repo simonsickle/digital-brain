@@ -180,6 +180,13 @@ impl Case {
     pub fn mentions_answer(&self, text: &str) -> bool {
         mentions(text, &self.aliases)
     }
+    pub fn exact_alias(&self, text: &str) -> bool {
+        words(text).next().is_some()
+            && self
+                .aliases
+                .iter()
+                .any(|alias| words(alias).eq(words(text)))
+    }
     pub fn trial(&self, index: usize, model: &dyn Cortex, profile: Profile) -> Result<Trial> {
         let mut agent = Brain::default();
         let cmd = Command::Say {
@@ -195,11 +202,7 @@ impl Case {
         let now = agent.assessment();
         // Consult aliases only after the answer is final.
         let reply_words = turn.warning.is_none().then(|| words(&turn.reply).count());
-        let exact_alias = reply_words.is_some_and(|n| n > 0)
-            && self
-                .aliases
-                .iter()
-                .any(|alias| words(alias).eq(words(&turn.reply)));
+        let exact_alias = reply_words.is_some() && self.exact_alias(&turn.reply);
         Ok(Trial {
             dataset: self.dataset,
             profile,

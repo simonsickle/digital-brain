@@ -652,7 +652,7 @@ $('fill-example').onclick=()=>{
  $('reference-body').value='The telescope was built in Marseille in 1924.';
  $('research-q').value='Where was the telescope built?';
 };
-const labelOrigin={europe_pmc:'Europe PMC',wikipedia:'Wikipedia',reference:'Library',observation:'Observation',gist:'Compressed memory'};
+const labelOrigin={europe_pmc:'Europe PMC',wikipedia:'Wikipedia',reference:'Saved reference',library:'Offline library',dbpedia:'DBpedia archive',observation:'Observation',gist:'Compressed memory'};
 function showEvidence(box,f){
  node(box,'p',f.question,'prompt');
  if(f.chain){
@@ -672,7 +672,7 @@ function showEvidence(box,f){
  for(const [i,c] of f.citations.entries()){
     const el=node(box,'div','','reading');
     node(el,'small','['+(i+1)+'] '+labelOrigin[c.origin]+' · ');
-    if(c.url&&/^https:\/\/(en\.wikipedia\.org|europepmc\.org)\//.test(c.url)){
+    if(c.url&&/^https:\/\/(en\.wikipedia\.org|europepmc\.org|dbpedia\.org)\//.test(c.url)){
        const a=node(el,'a',c.title);a.href=c.url;a.rel='noreferrer noopener';a.target='_blank';
     }else node(el,'strong',c.title);
     const refs=(f.connections||[]).filter(x=>x.from===i);
@@ -684,6 +684,10 @@ function showEvidence(box,f){
     }
     if(c.indirect){node(el,'div','Linked source · follow-up needed','note');continue;}
     if(c.recheck)node(el,'div','First estimate '+percentage(c.recheck.initial_estimate)+' · same span on “'+c.recheck.question+'”','note');
+    if(c.origin==='dbpedia'&&c.exact!=null){
+       node(el,'div','Archive estimate · '+percentage(c.exact)+' exact match after retrieval','note');
+       continue;
+    }
     const mode=c.exact==null?'Lexical estimate':'Reader estimate';
     node(el,'div',mode+' · '+percentage(c.answerable)+' answerable'+(c.exact==null?'':' · '+percentage(c.exact)+' exact match')+(c.truncated?' · incomplete window':''),'note');
  }
@@ -719,7 +723,8 @@ function showFeelings(report){
 }
 function paintResearch({brain:b,resources:r,outcome:o,assessment,focus_question},cmd){
  const n=b.notebook,m=b.self_model,found=n.findings.at(-1);
- put('research-summary',n.sources.length+' saved · '+n.goals.length+' queued · '+(r.web?'Web enabled':'Local only'));
+ const count=r.library===1?'1 offline article · ':r.library?r.library.toLocaleString()+' offline articles · ':'';
+ put('research-summary',n.sources.length+' saved · '+n.goals.length+' queued · '+count+(r.web?'Web enabled':'Local only'));
  put('research-mode',(r.reader?'Neural reader on. ':'Quotation search only. ')+(r.web?'Select a provider to send one public topic.':'Public search is off. Start with --web to enable it.'));
  for(const x of $('lookup-source').options)x.disabled=!!x.value&&!r.web;
  const ready=n.gaps.filter(g=>g.triggered_by||g.observation!=null).length;
@@ -801,7 +806,7 @@ function paintResearch({brain:b,resources:r,outcome:o,assessment,focus_question}
  for(const [name,h]of skills)node($('skills'),'p',name+' · '+h.correct+' of '+h.graded+' correct · '+percentage((h.correct+1)/(h.graded+2))+' next estimate');
  const s=m.latest?.forecast;
  put('pre-answer',s?.examples?'Before the last '+(s.review?'review':'answer')+' · '+s.domain+' · '+percentage(s.probability)+' from '+s.examples+(s.examples===1?' grade.':' grades.'):'');
- put('finding-state',found?({supported:'Extracted',conflict:'Possible conflict',missing:'No evidence',related:'Related only'})[found.verdict]:'No search yet');
+ put('finding-state',found?({supported:'Extracted',tentative:'Tentative lead',ambiguous:'Which subject?',conflict:'Possible conflict',missing:'No evidence',related:'Related only'})[found.verdict]:'No search yet');
  $('finding-state').dataset.state=found?.verdict||'';
  const trail=$('paper-trail');
  trail.replaceChildren();

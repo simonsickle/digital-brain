@@ -75,7 +75,11 @@ pub struct Connection {
 pub(super) fn named(origin: Origin) -> bool {
     matches!(
         origin,
-        Origin::Reference | Origin::Wikipedia | Origin::EuropePmc
+        Origin::Reference
+            | Origin::Library
+            | Origin::Dbpedia
+            | Origin::Wikipedia
+            | Origin::EuropePmc
     )
 }
 

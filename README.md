@@ -73,9 +73,14 @@ mkdir -p .local
 echo '{"title":"Observatory log","text":"The telescope was built in Marseille in 1924."}' |
   target/release/brain index .local/observatory.idx
 target/release/brain find .local/observatory.idx "Where was the telescope built?" --limit 1
+target/release/brain --reader .local/reader --library .local/observatory.idx repl
 ```
 
+In the REPL, try `/research Where was the telescope built?`, then `/self confidence`. To attach the same collection in the lab, use `BRAIN_LIBRARY=.local/observatory.idx BRAIN_READER=1 scripts/lab.sh offline`. When a factual answer is uncertain, a later `/think` can [check the collection independently](docs/research/seeking.md#checking-an-attached-library). A quotation and the question may become part of the saved conversation.
+
 With `scripts/library.sh` installed, compare `brain find .local/references/dbpedia.idx "Where was Marie Curie born?"` with the same command plus `--question`. The second form [combines article names with word matches](docs/research/passage-ranking.md). A document score controls reading order. It cannot establish a fact.
+
+To try [confidence after searching](docs/research/archive.md), run `target/release/brain --reader .local/reader --library .local/references/dbpedia.idx chat`. Ask `/research Who wrote Pride and Prejudice?`, then `/research In what city was Matt Hamilton born?`. The first gives a quoted answer. The second asks which person you mean. The reader can also keep a lead open for another check.
 
 ## Remember who said it
 

@@ -1,5 +1,6 @@
 //! Local reference collection with a compact, read-only inverted index.
 //! The directory of offsets lives in memory. Text and posting lists stay on disk.
+pub mod answers;
 mod build;
 mod ranking;
 mod retrieval;

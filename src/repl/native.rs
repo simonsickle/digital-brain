@@ -155,5 +155,7 @@ __CODE__
     next.agency.plastic = brain.agency.plastic;
     next.listener = brain.listener.clone();
     next.sight.encoder = brain.sight.encoder.clone();
+    next.notebook
+        .attach_library(brain.notebook.library().cloned());
     Ok(next)
 }

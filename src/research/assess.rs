@@ -28,7 +28,11 @@ struct Calibration {
 static CALIBRATION: LazyLock<Calibration> =
     LazyLock::new(|| serde_json::from_str(include_str!("../../calibration/reader.json")).unwrap());
 
-fn quote(text: &str, start: usize, end: usize) -> String {
+pub(super) fn answerable(margin: f32) -> f64 {
+    CALIBRATION.answerable.predict(margin)
+}
+
+pub(super) fn quote(text: &str, start: usize, end: usize) -> String {
     let left = &text[..start];
     let right = &text[end..];
     let a = left.char_indices().rev().nth(119).map_or(0, |(i, _)| i);
@@ -296,7 +300,7 @@ pub(super) fn direct(
                 if reader.is_some() {
                     "No span passed the reading threshold."
                 } else {
-                    "Keyword search found a related passage. No neural reader is enabled."
+                    "Keyword search found a related passage. This lookup used quotations only."
                 }
                 .into(),
             );
@@ -320,6 +324,7 @@ pub(super) fn direct(
     (
         Finding {
             chain: None,
+            collection: None,
             connections,
             minute: req.minute,
             question: q.to_owned(),

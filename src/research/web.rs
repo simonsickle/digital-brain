@@ -193,8 +193,44 @@ fn identifier(value: &str) -> bool {
             .all(|x| x.is_ascii_alphanumeric() || x == b'-')
 }
 
+const DBPEDIA: &str = "https://dbpedia.org/resource/";
+fn safe_resource_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b"_-~.(),".contains(&b)
+}
+/// Build the optional outbound link solely from the resource identifier.
+/// Document metadata is never used as a URL or fetched by the agent.
+pub(super) fn resource_url(id: &str) -> Option<String> {
+    use std::fmt::Write;
+    let name = id.strip_prefix("<dbpedia:")?.strip_suffix('>')?;
+    let mut url = DBPEDIA.to_owned();
+    for b in name.bytes() {
+        if safe_resource_byte(b) {
+            url.push(char::from(b));
+        } else {
+            write!(url, "%{b:02X}").ok()?;
+        }
+    }
+    valid_url(Origin::Dbpedia, Some(&url)).then_some(url)
+}
+
 pub(super) fn valid_url(origin: Origin, url: Option<&str>) -> bool {
     match (origin, url) {
+        (Origin::Dbpedia, Some(url)) => url.strip_prefix(DBPEDIA).is_some_and(|s| {
+            if matches!(s, "" | "." | "..") || s.len() > 1536 {
+                return false;
+            }
+            let mut chars = s.bytes();
+            while let Some(c) = chars.next() {
+                if c == b'%' {
+                    if !(0..2).all(|_| chars.next().is_some_and(|b| b.is_ascii_hexdigit())) {
+                        return false;
+                    }
+                } else if !safe_resource_byte(c) {
+                    return false;
+                }
+            }
+            true
+        }),
         (Origin::Wikipedia, Some(url)) => url
             .strip_prefix("https://en.wikipedia.org/?curid=")
             .is_some_and(|id| id.parse::<u64>().is_ok() && id.bytes().all(|c| c.is_ascii_digit())),
@@ -202,7 +238,7 @@ pub(super) fn valid_url(origin: Origin, url: Option<&str>) -> bool {
             .strip_prefix("https://europepmc.org/article/")
             .and_then(|s| s.split_once('/'))
             .is_some_and(|(src, id)| identifier(src) && identifier(id)),
-        (Origin::Reference | Origin::Observation | Origin::Gist, None) => true,
+        (Origin::Reference | Origin::Library | Origin::Observation | Origin::Gist, None) => true,
         _ => false,
     }
 }

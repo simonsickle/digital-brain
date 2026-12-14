@@ -493,6 +493,13 @@ impl Brain {
         if let Some(goal) = self.notebook.goals().first() {
             return format!("I want to investigate “{}”", goal.question);
         }
+        if let Some(g) = self.notebook.library_gap() {
+            return format!(
+                "I want to check “{}” in the local reference library. {}",
+                g.question,
+                g.assessment.map_or_else(String::new, |a| a.describe())
+            );
+        }
         if let Some(g) = self.notebook.focus() {
             if let Some(q) = self.notebook.follow_up(&g.question) {
                 return format!("{} My next question is “{q}”", g.describe());

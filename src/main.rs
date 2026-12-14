@@ -26,6 +26,9 @@ struct Options {
     /// Directory prepared by scripts/reader.sh for local extractive QA
     #[arg(long, global = true)]
     reader: Option<PathBuf>,
+    /// Read a local reference index when researching an unresolved question
+    #[arg(long, global = true)]
+    library: Option<PathBuf>,
     /// Directory prepared by scripts/vision.sh for learning visual categories
     #[arg(long, global = true)]
     vision: Option<PathBuf>,
@@ -261,7 +264,7 @@ impl Session {
             "view":visible.then(||self.brain.sight.current()).flatten(),
             "assessment":visible.then(|| self.brain.assessment()).flatten(),
             "focus_question":visible.then(|| self.brain.notebook.focus().map(|g| &g.question)).flatten(),
-            "resources":{"listener":self.brain.listener.is_some(),"reader":reader,"vision":self.brain.sight.encoder.is_some(),"web":web,"investigating":self.brain.notebook.pending()},
+            "resources":{"listener":self.brain.listener.is_some(),"reader":reader,"vision":self.brain.sight.encoder.is_some(),"web":web,"investigating":self.brain.notebook.pending(),"library":self.brain.notebook.library().map(|lib|lib.stats().entries)},
             "backend":self.cortex.name(),"plastic":self.brain.agency.plastic,
             "tone":self.brain.experience.tone(),"blend":self.brain.experience.blend(),"adapter_actions":brain::PLASTIC_ACTIONS
         })
@@ -638,6 +641,11 @@ fn main() -> Result<()> {
         brain.wiring = serde_json::from_reader(fs::File::open(path)?)?;
     }
     brain.wiring.validate()?;
+    if let Some(path) = opts.library {
+        brain.notebook.attach_library(Some(Arc::new(
+            Library::open(&path).context("opening --library index")?,
+        )));
+    }
     let parse: fn(&str) -> Result<Command> = if let Some(path) = opts.vision {
         brain.sight.encoder = Some(Arc::new(
             brain::vision::Encoder::load(&path)

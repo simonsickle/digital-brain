@@ -51,6 +51,8 @@ pub enum Basis {
     Review,
     Interpretation,
     Passage,
+    Archive,
+    Ambiguity,
     Observation,
     TwoPassages,
     Record,
@@ -96,6 +98,12 @@ impl Confidence {
         match f.verdict {
             Verdict::Missing => Self::unknown(),
             Verdict::Conflict => Self::conflicted(),
+            Verdict::Ambiguous => Self::new(ConfidenceLevel::Partial, None, 0.95, Basis::Ambiguity),
+            Verdict::Tentative => f
+                .citations
+                .first()
+                .and_then(|c| c.exact)
+                .map_or_else(Self::unknown, |p| Self::candidate(p, Basis::Archive)),
             Verdict::Related => {
                 // Related passages can justify a follow-up, never a guess
                 // about which words the reader declined to extract.
@@ -130,6 +138,7 @@ impl Confidence {
                     return Self::candidate((estimate + other - 1.).max(0.), Basis::TwoPassages);
                 }
                 let basis = match f.citations.first().map(|c| c.origin) {
+                    Some(crate::research::Origin::Dbpedia) => Basis::Archive,
                     Some(crate::research::Origin::Observation | crate::research::Origin::Gist) => {
                         Basis::Observation
                     }
@@ -265,6 +274,12 @@ impl Confidence {
             Basis::NoAnswer => "I have no answer to assess.",
             Basis::Lead => "I have a lead, but no supported answer yet.",
             Basis::Conflict => "The available answers disagree.",
+            Basis::Ambiguity => {
+                "Two subjects share a name. A choice between them would help more than another guess."
+            }
+            Basis::Archive => {
+                "I estimated the chance of matching a reference answer after searching and reading up to three historical abstracts. The archive may be incomplete or out of date."
+            }
             Basis::Inference => "I have a candidate answer without independent evidence.",
             Basis::Appearance => {
                 "I compared visual features with examples you labeled. The estimate depends on how well those examples cover this view."

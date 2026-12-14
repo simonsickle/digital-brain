@@ -1,5 +1,7 @@
 //! Collect local one-pass answers, train two scalar predictors, or evaluate
 //! both against a separate sample. No labels enter the model context.
+#[path = "popqa/answers.rs"]
+mod answers;
 #[path = "popqa/comparison.rs"]
 mod comparison;
 #[path = "common/logistic.rs"]
@@ -27,6 +29,21 @@ struct Args {
 
 #[derive(Subcommand)]
 enum Task {
+    /// Grade spans from up to three ranked abstracts. No source text is saved.
+    Read {
+        index: PathBuf,
+        reader: PathBuf,
+        tsv: PathBuf,
+        start: usize,
+        count: usize,
+    },
+    /// Fit exact span confidence after retrieval, using development data only.
+    TrainAnswers { development: PathBuf },
+    /// Test selection, confidence and abstention on held-out subjects.
+    TestAnswers {
+        development: PathBuf,
+        evaluation: PathBuf,
+    },
     /// Rank local references before looking at the answer aliases.
     Passages {
         index: PathBuf,
@@ -99,6 +116,32 @@ fn collect(cases: &[population::Case], start: usize, count: usize, profile: Prof
 }
 fn main() -> Result<()> {
     match Args::parse().task {
+        Task::Read {
+            index,
+            reader,
+            tsv,
+            start,
+            count,
+        } => {
+            let cases = population::population(&fs::read_to_string(tsv)?)?;
+            ensure!(
+                count > 0 && start.saturating_add(count) <= cases.len(),
+                "invalid reading sample"
+            );
+            answers::collect(&index, &reader, &cases, start, count)?;
+        }
+        Task::TrainAnswers { development } => {
+            let model = answers::fit(&answers::load(&development)?)?;
+            println!("{}", serde_json::to_string_pretty(&model[..])?);
+        }
+        Task::TestAnswers {
+            development,
+            evaluation,
+        } => {
+            let report =
+                answers::evaluate(&answers::load(&development)?, &answers::load(&evaluation)?)?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
+        }
         Task::Passages {
             index,
             tsv,

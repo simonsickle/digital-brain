@@ -173,6 +173,7 @@ impl<'a> Plan<'a> {
         notes.push(note.into());
         Finding {
             minute: req.minute,
+            collection: None,
             question: req.question.clone(),
             public_topic: req.public_topic().map(String::from),
             documents: docs.len(),
@@ -271,7 +272,7 @@ impl Chain {
                         Verdict::Supported => i == 1 && asserted(&step[0]),
                         Verdict::Conflict => i == 2,
                         Verdict::Related => i <= 1 && step.iter().all(|s| s.answer.is_none()),
-                        Verdict::Missing => false,
+                        Verdict::Tentative | Verdict::Ambiguous | Verdict::Missing => false,
                     },
                     "invalid two-step verdict"
                 );

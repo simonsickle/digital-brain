@@ -11,6 +11,7 @@ pub mod support;
 mod agenda;
 mod assess;
 mod chain;
+mod collection;
 pub use chain::Chain;
 mod notebook;
 mod observations;
@@ -38,6 +39,8 @@ pub enum Provider {
 #[serde(rename_all = "snake_case")]
 pub enum Origin {
     Reference,
+    Library,
+    Dbpedia,
     Observation,
     Gist,
     Wikipedia,
@@ -58,6 +61,7 @@ pub struct Request {
     minute: u64,
     permission: Option<Permission>,
     docs: Vec<Document>,
+    library: Option<std::sync::Arc<library::Library>>,
     revision: u64,
     background: Option<u64>,
 }
@@ -85,13 +89,17 @@ impl Request {
                 notes.push("Public lookup disabled. Use --web to enable approved topics.".into())
             }
         }
-        assess::find(self, &docs, model, notes)
+        collection::read(self, docs, model, notes)
     }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Verdict {
     Supported,
+    /// One plausible reading remains below the threshold for an answer.
+    Tentative,
+    /// Two subjects with the same name point to different answers.
+    Ambiguous,
     Related,
     Conflict,
     Missing,
@@ -118,6 +126,10 @@ pub struct Citation {
 pub struct Finding {
     pub minute: u64,
     pub question: String,
+    /// Content fingerprint of the particular library consulted. The
+    /// operating system path and the resource itself are never saved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub collection: Option<u64>,
     pub public_topic: Option<String>,
     pub documents: usize,
     pub verdict: Verdict,
@@ -185,10 +197,40 @@ impl Finding {
             );
         }
         ensure!(
-            self.verdict != Verdict::Supported
+            !matches!(self.verdict, Verdict::Supported | Verdict::Tentative)
                 || self.citations.first().is_some_and(|c| c.answer.is_some()),
             "missing extract"
         );
+        if matches!(self.verdict, Verdict::Tentative | Verdict::Ambiguous) {
+            ensure!(
+                self.collection.is_some()
+                    && self.chain.is_none()
+                    && self.citations.iter().all(|c| c.origin == Origin::Dbpedia
+                        && c.exact.is_some()
+                        && c.margin.is_some()
+                        && !c.indirect
+                        && !c.truncated
+                        && c.recheck.is_none()),
+                "invalid archive reading"
+            );
+            if self.verdict == Verdict::Tentative {
+                ensure!(
+                    self.citations.len() == 1
+                        && self.citations[0]
+                            .exact
+                            .is_some_and(|p| (library::answers::LEAD..library::answers::THRESHOLD)
+                                .contains(&p)),
+                    "invalid tentative reading"
+                );
+            } else {
+                ensure!(
+                    self.citations.len() == 2
+                        && self.citations.iter().all(|c| c.answer.is_none())
+                        && self.citations[0].url != self.citations[1].url,
+                    "missing alternatives"
+                );
+            }
+        }
         Ok(())
     }
     pub fn summary(&self) -> String {
@@ -205,6 +247,18 @@ impl Finding {
                 "{} [1] — {}",
                 first.answer.as_deref().unwrap_or(""),
                 first.title
+            ),
+            Verdict::Tentative => format!(
+                "My best lead is “{}” [1] from {}. I need another source to check it.",
+                first.answer.as_deref().unwrap_or(""),
+                first.title
+            ),
+            Verdict::Ambiguous => format!(
+                "Did you mean “{}” [1] or “{}” [2]? They lead to different answers.",
+                first.title,
+                self.citations
+                    .get(1)
+                    .map_or("another subject", |s| s.title.as_str())
             ),
             Verdict::Related => format!(
                 "I found related material, but I’m unsure it answers the question. [1] {} — “{}”",

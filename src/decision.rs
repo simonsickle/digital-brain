@@ -327,6 +327,9 @@ impl LimbicModel {
                                 * self.curiosity_gain
                                 * brain.notebook.active_gap().map_or(0., |g| g.priority())
                         }
+                        Reflect if let Some(g) = brain.notebook.library_gap() => {
+                            self.curiosity_gain * (0.84 + 0.24 * g.priority())
+                        }
                         Reflect if let Some(g) = brain.notebook.question_to_ask() => {
                             0.98 * self.curiosity_gain * g.priority()
                         }

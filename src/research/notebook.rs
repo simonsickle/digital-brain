@@ -1,8 +1,10 @@
 //! Remember evidence separately from questions, assessments and model output.
+use super::library::Library;
 use super::{Document, Finding, Origin, Provider, Request, Verdict, index::keywords};
 use crate::{Audit, Memory};
 use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 
 pub const SOURCES: usize = 32;
 pub const GOALS: usize = 8;
@@ -87,6 +89,8 @@ pub struct Notebook {
     pub(crate) goals: Vec<Goal>,
     pub(crate) findings: Vec<Finding>,
     #[serde(skip)]
+    pub(super) library: Option<Arc<Library>>,
+    #[serde(skip)]
     permits: Vec<Permission>,
     #[serde(skip)]
     revision: u64,
@@ -97,6 +101,16 @@ pub struct Notebook {
 }
 
 impl Notebook {
+    pub fn library(&self) -> Option<&Arc<Library>> {
+        self.library.as_ref()
+    }
+    /// A launch-time resource. Neither a checkpoint nor a reply can
+    /// request a filesystem path. Retire jobs from the previous mount.
+    pub fn attach_library(&mut self, collection: Option<Arc<Library>>) {
+        self.library = collection;
+        self.open = None;
+        self.revision = self.revision.wrapping_add(1);
+    }
     pub fn sources(&self) -> &[Document] {
         &self.sources
     }
@@ -271,6 +285,20 @@ impl Notebook {
                 None,
                 super::observations::solo(memory, g).then_some(""),
             )
+        } else if curious && let Some(g) = self.library_gap() {
+            // Only the question reaches this local check. It carries no
+            // grant, speaker history or previous model answer.
+            let question = g.question.clone();
+            let id = self.reserve(&question, true);
+            return Some(Request {
+                question,
+                minute,
+                permission: None,
+                docs: vec![],
+                library: self.library.clone(),
+                revision: self.revision,
+                background: Some(id),
+            });
         } else if curious {
             return self.recall(minute, memory);
         } else {
@@ -320,6 +348,7 @@ impl Notebook {
             question,
             minute,
             docs,
+            library: None,
             permission: None,
             revision: self.revision,
             background,
@@ -409,6 +438,25 @@ impl Notebook {
             .map(|i| self.permits.remove(i))
     }
     fn has_source(&self, question: &str) -> bool {
+        if let Some(index) = &self.library
+            && self
+                .findings
+                .iter()
+                .rev()
+                .find(|f| f.question.eq_ignore_ascii_case(question.trim()))
+                .is_some_and(|f| {
+                    f.collection == Some(index.stats().fingerprint)
+                        && matches!(
+                            f.verdict,
+                            Verdict::Supported
+                                | Verdict::Conflict
+                                | Verdict::Ambiguous
+                                | Verdict::Tentative
+                        )
+                })
+        {
+            return true;
+        }
         let terms = keywords(question);
         let matches = |text: &str| keywords(text).iter().any(|w| terms.contains(w));
         self.sources
@@ -419,7 +467,11 @@ impl Notebook {
                 .iter()
                 .rev()
                 .flat_map(|f| &f.citations)
-                .any(|c| c.url.is_some() && matches(&c.quote))
+                .any(|c| {
+                    matches!(c.origin, Origin::Wikipedia | Origin::EuropePmc)
+                        && c.url.is_some()
+                        && matches(&c.quote)
+                })
     }
     pub(crate) fn request(
         &mut self,
@@ -434,7 +486,10 @@ impl Notebook {
         let mut docs = self.sources.clone();
         for f in self.findings.iter().rev() {
             for c in &f.citations {
-                if c.url.is_some() && !docs.iter().any(|d| d.url == c.url) {
+                if matches!(c.origin, Origin::Wikipedia | Origin::EuropePmc)
+                    && c.url.is_some()
+                    && !docs.iter().any(|d| d.url == c.url)
+                {
                     docs.push(Document {
                         origin: c.origin,
                         title: c.title.clone(),
@@ -452,6 +507,7 @@ impl Notebook {
             minute,
             permission,
             docs,
+            library: self.library.clone(),
             revision: self.revision,
             background,
         }
@@ -476,7 +532,26 @@ impl Notebook {
             return;
         }
         self.cancel(f.background);
-        self.after_search(f);
+        // An unsuccessful independent lookup does not erase the initial
+        // uncertainty. It may still be worth asking for a new source.
+        let untouched = f.background.is_some()
+            && f.collection.is_some()
+            && f.verdict == Verdict::Missing
+            && self
+                .gaps
+                .iter()
+                .any(|g| g.question.eq_ignore_ascii_case(&f.question));
+        if !untouched {
+            self.after_search(f);
+        }
+        if let Some(signature) = f.collection
+            && let Some(g) = self
+                .gaps
+                .iter_mut()
+                .find(|g| g.question.eq_ignore_ascii_case(&f.question))
+        {
+            g.checked_library = Some(signature);
+        }
         if self.findings.len() >= RESULTS {
             self.findings.remove(0);
         }
@@ -504,6 +579,7 @@ impl Notebook {
             return None;
         }
         match f.verdict {
+            Verdict::Ambiguous | Verdict::Tentative => Some(f.summary()),
             Verdict::Missing => Some(format!(
                 "I could find no useful evidence for “{}”",
                 f.question
