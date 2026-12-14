@@ -66,6 +66,15 @@ Ask “What are you curious about?” to see which question, experiment or place
 
 Public search requires `--web` and an approved topic. Try `/wiki Rainbow | What causes a rainbow?` or `/papers sleep | What changes during sleep?`. Only the approved topic is sent to the search provider. See [search, citations, privacy and limits](docs/research/seeking.md).
 
+For larger collections, build a [searchable offline library](docs/research/library.md) from your own newline-delimited JSON. The index is separate from the brain's memories. The optional `scripts/library.sh` installer downloads a historical collection of English DBpedia abstracts once. Searches stay on your computer.
+
+```bash
+mkdir -p .local
+echo '{"title":"Observatory log","text":"The telescope was built in Marseille in 1924."}' |
+  target/release/brain index .local/observatory.idx
+target/release/brain find .local/observatory.idx "Where was the telescope built?" --limit 1
+```
+
 ## Remember who said it
 
 Try `target/release/brain run < scripts/personal.jsonl`. Jo and Kai use the same words for different dogs. After a simulated night the agent answers each person from their own statements. A third speaker gets an explicit gap. In a single conversation try the following.

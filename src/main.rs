@@ -2,6 +2,7 @@ use anyhow::{Context, Result, bail, ensure};
 use brain::{
     Brain, Command, Outcome,
     cortex::{Chat, Cortex, Reflex},
+    research::library::{Library, Source},
 };
 use clap::{Parser, Subcommand};
 use serde_json::{Value, json};
@@ -89,6 +90,23 @@ enum Mode {
     ScoreTone { data: PathBuf },
     /// Generate Qwen adapter bases in this directory
     Adapters { directory: PathBuf },
+    /// Build a new read-only reference index from articles on standard input
+    Index {
+        output: PathBuf,
+        /// Import BEIR DBpedia passages. For your own articles, omit this.
+        #[arg(long)]
+        dbpedia: bool,
+    },
+    /// Search a reference index locally and show the highest ranked articles
+    Find {
+        index: PathBuf,
+        query: String,
+        #[arg(long, default_value_t = 5)]
+        limit: usize,
+        /// Look up a name instead of ranking passages by word relevance
+        #[arg(long)]
+        title: bool,
+    },
     /// Autonomous cycles without user messages
     Live {
         #[arg(long, default_value_t = 12)]
@@ -730,6 +748,34 @@ fn main() -> Result<()> {
             println!("{}", evaluate(listener, &load_tsv(&data)?));
         }
         Mode::Adapters { directory } => adapter::write(&directory)?,
+        Mode::Index { output, dbpedia } => {
+            let source = if dbpedia {
+                Source::Dbpedia
+            } else {
+                Source::Local
+            };
+            let stats = Library::build(io::stdin().lock(), &output, source)?;
+            println!("{}", serde_json::to_string_pretty(&stats)?);
+        }
+        Mode::Find {
+            index,
+            query,
+            limit,
+            title,
+        } => {
+            let library = Library::open(&index)?;
+            if title {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&library.titles(&query, limit)?)?
+                );
+            } else {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&library.search(&query, limit)?)?
+                );
+            }
+        }
         Mode::Observe { file, label } => {
             ensure!(
                 label.is_none() || session.brain.sight.encoder.is_some(),

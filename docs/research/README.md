@@ -10,6 +10,8 @@ The research question is which changes let this agent use information more accur
 
 [A question that creates its own follow-up](two-questions.md) follows a partial answer across sleep and verifies two separate passages.
 
+[Searching a local reference library](library.md) measures ranked retrieval over 4.6 million articles with separate relevance judgments.
+
 [Following a reference](connections.md) measures when a mention in one source can help locate a second passage.
 
 [Exact operations](operations.md) demonstrates Unicode text tasks, Boolean evaluation, delimiter completion and navigation without inference.
