@@ -500,9 +500,13 @@ impl FeelingReport {
             );
         }
         let name = NAMES[dim];
-        let then = self.experienced.values()[dim];
-        let without = effect.without.values()[dim];
-        let now = self.current.values()[dim];
+        let reading = |feelings: Feelings| {
+            let v = feelings.values()[dim];
+            if v.abs() < 0.005 { 0. } else { v }
+        };
+        let then = reading(self.experienced);
+        let without = reading(effect.without);
+        let now = reading(self.current);
         let mut message = format!(
             "At minute {}, {} contributed {share:+.2} to my {name} across the comparisons. It was {then:.2} at that instant",
             self.minute,

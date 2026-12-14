@@ -192,6 +192,31 @@ fn read_only_inspection_never_creates_state_and_file_scripts_support_json() {
 }
 
 #[test]
+fn self_reports_are_brief_unless_structured_output_is_requested() {
+    let lab = Lab::new();
+    lab.ok("That was awkward.\n", &["repl"]);
+    let before = fs::read(lab.state()).unwrap();
+    let summary = lab.ok(
+        "/self feelings\nWhy did you feel that way?\n/know What is a sunspot?\n",
+        &["repl"],
+    );
+    assert_eq!(summary.lines().count(), 3);
+    assert_eq!(
+        summary
+            .to_lowercase()
+            .matches("my social pain is now")
+            .count(),
+        2
+    );
+    let full = lab.ok(
+        "{\"op\":\"self_report\",\"aspect\":\"feelings\"}\n",
+        &["repl"],
+    );
+    assert!(full.contains("\"contribution\"") && full.contains("\"neutral\""));
+    assert_eq!(fs::read(lab.state()).unwrap(), before);
+}
+
+#[test]
 fn replies_never_become_console_input_even_with_trust_enabled() {
     struct Mock;
     impl Cortex for Mock {

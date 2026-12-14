@@ -7,6 +7,8 @@ target/release/brain run < scripts/feelings.jsonl
 cargo test --locked --test appraisal
 ```
 
+In the lab, open **Self-awareness & research** after a stimulus and choose **Why that feeling?** Select a dimension to compare each input. The horizontal bars show direction and relative size within that dimension. Read the numbers to compare across dimensions.
+
 ## Reading one event
 
 A fresh brain hears “That was so awkward.” In the default configuration its simulated social pain reaches 1.00. With the social input removed from that same appraisal, it would have reached 0.00. The repair action and one minute of recovery have already brought it down to about 0.90 by the time you ask. These are normalized model values.

@@ -21,6 +21,8 @@ use std::{
 
 const HELP: &str = r#"Enter a message, a slash command, or a JSON command on one line.
   /think  /time MIN  /sense JSON  /reward N  /report  /status
+  /self [feelings|choice|confidence|learning|intent|curiosity|gaps]
+  /know QUESTION            estimate accuracy before answering
   :run N [MIN]              autonomous steps, one minute each by default
   :why [now]                last scores or current autonomous ranking
   :show [FIELD]             inspect e.g. body.energy or /agency/adapter
@@ -303,7 +305,18 @@ fn execute(
                 parse(line)?
             };
             if cmd.read_only() {
-                Ok(Experiment::step(cmd).run(&mut brain.clone(), cortex)?.text)
+                // Keep the machine-readable command available for inspecting all
+                // fields, without printing an entire snapshot for a chat question.
+                let out = brain.clone().execute(cmd, cortex)?;
+                if !line.starts_with('{')
+                    && let Some(report) = &out.self_report
+                {
+                    return Ok(report.description.replace(char::is_control, " "));
+                }
+                let mut text = String::new();
+                display::outcome(&mut text, brain, brain.body.minute, &out, false)?;
+                text.push_str(&display::status(brain));
+                Ok(text)
             } else {
                 journal.edit(|next| next.step(Experiment::step(cmd), cortex))
             }

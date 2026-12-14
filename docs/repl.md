@@ -40,6 +40,7 @@ Use plain text to talk, slash commands from [chat](../README.md#rust-interface) 
 | --- | --- |
 | `:help`, `:quit` | Show the quick reference or exit |
 | `/think`, `:run 8 15` | Think once or run eight autonomous steps spaced 15 simulated minutes apart |
+| `/self feelings`, `/self choice`, `/know QUESTION` | Get a short self-report. A JSON command such as `{"op":"self_report","aspect":"feelings"}` shows all the [comparison values](research/appraisal.md). |
 | `:show`, `:show chemistry.dopamine`, `:show /memory/working/0` | Inspect the brain, a dotted path or a JSON pointer |
 | `:signals`, `:links` | List current signal values and available targets, or inspect weights |
 | `:why`, `:why now` | Explain the recorded decision, or rank an autonomous action in the current state without advancing time |
