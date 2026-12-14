@@ -218,3 +218,24 @@ fn idle_stream_accepts_interrupts() {
     }
     assert!(found && child.wait().unwrap().success());
 }
+
+#[test]
+fn run_stops_without_panicking_when_its_reader_closes() {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_brain"))
+        .arg("run")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    // Close the only read handle before the program receives its input.
+    drop(child.stdout.take());
+    writeln!(child.stdin.take().unwrap(), "{}", json!({"op":"status"})).unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(out.stderr.is_empty());
+}

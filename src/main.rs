@@ -700,6 +700,7 @@ fn main() -> Result<()> {
         Mode::Stream { idle_ms } => stream::run(session, enabled, idle_ms)?,
         Mode::Bench { samples } => bench::run(session.brain, samples)?,
         Mode::Run => {
+            let mut output = io::stdout().lock();
             for line in io::stdin().lock().lines() {
                 let line = line?;
                 if line.trim().is_empty() {
@@ -709,7 +710,12 @@ fn main() -> Result<()> {
                     .map_err(anyhow::Error::from)
                     .and_then(|c| session.json(c))
                     .unwrap_or_else(|e| json!({"error":format!("{e:#}")}));
-                println!("{result}");
+                if let Err(error) = writeln!(output, "{result}") {
+                    if error.kind() == io::ErrorKind::BrokenPipe {
+                        break;
+                    }
+                    return Err(error.into());
+                }
             }
         }
         Mode::Serve { port } => server::serve(session, port, enabled)?,
