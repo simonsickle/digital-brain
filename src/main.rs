@@ -57,6 +57,8 @@ struct Options {
 }
 #[derive(Subcommand)]
 enum Mode {
+    /// Interactive experiments and bounded neural edits
+    Repl(brain::repl::Options),
     /// Line-oriented conversation
     Chat,
     /// Generate Qwen adapter bases in this directory
@@ -106,6 +108,7 @@ fn load(path: &Path) -> Result<Brain> {
     let b: Brain = serde_json::from_reader(file)?;
     ensure!(b.version == 1, "unsupported state version");
     b.reader.validate()?;
+    b.circuit.validate()?;
     b.science.validate()?;
     ensure!(
         b.body.minute < u64::MAX / 2
@@ -445,6 +448,14 @@ fn main() -> Result<()> {
         path: opts.state,
     };
     match opts.mode.unwrap_or(Mode::Chat) {
+        Mode::Repl(options) => {
+            brain::repl::run(options, session.brain, &*session.cortex, parse, load, |b| {
+                if let Some(path) = &session.path {
+                    save(b, path)?;
+                }
+                Ok(())
+            })?
+        }
         Mode::Adapters { directory } => adapter::write(&directory)?,
         Mode::Observe { file } => session.show(Command::Sense {
             stimulus: brain::sensors::read(&file)?,

@@ -257,6 +257,7 @@ impl Brain {
         let before = self.body.clone();
         let distress = self.affect.fear + self.affect.anger + self.affect.sadness;
         let old_works = self.experience.works.last().cloned();
+        self.circuit.select(action, decision.links.as_ref());
         self.remember_intention(action);
         let pre = self.predict_action(action);
         self.enact(action);
@@ -332,6 +333,8 @@ impl Brain {
         r.social = (before.loneliness - self.body.loneliness).max(0.);
         r.cost = (before.energy - self.body.energy).max(0.) * 8. + 0.02 * self.body.pain;
         self.learn(action, r);
+        self.circuit
+            .reinforce(action, self.agency.reward.dopamine_pulse);
         self.agency.last_outcome = outcome;
         self.agency.cycles += 1;
         self.last_action = Some(action);

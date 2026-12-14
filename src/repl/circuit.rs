@@ -1,0 +1,345 @@
+//! A sparse, signed projection from measured pre-action signals to the
+//! competition tier. No paths back to sensory evidence or the reflex gate.
+use crate::{Action, Brain};
+use anyhow::{Result, ensure};
+use serde::{Deserialize, Deserializer, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+
+pub const MAX_LINKS: usize = 64;
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "snake_case")]
+pub enum Signal {
+    Fear,
+    Anger,
+    Sadness,
+    Interest,
+    Surprise,
+    Affection,
+    Joy,
+    Disgust,
+    Energy,
+    Hunger,
+    Thirst,
+    Loneliness,
+    Pain,
+    SleepDrive,
+    Arousal,
+    Dopamine,
+    Oxytocin,
+    Cortisol,
+    Control,
+    GoalMatch,
+    Internal,
+    External,
+}
+
+type Signals = BTreeMap<Signal, f64>;
+
+impl Signal {
+    /// Both ranking and inspection use this normalization.
+    pub fn read(brain: &Brain, internal: bool) -> Signals {
+        use Signal::*;
+        let a = &brain.affect;
+        let b = &brain.body;
+        let c = &brain.chemistry;
+        [
+            (Fear, a.fear),
+            (Anger, a.anger),
+            (Sadness, a.sadness),
+            (Interest, a.interest),
+            (Surprise, a.surprise),
+            (Affection, a.affection),
+            (Joy, a.joy),
+            (Disgust, a.disgust),
+            (Energy, b.energy),
+            (Hunger, b.hunger),
+            (Thirst, b.thirst),
+            (Loneliness, b.loneliness),
+            (Pain, b.pain),
+            (SleepDrive, b.sleep_drive),
+            (Arousal, b.arousal),
+            (Dopamine, c.dopamine),
+            (Oxytocin, c.oxytocin),
+            (Cortisol, c.cortisol),
+            (Control, brain.control),
+            (GoalMatch, brain.attention.goal_match),
+            (Internal, f64::from(internal)),
+            (External, f64::from(!internal)),
+        ]
+        .into_iter()
+        .map(|(key, v)| (key, if v.is_finite() { crate::clamp(v) } else { 0. }))
+        .collect()
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Link {
+    pub from: Signal,
+    pub to: Action,
+    pub weight: f64,
+    /// Human edits are fixed unless explicitly made trainable.
+    #[serde(default)]
+    pub plastic: bool,
+}
+
+impl Link {
+    fn validate(&self) -> Result<()> {
+        ensure!(
+            self.to != Action::Orient,
+            "orient is reserved for interrupts"
+        );
+        ensure!(
+            (-1.0..=1.0).contains(&self.weight),
+            "link weight must be in [-1,1]"
+        );
+        Ok(())
+    }
+}
+
+/// The original inputs and weights used for this decision, even if later
+/// feedback changes the circuit. Absent for forced decisions and idle circuits.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Trace {
+    pub signals: Signals,
+    pub links: Vec<Link>,
+}
+
+impl Trace {
+    pub fn contribution(&self, link: &Link) -> f64 {
+        self.signals.get(&link.from).copied().unwrap_or_default() * link.weight
+    }
+
+    pub fn bias(&self, target: Action) -> f64 {
+        self.links
+            .iter()
+            .filter(|link| link.to == target)
+            .map(|link| self.contribution(link))
+            .fold(0., |sum, x| sum + x)
+            .clamp(-1., 1.)
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Eligibility {
+    action: Action,
+    signals: Signals,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Change {
+    pub from: Signal,
+    pub activation: f64,
+    /// A new edge has no previous weight.
+    pub before: Option<f64>,
+    pub after: f64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Update {
+    pub action: Action,
+    pub pulse: f64,
+    pub changes: Vec<Change>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct State {
+    links: Vec<Link>,
+    learning: bool,
+    updates: u64,
+    last: Option<Update>,
+    eligible: Option<Eligibility>,
+}
+
+/// Validated on deserialization, including library use outside the CLI. An
+/// empty circuit neither allocates a trace nor changes the original scores.
+#[derive(Clone, Debug, Default, Serialize)]
+#[serde(transparent)]
+pub struct Circuit(State);
+
+impl<'de> Deserialize<'de> for Circuit {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let circuit = Self(State::deserialize(d)?);
+        circuit.validate().map_err(serde::de::Error::custom)?;
+        Ok(circuit)
+    }
+}
+
+impl Circuit {
+    pub fn validate(&self) -> Result<()> {
+        let state = &self.0;
+        ensure!(state.links.len() <= MAX_LINKS, "too many links");
+        let mut keys = BTreeSet::new();
+        for link in &state.links {
+            link.validate()?;
+            ensure!(keys.insert((link.from, link.to)), "duplicate link");
+        }
+        if let Some(e) = &state.eligible {
+            ensure!(
+                state.learning
+                    && e.action != Action::Orient
+                    && e.signals.values().all(|x| (0.0..=1.0).contains(x)),
+                "invalid eligibility trace"
+            );
+        }
+        if let Some(u) = &state.last {
+            ensure!(
+                u.action != Action::Orient
+                    && (-0.4..=0.6).contains(&u.pulse)
+                    && (1..=MAX_LINKS).contains(&u.changes.len())
+                    && u.changes.iter().all(|change| {
+                        (0.0..=1.0).contains(&change.activation)
+                            && change.before.is_none_or(|x| (-1.0..=1.0).contains(&x))
+                            && (-1.0..=1.0).contains(&change.after)
+                    }),
+                "invalid circuit update"
+            );
+        }
+        Ok(())
+    }
+
+    pub fn links(&self) -> &[Link] {
+        &self.0.links
+    }
+
+    pub fn updates(&self) -> u64 {
+        self.0.updates
+    }
+
+    pub fn last_update(&self) -> Option<&Update> {
+        self.0.last.as_ref()
+    }
+
+    pub fn learning(&self) -> bool {
+        self.0.learning
+    }
+
+    pub fn set_learning(&mut self, enabled: bool) {
+        if self.0.learning != enabled {
+            self.0.eligible = None;
+            self.0.learning = enabled;
+        }
+    }
+
+    /// Insert or replace a projection. An explicit edit invalidates reward
+    /// credit for the previous topology.
+    pub fn link(&mut self, link: Link) -> Result<()> {
+        link.validate()?;
+        let edges = &mut self.0.links;
+        if let Some(existing) = edges
+            .iter_mut()
+            .find(|l| l.from == link.from && l.to == link.to)
+        {
+            *existing = link;
+        } else {
+            ensure!(edges.len() < MAX_LINKS, "circuit full ({MAX_LINKS} links)");
+            edges.push(link);
+        }
+        self.0.eligible = None;
+        Ok(())
+    }
+
+    pub fn unlink(&mut self, from: Signal, to: Action) -> Result<()> {
+        let edges = &mut self.0.links;
+        let index = edges
+            .iter()
+            .position(|l| l.from == from && l.to == to)
+            .ok_or_else(|| anyhow::anyhow!("no such link"))?;
+        edges.remove(index);
+        self.0.eligible = None;
+        Ok(())
+    }
+
+    pub fn evaluate(&self, brain: &Brain, internal: bool) -> Option<Trace> {
+        (self.0.learning || !self.0.links.is_empty()).then(|| Trace {
+            signals: Signal::read(brain, internal),
+            links: self.0.links.clone(),
+        })
+    }
+
+    pub(crate) fn select(&mut self, action: Action, trace: Option<&Trace>) {
+        self.0.eligible = trace
+            .filter(|_| self.0.learning && action != Action::Orient)
+            .map(|t| Eligibility {
+                action,
+                signals: t.signals.clone(),
+            });
+    }
+
+    /// One measured outcome or a single explicit preference. Keep the trace
+    /// until the next selection so a human can also reward an autonomous act.
+    pub(crate) fn reinforce(&mut self, action: Action, pulse: f64) {
+        let state = &mut self.0;
+        let Some(eligible) = &state.eligible else {
+            return;
+        };
+        if !state.learning
+            || eligible.action != action
+            || !(-0.4..=0.6).contains(&pulse)
+            || pulse.abs() < 0.01
+        {
+            return;
+        }
+        let signals = &eligible.signals;
+        let edges = &mut state.links;
+        // Grow at most one connection on a substantial surprise. Context
+        // flags are useful for interventions but never win growth by default.
+        let mut created = None;
+        if pulse.abs() >= 0.05
+            && edges.len() < MAX_LINKS
+            && let Some((&from, _)) = signals
+                .iter()
+                .filter(|(source, x)| {
+                    !matches!(source, Signal::Internal | Signal::External)
+                        && **x >= 0.15
+                        && !edges.iter().any(|l| l.to == action && l.from == **source)
+                })
+                .max_by(|a, b| a.1.total_cmp(b.1))
+        {
+            created = Some(from);
+            edges.push(Link {
+                from,
+                to: action,
+                weight: 0.,
+                plastic: true,
+            });
+        }
+        // Reward-modulated Hebbian update. Normalize total absolute movement
+        // to <= 0.2 * |pulse| per reward, independent of the number of links.
+        let activation = |l: &Link| {
+            if l.plastic && l.to == action {
+                signals.get(&l.from).copied().unwrap_or_default()
+            } else {
+                0.
+            }
+        };
+        let mass = edges.iter().map(activation).sum::<f64>().max(1.);
+        let mut changes = Vec::new();
+        for link in edges {
+            let x = activation(link);
+            let after = (link.weight + 0.2 * pulse * x / mass).clamp(-1., 1.);
+            if after != link.weight {
+                changes.push(Change {
+                    from: link.from,
+                    activation: x,
+                    before: (created != Some(link.from)).then_some(link.weight),
+                    after,
+                });
+                link.weight = after;
+            }
+        }
+        if !changes.is_empty() {
+            state.updates = state.updates.saturating_add(1);
+            state.last = Some(Update {
+                action,
+                pulse,
+                changes,
+            });
+        }
+    }
+}

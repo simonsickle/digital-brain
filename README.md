@@ -2,7 +2,7 @@
 
 A Rust 2024 cognitive simulator and local LLM harness. The agent can sense, remember, predict the consequences of its actions, sleep, create and make decisions without a prompt. Its body, reflexes, affect, learning and symbolic reasoning work offline. Two optional Qwen models handle conversation and harder questions.
 
-[Research and measurements](docs/research/README.md) · [Architecture](docs/design.md) · [Interactive lab](#start) · [Rust examples](examples)
+[Research and measurements](docs/research/README.md) · [Architecture](docs/design.md) · [Rust REPL](docs/repl.md) · [Interactive lab](#start) · [Rust examples](examples)
 
 The first-person reports describe a simulated internal state. This project measures behavior and information flow. It makes no claim of subjective suffering, biological fidelity, human-level intelligence or phenomenal consciousness. The body, social interactions and descendants are simulated.
 
@@ -47,6 +47,24 @@ With a model connected, **Live reactions** is on by default. The local policy co
 
 The browser measures a different path from a reflex. It includes HTTP, a forecast, layout and drawing. For latency-sensitive input use the newline-delimited stream interface.
 
+## Change a neural link
+
+Start `target/release/brain repl` or `bin/brain repl`. Enter these lines to test a change on the very same decision, discard it and let the brain grow connections from feedback.
+
+```text
+:run 1
+:begin
+:link internal reflect 0.9
+:replay
+:abort
+:learn on
+:run 3 15
+:why
+:links
+```
+
+See the [REPL guide](docs/repl.md) for checkpoints, reversible edits, scripts, the learning rule and how to run native Rust from a source build. Native cells are opt-in and run with your operating system permissions. The model can learn through measured outcomes. Its replies are never treated as executable commands.
+
 ## Rust interface
 
 From source run `cargo build --release --locked` and use `target/release/brain`. In the prebuilt bundle use `bin/brain`. The following examples assume the source build.
@@ -54,6 +72,7 @@ From source run `cargo build --release --locked` and use `target/release/brain`.
 ```bash
 B=target/release/brain
 $B demo
+$B repl
 $B --state trial.brain chat
 $B --plastic --state world.brain live --steps 100 --minutes 15
 $B observe picture.png

@@ -18,6 +18,7 @@ pub mod planning;
 pub mod probes;
 pub mod proof;
 pub mod reason;
+pub mod repl;
 pub mod research;
 pub mod semantics;
 pub mod sensors;
@@ -75,6 +76,8 @@ pub enum Action {
 pub struct Brain {
     pub version: u8,
     #[serde(default)]
+    pub circuit: repl::Circuit,
+    #[serde(default)]
     pub monitor: Monitor,
     #[serde(default)]
     pub embodiment: Embodiment,
@@ -113,6 +116,7 @@ impl Default for Brain {
     fn default() -> Self {
         let mut b = Self {
             version: 1,
+            circuit: Default::default(),
             monitor: Monitor::default(),
             embodiment: Embodiment::default(),
             motor: Default::default(),
@@ -469,6 +473,8 @@ impl Brain {
                         ..Default::default()
                     },
                 );
+                self.circuit
+                    .reinforce(action, self.agency.reward.dopamine_pulse);
             }
             Care { action } => {
                 ensure!(
@@ -683,6 +689,7 @@ impl Brain {
         let audit = Some(self.monitor.record(audit));
         self.monitor.answered_at = Some(self.body.minute);
         let Proposal { action, reply } = proposal;
+        self.circuit.select(action, decision.links.as_ref());
         self.remember_intention(action);
         if let Some(row) = self.perspective.impressions.last_mut()
             && row.minute == self.body.minute

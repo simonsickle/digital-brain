@@ -175,6 +175,8 @@ impl Wiring {
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Decision {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub links: Option<crate::repl::Trace>,
     pub gate: String,
     pub scores: Vec<(Action, f64)>,
     pub preferred: Action,
@@ -184,6 +186,7 @@ impl Decision {
     fn force(action: Action, reason: &str) -> Self {
         Self {
             gate: reason.to_owned(),
+            links: None,
             scores: vec![],
             preferred: action,
             allowed: vec![action],
@@ -288,6 +291,7 @@ impl LimbicModel {
             (Rest, 0.8 * b.sleep_drive),
         ];
         let needs = crate::Embodiment::needs(brain);
+        let links = brain.circuit.evaluate(brain, internal);
         let mut ranked = scores.map(|(k, v)| {
             (
                 k,
@@ -320,7 +324,8 @@ impl LimbicModel {
                         0.
                     }
                     + self.habit_gain * brain.learning.habits.get(&k).copied().unwrap_or_default()
-                    + self.bias.get(&k).copied().unwrap_or_default(),
+                    + self.bias.get(&k).copied().unwrap_or_default()
+                    + links.as_ref().map_or(0., |trace| trace.bias(k)),
             )
         });
         ranked.sort_by(|a, b| b.1.total_cmp(&a.1));
@@ -336,6 +341,7 @@ impl LimbicModel {
             .collect();
         Decision {
             gate: "competition".into(),
+            links,
             scores: ranked.to_vec(),
             preferred: best.0,
             allowed,
