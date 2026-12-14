@@ -46,6 +46,7 @@ pub enum Basis {
     Conflict,
     Inference,
     TokenModel,
+    Appearance,
     Agreement,
     Review,
     Interpretation,
@@ -79,13 +80,13 @@ impl Confidence {
             model: None,
         }
     }
-    fn candidate(score: f64, basis: Basis) -> Self {
+    pub(crate) fn candidate(score: f64, basis: Basis) -> Self {
         let level = ConfidenceLevel::for_score(score);
         // Normalized Bernoulli variance. A plausible, unresolved candidate
         // offers more scope for a useful check than an almost settled one.
         Self::new(level, Some(score), 4. * score * (1. - score), basis)
     }
-    fn unknown() -> Self {
+    pub(crate) fn unknown() -> Self {
         Self::new(ConfidenceLevel::Unknown, None, 0.14, Basis::NoAnswer)
     }
     fn conflicted() -> Self {
@@ -265,6 +266,9 @@ impl Confidence {
             Basis::Lead => "I have a lead, but no supported answer yet.",
             Basis::Conflict => "The available answers disagree.",
             Basis::Inference => "I have a candidate answer without independent evidence.",
+            Basis::Appearance => {
+                "I compared visual features with examples you labeled. The estimate depends on how well those examples cover this view."
+            }
             Basis::TokenModel => {
                 "I estimate the chance of matching a factual answer from how predictable my words were on similar questions. I have no independent check."
             }

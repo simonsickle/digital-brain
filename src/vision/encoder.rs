@@ -360,7 +360,12 @@ impl Encoder {
         for a in &mut y {
             *a /= norm;
         }
-        Ok(Embedding(y))
+        // A duplicate check on the normalized crop. This is independent
+        // of model arithmetic, file names, EXIF and the original codec.
+        let crop = pixels.as_raw().iter().fold(0xcbf29ce484222325u64, |h, &b| {
+            (h ^ u64::from(b)).wrapping_mul(0x100000001b3)
+        });
+        Ok(Embedding { values: y, crop })
     }
 }
 

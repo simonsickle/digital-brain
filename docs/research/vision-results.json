@@ -1,0 +1,179 @@
+{
+  "all": {
+    "brier": 0.1780690668244562,
+    "coarse_correct": 2767,
+    "correct": 4051,
+    "mean_prediction": 0.4017811714976277,
+    "n": 9984,
+    "strong": 635,
+    "strong_correct": 581
+  },
+  "confidence": [
+    {
+      "min": 0.0,
+      "stats": {
+        "brier": 0.13988316092126443,
+        "coarse_correct": 423,
+        "correct": 751,
+        "mean_prediction": 0.16523411047000863,
+        "n": 4337,
+        "strong": 0,
+        "strong_correct": 0
+      }
+    },
+    {
+      "min": 0.3,
+      "stats": {
+        "brier": 0.23955814114613383,
+        "coarse_correct": 1031,
+        "correct": 1646,
+        "mean_prediction": 0.4609950533487237,
+        "n": 3575,
+        "strong": 0,
+        "strong_correct": 0
+      }
+    },
+    {
+      "min": 0.65,
+      "stats": {
+        "brier": 0.18482323572088782,
+        "coarse_correct": 832,
+        "correct": 1073,
+        "mean_prediction": 0.7468845128683967,
+        "n": 1437,
+        "strong": 0,
+        "strong_correct": 0
+      }
+    },
+    {
+      "min": 0.85,
+      "stats": {
+        "brier": 0.07741251957717855,
+        "coarse_correct": 481,
+        "correct": 581,
+        "mean_prediction": 0.9030433360792209,
+        "n": 635,
+        "strong": 635,
+        "strong_correct": 581
+      }
+    }
+  ],
+  "familiar": {
+    "brier": 0.22866577974831892,
+    "coarse_correct": 2767,
+    "correct": 4051,
+    "mean_prediction": 0.5096524406672255,
+    "n": 4992,
+    "strong": 586,
+    "strong_correct": 581
+  },
+  "familiar_by_categories": [
+    {
+      "categories": 1,
+      "stats": {
+        "brier": 0.16475557097193394,
+        "coarse_correct": 1248,
+        "correct": 1248,
+        "mean_prediction": 0.6564321942496004,
+        "n": 1248,
+        "strong": 251,
+        "strong_correct": 251
+      }
+    },
+    {
+      "categories": 2,
+      "stats": {
+        "brier": 0.2114054496038542,
+        "coarse_correct": 782,
+        "correct": 1108,
+        "mean_prediction": 0.5690831550904041,
+        "n": 1248,
+        "strong": 238,
+        "strong_correct": 237
+      }
+    },
+    {
+      "categories": 4,
+      "stats": {
+        "brier": 0.2621243289910688,
+        "coarse_correct": 464,
+        "correct": 943,
+        "mean_prediction": 0.45319334940482975,
+        "n": 1248,
+        "strong": 77,
+        "strong_correct": 75
+      }
+    },
+    {
+      "categories": 8,
+      "stats": {
+        "brier": 0.2763777694264186,
+        "coarse_correct": 273,
+        "correct": 752,
+        "mean_prediction": 0.3599010639240703,
+        "n": 1248,
+        "strong": 20,
+        "strong_correct": 18
+      }
+    }
+  ],
+  "familiar_by_shots": [
+    {
+      "shots": 1,
+      "stats": {
+        "brier": 0.27461428969603663,
+        "coarse_correct": 633,
+        "correct": 897,
+        "mean_prediction": 0.4173808475296379,
+        "n": 1248,
+        "strong": 108,
+        "strong_correct": 105
+      }
+    },
+    {
+      "shots": 2,
+      "stats": {
+        "brier": 0.21914826437039933,
+        "coarse_correct": 687,
+        "correct": 994,
+        "mean_prediction": 0.5224573600400192,
+        "n": 1248,
+        "strong": 162,
+        "strong_correct": 160
+      }
+    },
+    {
+      "shots": 5,
+      "stats": {
+        "brier": 0.20668184961757605,
+        "coarse_correct": 706,
+        "correct": 1069,
+        "mean_prediction": 0.5557972466040803,
+        "n": 1248,
+        "strong": 170,
+        "strong_correct": 170
+      }
+    },
+    {
+      "shots": 10,
+      "stats": {
+        "brier": 0.21421871530926354,
+        "coarse_correct": 741,
+        "correct": 1091,
+        "mean_prediction": 0.5429743084951684,
+        "n": 1248,
+        "strong": 146,
+        "strong_correct": 146
+      }
+    }
+  ],
+  "unfamiliar": {
+    "brier": 0.1274723539005948,
+    "coarse_correct": 0,
+    "correct": 0,
+    "mean_prediction": 0.29390990232802694,
+    "n": 4992,
+    "strong": 49,
+    "strong_correct": 0
+  }
+}

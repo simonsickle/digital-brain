@@ -1,0 +1,190 @@
+{
+  "development": {
+    "all": {
+      "brier": 0.17466438461444073,
+      "coarse_correct": 2178,
+      "correct": 3256,
+      "mean_prediction": 0.4069989796432328,
+      "n": 8000,
+      "strong": 522,
+      "strong_correct": 475
+    },
+    "confidence": [
+      {
+        "min": 0.0,
+        "stats": {
+          "brier": 0.13736456305900308,
+          "coarse_correct": 332,
+          "correct": 574,
+          "mean_prediction": 0.16715014027074096,
+          "n": 3362,
+          "strong": 0,
+          "strong_correct": 0
+        }
+      },
+      {
+        "min": 0.3,
+        "stats": {
+          "brier": 0.2341542706747624,
+          "coarse_correct": 791,
+          "correct": 1287,
+          "mean_prediction": 0.45434444794100576,
+          "n": 2911,
+          "strong": 0,
+          "strong_correct": 0
+        }
+      },
+      {
+        "min": 0.65,
+        "stats": {
+          "brier": 0.17527837207650906,
+          "coarse_correct": 647,
+          "correct": 920,
+          "mean_prediction": 0.7475528128065111,
+          "n": 1205,
+          "strong": 0,
+          "strong_correct": 0
+        }
+      },
+      {
+        "min": 0.85,
+        "stats": {
+          "brier": 0.08172776939604603,
+          "coarse_correct": 408,
+          "correct": 475,
+          "mean_prediction": 0.9016000731178128,
+          "n": 522,
+          "strong": 522,
+          "strong_correct": 475
+        }
+      }
+    ],
+    "familiar": {
+      "brier": 0.2229237192346559,
+      "coarse_correct": 2178,
+      "correct": 3256,
+      "mean_prediction": 0.5191035889134437,
+      "n": 4000,
+      "strong": 480,
+      "strong_correct": 475
+    },
+    "familiar_by_categories": [
+      {
+        "categories": 1,
+        "stats": {
+          "brier": 0.160893616619441,
+          "coarse_correct": 1000,
+          "correct": 1000,
+          "mean_prediction": 0.6615169365397396,
+          "n": 1000,
+          "strong": 223,
+          "strong_correct": 223
+        }
+      },
+      {
+        "categories": 2,
+        "stats": {
+          "brier": 0.20588593867290378,
+          "coarse_correct": 599,
+          "correct": 879,
+          "mean_prediction": 0.5802305467941943,
+          "n": 1000,
+          "strong": 185,
+          "strong_correct": 183
+        }
+      },
+      {
+        "categories": 4,
+        "stats": {
+          "brier": 0.25632964346119697,
+          "coarse_correct": 368,
+          "correct": 765,
+          "mean_prediction": 0.4687238041410071,
+          "n": 1000,
+          "strong": 61,
+          "strong_correct": 59
+        }
+      },
+      {
+        "categories": 8,
+        "stats": {
+          "brier": 0.2685856781850836,
+          "coarse_correct": 211,
+          "correct": 612,
+          "mean_prediction": 0.3659430681788376,
+          "n": 1000,
+          "strong": 11,
+          "strong_correct": 10
+        }
+      }
+    ],
+    "familiar_by_shots": [
+      {
+        "shots": 1,
+        "stats": {
+          "brier": 0.27448429322718626,
+          "coarse_correct": 498,
+          "correct": 726,
+          "mean_prediction": 0.42586939551073005,
+          "n": 1000,
+          "strong": 70,
+          "strong_correct": 66
+        }
+      },
+      {
+        "shots": 2,
+        "stats": {
+          "brier": 0.22263317556607193,
+          "coarse_correct": 535,
+          "correct": 795,
+          "mean_prediction": 0.5154141140060378,
+          "n": 1000,
+          "strong": 123,
+          "strong_correct": 122
+        }
+      },
+      {
+        "shots": 5,
+        "stats": {
+          "brier": 0.19006647181324748,
+          "coarse_correct": 568,
+          "correct": 850,
+          "mean_prediction": 0.575737397937012,
+          "n": 1000,
+          "strong": 162,
+          "strong_correct": 162
+        }
+      },
+      {
+        "shots": 10,
+        "stats": {
+          "brier": 0.20451093633211984,
+          "coarse_correct": 577,
+          "correct": 885,
+          "mean_prediction": 0.5593934481999987,
+          "n": 1000,
+          "strong": 125,
+          "strong_correct": 125
+        }
+      }
+    ],
+    "unfamiliar": {
+      "brier": 0.12640504999422691,
+      "coarse_correct": 0,
+      "correct": 0,
+      "mean_prediction": 0.29489437037301697,
+      "n": 4000,
+      "strong": 42,
+      "strong_correct": 0
+    }
+  },
+  "weights": [
+    -6.145879433466735,
+    2.5301987153508536,
+    1.2153196903301142,
+    -0.6524416881283583,
+    -0.7025449749362364,
+    -0.841590119787466,
+    0.18570641191076548
+  ]
+}
