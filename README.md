@@ -228,6 +228,16 @@ Notes: @Iris is #rested. #alert talek #rested. Is Iris alert?
 
 In a fresh brain the initial reading leaves the question unresolved. After teaching and resubmitting, the answer is yes. A lesson changes a bounded set of word weights across problems. A grade or reward never trains this reader. Already accepted premises remain stable. To reuse unmarked symbols, set a saved vocabulary with `/vocab {"names":["Iris"],"properties":["alert","rested"]}`. Inline symbols replace the vocabulary for that turn only. See [the JSON commands](scripts/notes.jsonl) and [paraphrase experiments](docs/research/README.md#interpreting-paraphrased-rules).
 
+## Read a causal question
+
+Type a graph, evidence and a question on a single line.
+
+```text
+Causal: X -> M. M -> Y. | For those who are not X, the probability of Y is 20%. For those who are X, the probability of Y is 60%. | Does X positively affect Y through M?
+```
+
+The implied increase through M is 40 percentage points. The reader can also return an interval when a group is underspecified. For a read-only answer replace `Causal:` with `/why-cause`. See the [question forms and assumptions](docs/research/causal-reading.md) and [example cases](scripts/causal-text.jsonl).
+
 ## Causal discovery
 
 In the lab open **Discover what controls the light**, choose the hidden switch, then **Start study**. The learner gets a list of possible explanations and a fixed menu of virtual tests. Each time it chooses to explore, it selects the test with the largest expected reduction in uncertainty. Only a reading changes its beliefs. Try **Observation or intervention?** to see why observing a weather signal and forcing it can give different predictions.

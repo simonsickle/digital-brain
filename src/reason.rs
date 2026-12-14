@@ -20,6 +20,13 @@ impl Router {
         }
         if c.input
             .trim_start()
+            .get(..7)
+            .is_some_and(|v| v.eq_ignore_ascii_case("causal:"))
+        {
+            return Some(crate::causal::reading::route(c));
+        }
+        if c.input
+            .trim_start()
             .get(..12)
             .is_some_and(|s| s.eq_ignore_ascii_case("plan puzzle:"))
         {
@@ -86,6 +93,7 @@ impl Cortex for Router {
     fn source(&self, c: &Context) -> &str {
         if let Some(answer) = Self::formal(c) {
             match answer.audit.route.as_str() {
+                "causal_text" => "causal_text",
                 "schedule" => "schedule",
                 "order" => "order",
                 "ranking" => "ranking",

@@ -125,3 +125,16 @@ Frozen inputs before the validation run (SHA-256)
 * `src/choice.rs` — `c5a30061bce3794d5959e5c25dee2a671f0d3cb5f62713dccfc3d6eecaa94654`
 * `examples/choices.rs` — `f9af94a1d98ed0f03af6f7794f90b11d1e7eb215e4cee7463df7081516e5ea64`
 * Baseline release binary — `aadbdfb3d1522b629f18954326007ee6beb3ca2de4210ba174198d421d5445f4`
+
+## Causal reasoning and experimentation
+
+Use [Jin et al., CLadder](https://arxiv.org/abs/2312.04350) release v1, ZIP SHA-256 `9fdae052b1ebe4ee6a19fdfb3e1eb88a381c7345df394cea524bcce97e2349b3`. Use the `cladder-v1-q-balanced.json` split and associated backgrounds. Focus on the synthetic nonsense stories, which remove ordinary real-world word associations. Develop on nonsense0, nonsense1 and nonsense2 only. Reserve all seven remaining nonsense worlds for a single final run. Split by story before reading questions, answers or model contents. The ten query types and sizes from the public metadata were available before this split. Freeze the reasoning procedure and scorer before scoring reserved questions. Do not select by success.
+
+Use separate experiments for numerical model access and understanding English when both are possible. An agent with the structural graph and conditional probability tables knows more than a reader of the riddle. Never compare a score using oracle structure to a text-only score without specifying that difference. No answer, proof, verbal rationale, previously computed probability, query ID or story ID belongs in the solver input. Keep keys only in the scorer. Include all failed or ambiguous cases in the denominator. Report per-query-type coverage and accuracy. Check the direction of interventions by comparing with ordinary conditioning on the same model where appropriate. Verify that changing symbol names leaves conclusions unchanged. Related queries sharing a world are dependent.
+
+
+The restricted reader may use only the causal background, visible information and question. The full-model condition adds only the parent lists, binary tables and their variable-name mapping. Explicit observations constrain the factual world. A comparison of two interventions supplies no extra observation. The reading grammar interprets causal conjunctions as complete truth functions. When two back-door sets work and one is strictly smaller, prefer the smaller set and say that both are sufficient. Hidden variables needed for an adjustment must be disclosed.
+
+Count every input, including parse errors, as an opportunity. Count an unresolved interval as undetermined. A positive or negative contrast inside a valid one-sided bound can support a decision. Use the same rules on all worlds. Rounding warnings do not remove a response from the score. Reverse the lexical ordering of the variable names on a second pass and count changes in interpretation basis, polarity or numerical endpoints beyond 1e-9.
+
+The SHA-256 of `examples/causal_read.rs` is `2f06588df97ddf3fcac5d7237486d134e67eb7e82af702a3d060ca2ec374d385`. The output of `LC_ALL=C sha256sum src/causal/reading/*.rs src/causal/graph.rs src/causal/mod.rs | sha256sum` in the development environment is `30c4c2fc1663948e2c1b26a2243e38bf7e9e020483afd52c76fa4883ee5ffd52`. The development split contains 1,107 questions. All source versions are frozen before the test split is evaluated.

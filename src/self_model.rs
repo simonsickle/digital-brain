@@ -45,6 +45,8 @@ impl Domain {
             .count();
         if crate::choice::recognized(question) {
             Selection
+        } else if lower.starts_with("causal:") {
+            Reasoning
         } else if has(&[
             "poem", "compose", "invent", "imagine", "create", "draw", "write",
         ]) {

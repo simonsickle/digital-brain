@@ -232,6 +232,9 @@ impl Session {
         if let Some(result) = out.causal {
             println!("  {}", serde_json::to_string_pretty(&result)?);
         }
+        if let Some(result) = out.causal_text {
+            println!("  {}", result.response());
+        }
         if let Some(result) = out.reading {
             println!("  {}", serde_json::to_string_pretty(&result)?);
         }
@@ -437,6 +440,10 @@ fn parse(line: &str) -> Result<Command> {
             mask: if arg.is_empty() { 0.20 } else { arg.parse()? },
             seed: 0,
         },
+        "/why-cause" => Command::CausalText {
+            story: Box::new(brain::causal::reading::Narrative::from_text(arg)?),
+            model: None,
+        },
         "/causal" => Command::Causal {
             case: serde_json::from_str(arg)?,
         },
@@ -610,7 +617,7 @@ fn main() -> Result<()> {
         }
         Mode::Chat => {
             println!(
-                "Cortex: {} · /time MIN · /light 0..1|auto · /goal TEXT · /grade correct|wrong · /reward -1..1 · /care eat|drink|soothe|rest · /sense JSON · /scene JSON · /attend CHANNEL|auto · /imagine TEXT · /plan JSON · /prove JSON · /vocab JSON · /teach JSON · /causal JSON · /study JSON · /result JSON · /end-study · /probe MASK · /source TEXT · /reach TARGET [JSON] · /predict TARGET · /contact JSON · /report · /self [choice|learning|confidence|gaps|intent|curiosity] · /know QUESTION · /pick QUESTION | OPTION | OPTION · /read TITLE | TEXT · /research QUESTION · /pursue QUESTION · /dismiss QUESTION · /wiki TOPIC | QUESTION · /papers TOPIC | QUESTION · /think · /rollback · /status · /inspect · /quit",
+                "Cortex: {} · /time MIN · /light 0..1|auto · /goal TEXT · /grade correct|wrong · /reward -1..1 · /care eat|drink|soothe|rest · /sense JSON · /scene JSON · /attend CHANNEL|auto · /imagine TEXT · /plan JSON · /prove JSON · /vocab JSON · /teach JSON · /causal JSON · /why-cause GRAPH | RATES | QUESTION · /study JSON · /result JSON · /end-study · /probe MASK · /source TEXT · /reach TARGET [JSON] · /predict TARGET · /contact JSON · /report · /self [choice|learning|confidence|gaps|intent|curiosity] · /know QUESTION · /pick QUESTION | OPTION | OPTION · /read TITLE | TEXT · /research QUESTION · /pursue QUESTION · /dismiss QUESTION · /wiki TOPIC | QUESTION · /papers TOPIC | QUESTION · /think · /rollback · /status · /inspect · /quit",
                 session.cortex.name()
             );
             session.show(Command::Status)?;

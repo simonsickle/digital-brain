@@ -133,7 +133,7 @@ impl Monitor {
             || audit.calls > 0
             || matches!(
                 audit.route.as_str(),
-                "rules" | "notes" | "research" | "personal"
+                "rules" | "notes" | "research" | "personal" | "causal_text"
             );
         if !deferred {
             audit.checks.push(

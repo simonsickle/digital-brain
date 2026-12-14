@@ -4,6 +4,7 @@
 //! is an explicit model assumption, not identifiable from the tables alone.
 pub mod experiment;
 mod graph;
+pub mod reading;
 use anyhow::{Result, ensure};
 pub use graph::Graph;
 use graph::{Set, bit};

@@ -250,6 +250,11 @@ pub enum Command {
     Causal {
         case: Box<causal::Case>,
     },
+    CausalText {
+        story: Box<causal::reading::Narrative>,
+        #[serde(default)]
+        model: Option<Box<causal::Model>>,
+    },
     Study {
         design: Box<causal::experiment::Design>,
         #[serde(default)]
@@ -305,6 +310,7 @@ impl Command {
                 | Self::Status
                 | Self::Prove { .. }
                 | Self::Causal { .. }
+                | Self::CausalText { .. }
                 | Self::Plan { .. }
         ) || matches!(self,Self::Say{text} if Aspect::detect(text).is_some() || Self::asks_for_report(text) || Self::source_question(text).is_some())
     }
@@ -354,6 +360,7 @@ pub struct Outcome {
     pub plan: Option<planning::Plan>,
     pub proof: Option<proof::Report>,
     pub causal: Option<causal::Analysis>,
+    pub causal_text: Option<causal::reading::Finding>,
     pub reading: Option<causal::experiment::Reading>,
     pub probe: Option<Vec<probes::Arm>>,
     pub transitions: Vec<Transition>,
@@ -460,6 +467,14 @@ impl Brain {
             Causal { case } => {
                 ensure!(self.body.stage == Stage::Awake, "asleep");
                 out.causal = Some(case.run()?);
+            }
+            CausalText { story, model } => {
+                ensure!(self.body.stage == Stage::Awake, "asleep");
+                out.causal_text = Some(if let Some(m) = model {
+                    story.with_model(&m)?
+                } else {
+                    story.solve()?
+                });
             }
             Study {
                 design,
