@@ -858,21 +858,30 @@ impl Brain {
         } else {
             None
         };
-        if decision.preferred != Action::Orient
-            && personal.is_none()
-            && (requested.is_some() || self.notebook.should_check(&s.text, forecast.domain))
-        {
-            let grant = requested
-                .flatten()
-                .or_else(|| self.notebook.take_grant(&s.text));
-            context.search = Some(Box::new(self.notebook.request(
-                &s.text,
-                self.body.minute,
-                &self.memory,
-                Some(&s.speaker),
-                grant,
-                None,
-            )));
+        if decision.preferred != Action::Orient && personal.is_none() {
+            let search =
+                if requested.is_some() || self.notebook.should_check(&s.text, forecast.domain) {
+                    let grant = requested
+                        .flatten()
+                        .or_else(|| self.notebook.take_grant(&s.text));
+                    Some(self.notebook.request(
+                        &s.text,
+                        self.body.minute,
+                        &self.memory,
+                        Some(&s.speaker),
+                        grant,
+                        None,
+                    ))
+                } else {
+                    self.notebook.revisit_observations(
+                        &s.text,
+                        forecast.domain,
+                        self.body.minute,
+                        &self.memory,
+                        &s.speaker,
+                    )
+                };
+            context.search = search.map(Box::new);
         }
         let (proposal, source, warning, audit) = if let Some(answer) = personal
             .or_else(|| self.investigate(&context))

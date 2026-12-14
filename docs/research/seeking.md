@@ -45,6 +45,16 @@ cargo test --locked --release --test extraction a_tentative_guess -- --ignored
 
 The test tries both orders. With the statement first, the agent guesses Rome, sleeps, reloads and checks its own memory. A negative grade applies to the guess. The confidence report still describes the later reading that supported Marseille. With the guess first, the agent requests evidence. The statement in reply becomes the new foreground turn, so the previous guess can no longer be graded. Dismissing or accepting a question also retires a spontaneous check still in progress. A late worker cannot silently restore the dismissed question.
 
+## Asking the same question again
+
+Run `target/release/brain --reader .local/reader run < scripts/revisit.jsonl`. First the reader finds an answer to an explicit search. Repeating the question in chat prompts a fresh reading of the remembered statement, including after sleep. A user can also repeat the question as soon as they have supplied a requested observation.
+
+The latest research history can remind the reader where to look. For an automatic repeat, an earlier supported or conflicting reading must point to a complete observation still available to this speaker. Both the observation time and the quotation must match. The reader checks all matching statements again. It has no permission to search publicly from a memory cue, and a rejected answer cannot restart this lookup on its own. A different speaker, an evicted statement or a truncated gist breaks the link. Explicit searches and library sources retain their usual priority.
+
+If one location passes the reading threshold, a borderline passage can still warn of a possible conflict. For example, two records say “The telescope was built in Marseille in 1924” and “The telescope was built in London in 1924”. The estimated span accuracies are about 80% and 76%. Reporting Marseille alone would ignore what changed. For a specific question about a person, place, date or quantity, the [comparison](../../src/research/assess.rs) requires a unique accepted span, the same surrounding words, two shared question terms, and a different value of one to eight words. A weaker reading must reach the review threshold of 55%. Truncated passages and indirect references cannot supply this warning. The result is a request to resolve a discrepancy. The borderline text stays a quotation with no accepted answer.
+
+This is a conservative text comparison. A spelling variant can cause a warning. Paraphrases, differing units or more complex contradictions can escape it. A disagreement never determines which record is true.
+
 ## Following a name into another source
 
 If a passage mentions the title of another document, the two can appear together in the reading list. Run `target/release/brain run < scripts/connections.jsonl` for an example. The reference is shown with an exact quotation. A title alone cannot confirm a claim. See [following a reference](connections.md) for assumptions, tests and evaluation.

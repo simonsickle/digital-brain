@@ -1,0 +1,5 @@
+{"op":"say","text":"The telescope was built in Marseille in 1924."}
+{"op":"research","question":"Where was the telescope built?"}
+{"op":"say","text":"Where was the telescope built?"}
+{"op":"advance","minutes":1500}
+{"op":"say","text":"Where was the telescope built?"}

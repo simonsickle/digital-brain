@@ -2,6 +2,101 @@ use brain::research::reader::Extractor;
 
 #[test]
 #[ignore = "run scripts/reader.sh first and test in release mode"]
+fn a_repeat_rereads_accessible_evidence_and_notices_a_changed_answer() {
+    use brain::{
+        Brain, Command, ConfidenceLevel, Stimulus,
+        confidence::Basis,
+        research::{Origin, Verdict},
+    };
+    let model = equipped();
+    let q = "Where was the telescope built?";
+    let say = |s: &str| Command::Say { text: s.into() };
+    let mut b = Brain::default();
+    for (i, line) in include_str!("../scripts/revisit.jsonl").lines().enumerate() {
+        let result = b
+            .execute(serde_json::from_str(line).unwrap(), &model)
+            .unwrap();
+        if matches!(i, 1 | 2 | 4) {
+            let t = result.turn.unwrap();
+            assert_eq!(t.source, "research");
+            let f = t.audit.unwrap().finding.unwrap();
+            assert_eq!(f.verdict, Verdict::Supported);
+            assert_eq!(
+                f.citations[0].origin,
+                if i == 4 {
+                    Origin::Gist
+                } else {
+                    Origin::Observation
+                }
+            );
+            assert_eq!(f.citations[0].answer.as_deref(), Some("Marseille"));
+            assert_eq!(b.assessment().unwrap().basis, Basis::Observation);
+        }
+    }
+    b.notebook.validate().unwrap();
+    let mut forgotten = b.clone();
+    forgotten
+        .memory
+        .long_term
+        .retain(|t| !t.gist.contains("Marseille"));
+    assert_ne!(
+        forgotten
+            .execute(say(q), &model)
+            .unwrap()
+            .turn
+            .unwrap()
+            .source,
+        "research"
+    );
+    let mut rejected = b.clone();
+    rejected
+        .execute(Command::Grade { correct: false }, &model)
+        .unwrap();
+    assert_ne!(
+        rejected
+            .execute(say(q), &model)
+            .unwrap()
+            .turn
+            .unwrap()
+            .source,
+        "research"
+    );
+    let mut other = b.clone();
+    let t = other
+        .execute(
+            Command::Sense {
+                stimulus: Stimulus {
+                    speaker: "Mira".into(),
+                    ..Stimulus::parse(q)
+                },
+            },
+            &model,
+        )
+        .unwrap()
+        .turn
+        .unwrap();
+    assert_ne!(t.source, "research");
+    assert!(!t.reply.contains("Marseille"));
+    let mut restored: Brain = serde_json::from_str(&serde_json::to_string(&b).unwrap()).unwrap();
+    let new = "The telescope was built in London in 1924.";
+    restored.execute(say(new), &model).unwrap();
+    let t = restored.execute(say(q), &model).unwrap().turn.unwrap();
+    assert_eq!(t.source, "research");
+    let f = t.audit.unwrap().finding.unwrap();
+    assert_eq!(f.verdict, Verdict::Conflict);
+    assert!(t.reply.contains("disagree"));
+    assert_eq!(f.citations[1].quote, new);
+    assert_eq!(f.citations[1].answer, None);
+    assert!(f.citations[1].exact.unwrap() < 0.80);
+    let j = restored.assessment().unwrap();
+    assert_eq!(j.level, ConfidenceLevel::Conflicted);
+    assert_eq!(j.score, None);
+    assert_eq!(restored.notebook.gaps()[0].assessment, Some(j));
+    restored.notebook.validate().unwrap();
+}
+
+#[test]
+#[ignore = "run scripts/reader.sh first and test in release mode"]
 fn spans_and_no_answer_match_independent_forward_pass() {
     let model = Extractor::load(std::path::Path::new(".local/reader")).unwrap();
     let p = "The telescope was built in Marseille in 1924.";

@@ -305,15 +305,88 @@ impl Notebook {
             return None;
         }
         let id = self.reserve(&question, true);
+        Some(self.observation_request(question, minute, docs, Some(id)))
+    }
+
+    fn observation_request(
+        &mut self,
+        question: String,
+        minute: u64,
+        docs: Vec<Document>,
+        background: Option<u64>,
+    ) -> Request {
         self.scheduled(&question);
-        Some(Request {
+        Request {
             question,
             minute,
             docs,
             permission: None,
             revision: self.revision,
-            background: Some(id),
-        })
+            background,
+        }
+    }
+
+    /// A previous finding can remind us where to look. Reread the
+    /// surviving statements, including any newer contradictory evidence.
+    /// A stored citation alone cannot bring a forgotten fact back.
+    pub(crate) fn revisit_observations(
+        &mut self,
+        question: &str,
+        domain: crate::self_model::Domain,
+        minute: u64,
+        memory: &Memory,
+        speaker: &str,
+    ) -> Option<Request> {
+        let q = question.trim();
+        if !Self::searchable(q, domain) {
+            return None;
+        }
+        let gap = self
+            .gaps
+            .iter()
+            .find(|g| g.question.eq_ignore_ascii_case(q));
+        if gap.is_some_and(|g| g.reason == super::Reason::Wrong) {
+            return None;
+        }
+        // An immediate repeat can preempt a scheduled observation check.
+        let fresh = gap
+            .filter(|g| {
+                speaker.is_empty()
+                    && g.observation.is_some()
+                    && super::observations::solo(memory, g)
+            })
+            .and_then(|g| g.observation);
+        let anchors = self
+            .findings
+            .iter()
+            .rev()
+            .filter(|f| {
+                f.question.eq_ignore_ascii_case(q)
+                    && matches!(f.verdict, Verdict::Supported | Verdict::Conflict)
+            })
+            .flat_map(|f| &f.citations)
+            .filter(|c| {
+                matches!(c.origin, Origin::Observation | Origin::Gist)
+                    && c.answer.is_some()
+                    && !c.truncated
+                    && !c.indirect
+            })
+            .collect::<Vec<_>>();
+        if fresh.is_none() && anchors.is_empty() {
+            return None;
+        }
+        let docs = super::observations::documents(memory, speaker, q, true).collect::<Vec<_>>();
+        let title = fresh.map(|t| format!("Observation at minute {t}"));
+        if !docs.iter().any(|d| {
+            title.as_ref() == Some(&d.title)
+                || anchors
+                    .iter()
+                    .any(|c| c.title == d.title && d.text.contains(&c.quote))
+        }) {
+            return None;
+        }
+        self.retire_question(q);
+        Some(self.observation_request(q.to_owned(), minute, docs, None))
     }
     pub(crate) fn should_check(&self, q: &str, domain: crate::self_model::Domain) -> bool {
         Self::searchable(q, domain)

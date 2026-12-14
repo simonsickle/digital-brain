@@ -108,33 +108,87 @@ fn numbers(text: &str) -> BTreeSet<String> {
         .filter(|w| w.bytes().all(|c| c.is_ascii_digit()))
         .collect()
 }
+
+/// Compare the actual wording surrounding a previously accepted span.
+/// The second reading can cause abstention, but it cannot supply an answer.
+fn changed_span(q: &str, strong: &Citation, weaker: &Citation) -> bool {
+    let Some(answer) = &strong.answer else {
+        return false;
+    };
+    if strong.truncated
+        || weaker.truncated
+        || weaker.indirect
+        || weaker.exact.is_none_or(|p| p < super::rephrase::REVIEW)
+    {
+        return false;
+    }
+    let value = index::words(answer).collect::<Vec<_>>();
+    if !(1..=8).contains(&value.len()) {
+        return false;
+    }
+    let first = index::words(&strong.quote).collect::<Vec<_>>();
+    let mut positions = first
+        .windows(value.len())
+        .enumerate()
+        .filter_map(|(pos, v)| (v == value).then_some(pos));
+    let Some(start) = positions.next() else {
+        return false;
+    };
+    if positions.next().is_some() {
+        return false;
+    }
+    let left = &first[..start];
+    let right = &first[start + value.len()..];
+    let second = index::words(&weaker.quote).collect::<Vec<_>>();
+    let Some(other) = second
+        .strip_prefix(left)
+        .and_then(|s| s.strip_suffix(right))
+    else {
+        return false;
+    };
+    if !(1..=8).contains(&other.len())
+        || other.windows(value.len()).any(|v| v == value)
+        || value.windows(other.len()).any(|v| v == other)
+    {
+        return false;
+    }
+    let context = left
+        .iter()
+        .chain(right)
+        .map(|v| index::stem(v))
+        .collect::<BTreeSet<_>>();
+    let query = index::keywords(q).into_iter().collect::<BTreeSet<_>>();
+    query.intersection(&context).count() >= 2
+}
+
 fn disagreement(q: &str, a: &Citation, b: &Citation) -> bool {
     if a.quote.eq_ignore_ascii_case(&b.quote) {
         return false;
     }
-    // A page rejected by the reader cannot veto an accepted span merely
-    // because it contains a number (e.g. the release year of a song).
-    if (a.margin.is_some() || b.margin.is_some()) && (a.answer.is_none() || b.answer.is_none()) {
-        return false;
-    }
     let lower = q.trim().to_lowercase();
     let asks = |keys: &[&str]| keys.iter().any(|k| lower.starts_with(k));
+    let specific = asks(&[
+        "who ",
+        "whose ",
+        "where ",
+        "when ",
+        "which city ",
+        "which country ",
+        "what year ",
+        "how many ",
+        "how much ",
+    ]);
+    // An unrelated number in a rejected passage cannot veto an extract.
+    // An otherwise identical sentence that changes just the answer can.
+    if (a.margin.is_some() || b.margin.is_some()) && (a.answer.is_none() || b.answer.is_none()) {
+        return specific && (changed_span(q, a, b) || changed_span(q, b, a));
+    }
     if let (Some(x), Some(y)) = (&a.answer, &b.answer) {
         let (x, y) = (x.to_lowercase(), y.to_lowercase());
         if x == y || x.contains(&y) || y.contains(&x) {
             return false;
         }
-        if asks(&[
-            "who ",
-            "whose ",
-            "where ",
-            "when ",
-            "which city ",
-            "which country ",
-            "what year ",
-            "how many ",
-            "how much ",
-        ]) {
+        if specific {
             return true;
         }
     }
@@ -309,5 +363,32 @@ mod tests {
             &discovery,
             &dispute
         ));
+        let q = "Where was the telescope built?";
+        let a = make(
+            Some("Marseille"),
+            "The telescope was built in Marseille in 1924.",
+        );
+        let mut b = make(None, "The telescope was built in London in 1924.");
+        assert!(!disagreement(q, &a, &b));
+        b.exact = Some(0.75);
+        assert!(disagreement(q, &a, &b));
+        assert!(disagreement(q, &b, &a));
+        assert!(!disagreement("When was this story published?", &a, &b));
+        for quote in [
+            "The telescope was built in Marseille in 1923.",
+            "The telescope was built in Marseille, France in 1924.",
+            "The telescope was shown in London in 1924.",
+            "The telescope was built in Marseille in 1924!",
+            "The telescope was built in 1924.",
+        ] {
+            let mut other = b.clone();
+            other.quote = quote.into();
+            assert!(!disagreement(q, &a, &other), "{quote}");
+        }
+        b.exact = Some(0.1);
+        assert!(!disagreement(q, &a, &b));
+        b.exact = Some(0.75);
+        b.truncated = true;
+        assert!(!disagreement(q, &a, &b));
     }
 }

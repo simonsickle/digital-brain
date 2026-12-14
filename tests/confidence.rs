@@ -488,6 +488,38 @@ fn waiting_for_an_observation() -> Brain {
 }
 
 #[test]
+fn asking_again_before_reflection_uses_the_observation_once() {
+    let mut b = waiting_for_an_observation();
+    b.execute(say(CLUE), &Reflex).unwrap();
+    let mut other = b.clone();
+    let t = other
+        .execute(
+            Command::Sense {
+                stimulus: Stimulus {
+                    speaker: "Lin".into(),
+                    ..Stimulus::parse(Q)
+                },
+            },
+            &Reflex,
+        )
+        .unwrap()
+        .turn
+        .unwrap();
+    assert_ne!(t.source, "research");
+    let t = b.execute(say(Q), &Answer(GUESS)).unwrap().turn.unwrap();
+    assert_eq!(t.source, "research");
+    let f = b.notebook.latest().unwrap();
+    assert_eq!(f.verdict, Verdict::Related);
+    assert!(f.public_topic.is_none());
+    assert_eq!(f.citations.len(), 1);
+    assert_eq!(f.citations[0].quote, CLUE);
+    assert!(!t.reply.contains("Lena"));
+    assert_eq!(b.notebook.ready(), 0);
+    assert_eq!(b.notebook.gaps()[0].checks, 1);
+    assert_ne!(b.think(&Reflex).unwrap().source, "research");
+}
+
+#[test]
 fn an_answer_to_a_request_for_help_cues_one_attributed_check() {
     use brain::research::{Origin, Permission};
     for sleep in [false, true] {
