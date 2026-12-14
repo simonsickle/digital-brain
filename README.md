@@ -86,6 +86,8 @@ Set `stimulus.speaker` in `sense` or `scene` to distinguish people. Ordinary cha
 
 Try “I felt embarrassed at work” and “Your joke was embarrassing” from the same starting point. The first can evoke concern. The second can lead to social pain and an attempt at repair. A speaker's distress can affect how the agent feels without counting as a personal loss or a punishment. See [the social examples and controls](docs/research/social.md).
 
+To add a small [local tone observer](docs/research/tone.md), run `scripts/tone.sh fit` once. Start `BRAIN_TONE_MODEL=.local/tone/listener.bin scripts/lab.sh offline`, type “I had a horrible day.” and click **Check tone**. The preview leaves the conversation untouched. Send it to see how the cue affects concern.
+
 ## Ask the brain about itself
 
 Try “Why did you do that?”, “How confident are you?”, “What have you learned?” and “What would change your mind?” in chat or the REPL. These read recorded state and preserve the current grade. The brain can compare its previous decision with the same scores after removing neural-link contributions. To inspect the forecast for a question before making an attempt, use `/know Where is Lima?`. A weak record in the relevant area can increase the thinking budget.

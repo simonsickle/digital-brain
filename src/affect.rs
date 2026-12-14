@@ -26,6 +26,10 @@ pub struct Stimulus {
     /// A perceived experience of someone else, separate from direct feedback.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub expression: Option<crate::Expression>,
+    /// Set only by the English parser. Explicit JSON measurements never
+    /// opt into learned tone estimation, even if their text sounds emotional.
+    #[serde(skip)]
+    pub infer_expression: bool,
 }
 impl Stimulus {
     pub fn parse(text: &str) -> Self {
@@ -74,6 +78,7 @@ impl Stimulus {
             s.novelty = 0.67;
         }
         crate::social::interpret(&mut s);
+        s.infer_expression = true;
         s
     }
     pub fn validate(&self) -> anyhow::Result<()> {

@@ -164,7 +164,7 @@ pub fn run(session: Session, llm: bool, idle_ms: Option<u64>) -> Result<()> {
             }
         } else {
             emit(
-                json!({"id":id,"phase":"state","minute":brain.body.minute,"stage":brain.body.stage,"transitions":out.transitions,"report":out.report,"self_report":out.self_report,"plan":out.plan,"proof":out.proof,"probe":out.probe,"attribution":out.attribution,"reach":out.reach,"movement":out.movement,"causal":out.causal,"reading":out.reading,"study":brain.science.learner()}),
+                json!({"id":id,"phase":"state","minute":brain.body.minute,"stage":brain.body.stage,"transitions":out.transitions,"report":out.report,"self_report":out.self_report,"tone_report":out.tone_report,"plan":out.plan,"proof":out.proof,"probe":out.probe,"attribution":out.attribution,"reach":out.reach,"movement":out.movement,"causal":out.causal,"reading":out.reading,"study":brain.science.learner()}),
             )?;
         }
     }

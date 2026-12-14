@@ -23,6 +23,7 @@ const HELP: &str = r#"Enter a message, a slash command, or a JSON command on one
   /think  /time MIN  /sense JSON  /reward N  /report  /status
   /self [feelings|choice|confidence|learning|intent|curiosity|gaps]
   /know QUESTION            estimate accuracy before answering
+  /tone TEXT                inspect expressed tone with --tone-model
   :run N [MIN]              autonomous steps, one minute each by default
   :why [now]                last scores or current autonomous ranking
   :show [FIELD]             inspect e.g. body.energy or /agency/adapter

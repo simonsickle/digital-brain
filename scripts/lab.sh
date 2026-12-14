@@ -30,6 +30,7 @@ start_model() {
   done
 }
 args=()
+if [[ -n ${BRAIN_TONE_MODEL:-} ]]; then args+=(--tone-model "$BRAIN_TONE_MODEL"); fi
 if [[ ${BRAIN_READER:-$mode} != offline && ${BRAIN_READER:-1} != 0 ]]; then
   scripts/reader.sh
   args+=(--reader .local/reader)

@@ -264,6 +264,10 @@ footer{padding:20px 0 30px;color:var(--muted);font-size:12px}
 <p id="live-details" class="note"></p></div>
 <div id="log" role="log" aria-live="polite"><p class="note">Send a message or try a stimulus above. Each turn advances the simulation by one minute.</p></div>
 <form id="chat"><input id="text" required maxlength="1200" placeholder="Say something…" aria-label="Message" autocomplete="off"><button class="primary">Send ↑</button></form>
+<div id="tone-preview" hidden>
+<div class="controls"><button id="preview" type="button">Check tone</button><span class="note">Local preview · no conversation turn</span></div>
+<p id="tone-result" class="note" role="status"></p>
+</div>
 <div id="feedback" class="controls"><small>Last action</small><span id="action"></span><button data-reward="1">Reward</button><button data-reward="-1">Discourage</button></div>
 <div class="note" id="policy"></div><details><summary>Inspect decision &amp; model context</summary><pre id="context">No turn yet.</pre></details>
 </section>
@@ -818,6 +822,12 @@ function paint(data,command){
  }
  put('clock','D'+(1+Math.floor(d.minute/1440))+' · '+time(d.minute));put('stage',d.stage=='Awake'?'Awake':d.stage.toUpperCase());
  $('light').value=d.light_override??'';
+ $('tone-preview').hidden=!data.resources.listener;
+ if(o.tone_report && command.text===$('text').value){
+   const r=o.tone_report,e=r.estimate;
+   const why=!r.eligible?'The observer leaves this message to the existing rules.':r.inferred?'This would add a tentative cue about the speaker.':'No sign cleared the confidence threshold.';
+   put('tone-result','Positive '+percentage(e.positive)+' · Negative '+percentage(e.negative)+' · Unclear '+percentage(e.unclear)+'. '+why);
+ }else if(command.op!=='updates')put('tone-result','');
  put('turns',b.turns+' turns');put('action',b.last_action||'—');
  if(o.turn){
     const t=o.turn;
@@ -848,7 +858,7 @@ function paint(data,command){
  put('cycles',m.compactions+' compactions');put('replay',m.last_replay.length?'Last replay · '+m.last_replay.join(' / '):'Replay begins during REM sleep.');
  put('traces',m.long_term.length?'':'No traces yet.');for(let t of m.long_term)node($('traces'),'p',t.gist+' ×'+t.count,'note');
  const x=b.experience,ag=b.agency,r=ag.reward;
- put('tone',data.tone);gauges('blend',Object.fromEntries(data.blend),'#8862af');gauges('inner',{valence:x.valence,activation:x.activation,agency:x.agency,belonging:x.belonging,'social pain':x.social_pain,shame:x.shame,grief:x.grief,yearning:x.yearning,creativity:x.creativity,legacy:x.legacy},'#007a6b');
+ put('tone',data.tone);gauges('blend',Object.fromEntries(data.blend),'#8862af');gauges('inner',{valence:x.valence,activation:x.activation,agency:x.agency,belonging:x.belonging,concern:x.concern,'social pain':x.social_pain,shame:x.shame,grief:x.grief,yearning:x.yearning,creativity:x.creativity,legacy:x.legacy},'#007a6b');
  put('subjective',x.last_sensation||'No recent sensory data.');
  put('updates',data.plastic?ag.adapter.updates+' updates':'Weights fixed');
  metrics('visits',{garden:ag.visits[0],street:ag.visits[1],library:ag.visits[2]});
@@ -860,6 +870,9 @@ function paint(data,command){
  put('family',JSON.stringify(x.descendants,null,2));
  put('raw',JSON.stringify(b,null,2));forecast(data.forecast);
 }
+function enablePreview(){
+ $('preview').disabled=!state?.resources.listener||state?.brain.body.stage!=='Awake'||!state?.brain.wiring.access.report||!$('text').value.trim();
+}
 function unlock(){
  document.querySelectorAll('button,select').forEach(n=>n.disabled=false);
  const study=state?.brain.science.learner;
@@ -868,6 +881,7 @@ function unlock(){
  $('end-study').disabled=!study;
  $('run-trial').disabled=!study||study.completed===study.budget||!!study.pending||study.last?.learned_bits===null||state?.brain.body.stage!=='Awake';
  for(const button of document.querySelectorAll('#research button,#work-on-next,#add-reference button'))button.disabled=state?.brain.body.stage!=='Awake';
+ enablePreview();
  $('rain').disabled=state?.brain.body.stage!=='Awake';
  $('revert').disabled=!state?.brain.agency.adapter.previous;
  put('backend',state?'Cortex · '+state.backend:'Disconnected');
@@ -914,6 +928,8 @@ for(const [title,stimulus] of Object.entries({'Alarm':{text:'A loud bell startle
 for(let b of document.querySelectorAll('[data-time]'))b.onclick=()=>send({op:'advance',minutes:+b.dataset.time});
 for(let b of document.querySelectorAll('[data-reward]'))b.onclick=()=>send({op:'feedback',reward:+b.dataset.reward});
 for(let b of document.querySelectorAll('[data-care]'))b.onclick=()=>send({op:'care',action:b.dataset.care});
+$('preview').onclick=()=>send({op:'tone',text:$('text').value});
+$('text').oninput=()=>{put('tone-result','');if(!busy)enablePreview()};
 $('chat').onsubmit=e=>{e.preventDefault();send({op:'say',text:$('text').value})};
 $('goals').onsubmit=e=>{e.preventDefault();send({op:'goal',text:$('goal').value})};
 $('light').onchange=e=>send({op:'light',level:e.target.value===''?null:+e.target.value});

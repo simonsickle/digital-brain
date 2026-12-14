@@ -34,6 +34,9 @@ struct Options {
     /// Enable bounded updates of the local Qwen adapter
     #[arg(long, global = true)]
     plastic: bool,
+    /// Optional local expression observer fitted by scripts/tone.sh
+    #[arg(long, global = true)]
+    tone_model: Option<PathBuf>,
     /// Override reflex and limbic parameters with a JSON file
     #[arg(long, global = true)]
     wiring: Option<PathBuf>,
@@ -73,6 +76,14 @@ enum Mode {
     Repl(brain::repl::Options),
     /// Line-oriented conversation
     Chat,
+    /// Fit three-way expressed tone on local GoEmotions-format examples
+    TrainTone {
+        train: PathBuf,
+        development: PathBuf,
+        output: PathBuf,
+    },
+    /// Evaluate a loaded tone model on a separate TSV split
+    ScoreTone { data: PathBuf },
     /// Generate Qwen adapter bases in this directory
     Adapters { directory: PathBuf },
     /// Autonomous cycles without user messages
@@ -185,7 +196,7 @@ impl Session {
     }
     fn snapshot(&self, out: Outcome) -> Value {
         let (reader, web) = self.cortex.resources();
-        json!({"brain":self.brain,"outcome":out,"resources":{"reader":reader,"web":web,"investigating":self.brain.notebook.pending()},"backend":self.cortex.name(),"plastic":self.brain.agency.plastic,"tone":self.brain.experience.tone(),"blend":self.brain.experience.blend(),"adapter_actions":brain::PLASTIC_ACTIONS})
+        json!({"brain":self.brain,"outcome":out,"resources":{"listener":self.brain.listener.is_some(),"reader":reader,"web":web,"investigating":self.brain.notebook.pending()},"backend":self.cortex.name(),"plastic":self.brain.agency.plastic,"tone":self.brain.experience.tone(),"blend":self.brain.experience.blend(),"adapter_actions":brain::PLASTIC_ACTIONS})
     }
     fn json(&mut self, cmd: Command) -> Result<Value> {
         let out = self.step(cmd)?;
@@ -218,6 +229,9 @@ impl Session {
                     100. * arm.mean_gain
                 );
             }
+        }
+        if let Some(r) = out.tone_report {
+            println!("  {}", serde_json::to_string_pretty(&r)?);
         }
         if let Some(r) = out.reach {
             println!(
@@ -424,6 +438,7 @@ fn parse(line: &str) -> Result<Command> {
         "/know" => Command::Know {
             question: arg.into(),
         },
+        "/tone" => Command::Tone { text: arg.into() },
         "/source" => Command::Source { text: arg.into() },
         "/reach" => {
             let (target, rig) = match arg.split_once(' ') {
@@ -505,6 +520,11 @@ fn main() -> Result<()> {
         brain.wiring = serde_json::from_reader(fs::File::open(path)?)?;
     }
     brain.wiring.validate()?;
+    if let Some(path) = opts.tone_model {
+        brain.listener = Some(Arc::new(
+            brain::social::Listener::load(&path).context("loading local tone weights")?,
+        ));
+    }
     brain.agency.plastic = opts.plastic;
     ensure!(
         brain
@@ -576,6 +596,33 @@ fn main() -> Result<()> {
                 Ok(())
             })?
         }
+        Mode::TrainTone {
+            train,
+            development,
+            output,
+        } => {
+            use brain::social::{
+                Listener,
+                train::{evaluate, load_tsv},
+            };
+            let train = load_tsv(&train)?;
+            let development = load_tsv(&development)?;
+            let model = Listener::fit(&train, &development)?;
+            model.save_new(&output)?;
+            println!(
+                "{}",
+                json!({"trained":train.len(),"development":evaluate(&model,&development)})
+            );
+        }
+        Mode::ScoreTone { data } => {
+            use brain::social::train::{evaluate, load_tsv};
+            let listener = session
+                .brain
+                .listener
+                .as_ref()
+                .context("use --tone-model FILE to load a listener")?;
+            println!("{}", evaluate(listener, &load_tsv(&data)?));
+        }
         Mode::Adapters { directory } => adapter::write(&directory)?,
         Mode::Observe { file } => session.show(Command::Sense {
             stimulus: brain::sensors::read(&file)?,
@@ -626,7 +673,7 @@ fn main() -> Result<()> {
         }
         Mode::Chat => {
             println!(
-                "Cortex: {} · /time MIN · /light 0..1|auto · /goal TEXT · /grade correct|wrong · /reward -1..1 · /care eat|drink|soothe|rest · /sense JSON · /scene JSON · /attend CHANNEL|auto · /imagine TEXT · /plan JSON · /prove JSON · /vocab JSON · /teach JSON · /causal JSON · /why-cause GRAPH | RATES | QUESTION · /study JSON · /result JSON · /end-study · /probe MASK · /source TEXT · /reach TARGET [JSON] · /predict TARGET · /contact JSON · /report · /self [choice|learning|confidence|gaps|intent|curiosity|feelings] · /know QUESTION · /pick QUESTION | OPTION | OPTION · /read TITLE | TEXT · /research QUESTION · /pursue QUESTION · /dismiss QUESTION · /wiki TOPIC | QUESTION · /papers TOPIC | QUESTION · /think · /rollback · /status · /inspect · /quit",
+                "Cortex: {} · /time MIN · /light 0..1|auto · /goal TEXT · /grade correct|wrong · /reward -1..1 · /care eat|drink|soothe|rest · /sense JSON · /scene JSON · /attend CHANNEL|auto · /imagine TEXT · /plan JSON · /prove JSON · /vocab JSON · /teach JSON · /causal JSON · /why-cause GRAPH | RATES | QUESTION · /study JSON · /result JSON · /end-study · /probe MASK · /source TEXT · /reach TARGET [JSON] · /predict TARGET · /contact JSON · /report · /self [choice|learning|confidence|gaps|intent|curiosity|feelings] · /know QUESTION · /tone TEXT · /pick QUESTION | OPTION | OPTION · /read TITLE | TEXT · /research QUESTION · /pursue QUESTION · /dismiss QUESTION · /wiki TOPIC | QUESTION · /papers TOPIC | QUESTION · /think · /rollback · /status · /inspect · /quit",
                 session.cortex.name()
             );
             session.show(Command::Status)?;

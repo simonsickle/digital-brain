@@ -2,6 +2,8 @@
 
 The research question is which changes let this agent use information more accurately, keep track of its own uncertainty and respond differently after different experiences. The model has a particular history, body and limited point of view. Its first-person descriptions are generated from those records. None of these experiments measures phenomenal consciousness or suffering.
 
+[Hearing a possible feeling](tone.md) shows how a small local classifier can suggest a speaker cue when the social rules have no interpretation.
+
 [Explaining a feeling](appraisal.md) compares the last appraisal to 255 alternatives with different inputs removed. It separates inherited state, the immediate reaction and subsequent recovery.
 
 [Option order and effort](choices.md) compares two releases on 200 science questions. It separates better formatting from better choices, and records cases where extra inference spoiled a correct answer.

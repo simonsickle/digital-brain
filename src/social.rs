@@ -1,6 +1,9 @@
 //! Estimate who experienced a reported event before interpreting its effect.
 //! Explicit sensory measurements always take precedence over text guesses.
 use serde::{Deserialize, Serialize};
+pub mod tone;
+pub mod train;
+pub use tone::{Listener, ToneReport};
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -18,6 +21,8 @@ pub enum Situation {
     Embarrassment,
     Distress,
     Celebration,
+    Pleasant,
+    Unpleasant,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
@@ -34,7 +39,7 @@ impl Expression {
         } else {
             0.58
         };
-        let sign = if self.situation == Situation::Celebration {
+        let sign = if matches!(self.situation, Situation::Celebration | Situation::Pleasant) {
             1.
         } else {
             -1.
@@ -45,7 +50,9 @@ impl Expression {
     pub(crate) fn reply(self) -> &'static str {
         if self.subject == Subject::Other {
             return match self.situation {
-                Situation::Celebration => "That sounds like good news for them.",
+                Situation::Celebration | Situation::Pleasant => {
+                    "That sounds like good news for them."
+                }
                 Situation::Bereavement => {
                     "That sounds like a difficult loss. How is everyone coping?"
                 }
@@ -65,6 +72,8 @@ impl Expression {
             }
             Situation::Distress => "That sounds hard. Would it help to talk through what happened?",
             Situation::Celebration => "I’m glad to hear it. What part meant the most to you?",
+            Situation::Pleasant => "That sounds like a bright spot. What stood out to you?",
+            Situation::Unpleasant => "That sounds difficult. Am I reading it right?",
         }
     }
 }

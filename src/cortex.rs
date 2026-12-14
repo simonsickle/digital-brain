@@ -426,6 +426,7 @@ impl Chat {
                     "feelings"
                         | "other"
                         | "resonance"
+                        | "tone_estimate"
                         | "concern"
                         | "access"
                         | "body_surprise"

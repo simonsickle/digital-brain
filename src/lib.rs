@@ -82,6 +82,9 @@ pub enum Action {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Brain {
     pub version: u8,
+    /// Process-local shared weights. Saved sessions contain no model bytes.
+    #[serde(skip)]
+    pub listener: Option<std::sync::Arc<social::Listener>>,
     #[serde(default)]
     pub circuit: repl::Circuit,
     #[serde(default)]
@@ -129,6 +132,7 @@ impl Default for Brain {
     fn default() -> Self {
         let mut b = Self {
             version: 1,
+            listener: None,
             circuit: Default::default(),
             self_model: Default::default(),
             notebook: Default::default(),
@@ -235,6 +239,9 @@ pub enum Command {
         #[serde(default)]
         aspect: Aspect,
     },
+    Tone {
+        text: String,
+    },
     Know {
         question: String,
     },
@@ -312,6 +319,7 @@ impl Command {
             Self::Probe { .. }
                 | Self::Source { .. }
                 | Self::Report
+                | Self::Tone { .. }
                 | Self::Know { .. }
                 | Self::SelfReport { .. }
                 | Self::Status
@@ -361,6 +369,8 @@ pub struct Outcome {
     pub turn: Option<Turn>,
     pub report: Option<Report>,
     pub self_report: Option<SelfReport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tone_report: Option<social::ToneReport>,
     pub attribution: Option<Attribution>,
     pub reach: Option<motor::Reach>,
     pub movement: Option<motor::Movement>,
@@ -440,6 +450,21 @@ impl Brain {
                 )?);
             }
             SelfReport { aspect } => out.self_report = Some(self.self_report(aspect, None)),
+            Tone { text } => {
+                ensure!(
+                    self.body.stage == Stage::Awake && self.wiring.access.report,
+                    "tone inspection unavailable"
+                );
+                ensure!(
+                    !text.trim().is_empty() && text.chars().count() <= 1200,
+                    "expected 1–1200 characters"
+                );
+                let listener = self
+                    .listener
+                    .as_ref()
+                    .ok_or_else(|| anyhow::anyhow!("no tone model loaded, use --tone-model"))?;
+                out.tone_report = Some(listener.report(&Stimulus::parse(&text)));
+            }
             Know { question } => {
                 ensure!(
                     !question.trim().is_empty() && question.chars().count() <= 1024,
@@ -763,6 +788,20 @@ impl Brain {
             });
         };
         let mut s = scene.swap_remove(winner);
+        // Only a winning, unstructured statement may use the optional
+        // listener. The hard interrupt and access gates have already run.
+        let inferred = if s.infer_expression
+            && !reflex.interrupts
+            && requested.is_none()
+            && let Some(listener) = &self.listener
+            && social::tone::eligible(&s)
+        {
+            let estimate = listener.read(&s.text);
+            s.expression = estimate.expression();
+            s.expression.map(|_| estimate)
+        } else {
+            None
+        };
         self.transduce(&mut s);
         if self.last_action == Some(Action::Connect) && s.social != 0. {
             self.learn(
@@ -794,6 +833,11 @@ impl Brain {
             capacity,
             salience,
         );
+        if let Some(estimate) = inferred
+            && decision.preferred != Action::Orient
+        {
+            context.signals["tone_estimate"] = serde_json::json!(estimate);
+        }
         let forecast = self.self_model.forecast(&s.text, false);
         let personal = if requested.is_none() {
             self.remember_personal(&context)

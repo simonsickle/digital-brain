@@ -155,3 +155,22 @@ Frozen source hashes (SHA-256) follow.
 * `src/choice/screen.rs` — `12dff104bb75f65ae316d2603cd3bbeda9e61b894b31779e6d497d5722e35168`
 * `src/reason.rs` — `132aa9e35b03992c828640b12901d960ae6440f9beb653e7d5a1cd7462cf8ac2`
 * `examples/choices.rs` — `47dafa8581411d9932835d49b0382dab5ba87605d1177288a2f896060a3c27d3`
+
+## Expressed tone accuracy
+
+Use the [GoEmotions agreement-filtered split](https://github.com/google-research/google-research/tree/2adf640a14f11025ae5a9d0ec493b78530d276d3/goemotions/data) and the authors' positive, negative and ambiguous groups. Collapse labels to positive when at least one positive and no negative label occurs. Use the symmetric rule for negative. Group missing signs, ambiguous labels alone, neutral alone and mixed signs as unclear. A neutral or ambiguous annotation alongside exactly one sign leaves the sign intact. Use only text for prediction. The IDs and annotations are never features.
+
+Train on 43,410 rows, select a single output temperature by minimum multiclass log loss on 5,426 development rows and reserve the 5,427 test rows for final evaluation. Use all rows in the three-way scores. The cached test file has only been used for download integrity checks before this protocol. Do not update the policy after scoring test. This is a classification study of text, with no LLM and no preceding conversation. It cannot validate a person's inner state or the quality of the agent's response.
+
+The model uses 262,144 signed buckets per class and six fixed-seed epochs of sparse AdaGrad. Try temperatures 0.5 to 2.5 inclusive in 0.05 steps. The model may propose a speaker cue only for eligible messages with positive or negative probability of at least 0.75. Use the same intensity (0.48) for every accepted prediction. The English statements eligible for new cues must begin with a first-person pronoun, lack an existing affect measurement and pass the exclusions in [tone.rs](../../src/social/tone.rs). These include common questions, specific instructions, conditional phrases and quotations. Set these choices before evaluating the test file.
+
+Report three-class accuracy and unweighted mean of the per-class F1 scores for the highest probability prediction, original lexical signals and combined decisions. For the lexical comparator use the signed sum in [train.rs](../../src/social/train.rs). The simulator's lexical signals have several purposes, so this is an operational comparator. It is not a trained classifier. Report multiclass Brier score (sum over classes averaged over messages), mean natural log loss, counts and precision when a sign is predicted. Report the effect of the threshold alone over all rows and its effect within the eligible subset. Distinguish an abstention from a confident sign. Count a sign prediction on an unclear example as an error. Report new cues, correct signs, reversed signs and unclear references among them. Do not drop low-confidence or difficult examples.
+
+Frozen SHA-256 digests follow. Dataset file digests are pinned in the script.
+
+* `src/social/tone.rs` — `9477475f4e86348d67f465c3d504702d4e6b9f84ebb858d3c4e491173bf00543`
+* `src/social/train.rs` — `6c88800a58dc87b5f576db22c88a54ebd77adaa5247685ce15071b89f2458b2c`
+* `src/social.rs` — `86367fead44df38a333d26b1e36a28178e010815fc39f034e9d0823c078e275f`
+* `src/affect.rs` — `2785fd39d670b609488b9521dd29d02a652c300a14b681dcb4e8bb579aedbfa0`
+* `scripts/tone.sh` — `8890c638f40389a4acf5562a5f5051e4ce2dd96fefa251ff6b880032c8c93627`
+* Fitted weights including output temperature — `84adc434724239cc431d1108e99954d6e65af8c34f3d0ced12d67cb6b1ffea4d`
