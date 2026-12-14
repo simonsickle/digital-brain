@@ -192,3 +192,32 @@ fn the_strongest_individual_match_survives_the_joint_search() {
         );
     }
 }
+
+#[test]
+fn two_subjects_can_need_independent_evidence() {
+    let mut b = library(&sources());
+    for q in [
+        "Which is older, the copper barometer or the glass clock?",
+        "Did Alan and Maren Voss share a birthplace?",
+        "Were both researchers born in Ghent?",
+        "Compare the copper barometer with the first clock.",
+        "Was the copper barometer older than the glass clock?",
+    ] {
+        assert_eq!(paths::strategy(q), Method::Coverage);
+    }
+    for q in [
+        Q,
+        "Who was the author of Bothwell Castle?",
+        "Who designed the copper barometer and where was its designer born?",
+    ] {
+        assert_eq!(paths::strategy(q), Method::Linked);
+    }
+    let report = find(
+        &mut b,
+        "Who designed the copper barometer or the glass clock?",
+    );
+    assert_eq!(report.citations.len(), 1);
+    assert!(!report.citations[0].indirect);
+    assert!(report.notes.iter().any(|line| line.contains("comparison")));
+    assert_eq!(find(&mut b, Q).citations.len(), 2);
+}

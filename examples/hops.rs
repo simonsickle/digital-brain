@@ -92,6 +92,9 @@ struct Trial {
     coverage: Selection,
     linked: Selection,
     reversed: Selection,
+    routed: Selection,
+    reversed_routed: Selection,
+    comparison: bool,
 }
 #[derive(Default, Serialize)]
 struct Results {
@@ -101,6 +104,11 @@ struct Results {
     independent: Arm,
     coverage: Arm,
     linked: Arm,
+    routed: Arm,
+    chose_coverage: usize,
+    routed_vs_linked_at_two: Pair,
+    routed_vs_linked_at_three: Pair,
+    routed_changed_three_on_reversal: usize,
     pair_vs_independent_at_two: Pair,
     pair_vs_independent_at_three: Pair,
     pair_vs_coverage_at_three: Pair,
@@ -114,6 +122,14 @@ impl Results {
         self.independent.record(&t.independent, gold);
         self.coverage.record(&t.coverage, gold);
         self.linked.record(&t.linked, gold);
+        self.chose_coverage += usize::from(t.comparison);
+        self.routed.record(&t.routed, gold);
+        self.routed_vs_linked_at_two
+            .record(&t.linked.two, &t.routed.two, gold);
+        self.routed_vs_linked_at_three
+            .record(&t.linked.three, &t.routed.three, gold);
+        self.routed_changed_three_on_reversal +=
+            usize::from(t.routed.three != t.reversed_routed.three);
         self.pair_vs_independent_at_two
             .record(&t.independent.two, &t.linked.two, gold);
         self.pair_vs_independent_at_three
@@ -153,13 +169,19 @@ fn main() -> Result<()> {
             let independent = rank(q, &docs, Method::Independent);
             let coverage = rank(q, &docs, Method::Coverage);
             let linked = rank(q, &docs, Method::Linked);
+            let strategy = paths::strategy(q);
+            let routed = rank(q, &docs, strategy);
             docs.reverse();
+            let reversed_routed = rank(q, &docs, strategy);
             let reversed = rank(q, &docs, Method::Linked);
             let trial = Trial {
                 independent,
                 coverage,
                 linked,
                 reversed,
+                routed,
+                reversed_routed,
+                comparison: strategy == Method::Coverage,
             };
             let gold: Titles = task.supporting_facts.title.into_iter().collect();
             ensure!(!gold.is_empty(), "missing support labels");

@@ -20,6 +20,40 @@ pub enum Method {
     Linked,
 }
 
+/// Decide how to look before reading any passage. When a question
+/// compares alternatives, a link favoring only one can crowd out the
+/// evidence for the other. Use broad coverage in that case.
+pub fn strategy(question: &str) -> Method {
+    let words: BTreeSet<_> = index::words(question).collect();
+    let contains = |values: &[&str]| values.iter().any(|v| words.contains(*v));
+    if contains(&[
+        "both",
+        "either",
+        "or",
+        "versus",
+        "vs",
+        "compare",
+        "comparing",
+        "than",
+    ]) || (words.contains("and")
+        && contains(&[
+            "same",
+            "common",
+            "shared",
+            "are",
+            "were",
+            "share",
+            "different",
+            "between",
+            "difference",
+        ]))
+    {
+        Method::Coverage
+    } else {
+        Method::Linked
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Candidate {
     pub index: usize,

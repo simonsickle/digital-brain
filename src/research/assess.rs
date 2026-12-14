@@ -150,7 +150,13 @@ pub(super) fn find(
     mut notes: Vec<String>,
 ) -> Finding {
     let q = &req.question;
-    let candidates = paths::select(q, docs, req.permission.is_some(), paths::Method::Linked);
+    let method = paths::strategy(q);
+    let candidates = paths::select(q, docs, req.permission.is_some(), method);
+    if method == paths::Method::Coverage && !candidates.is_empty() && notes.len() < 5 {
+        notes.push(
+            "I read this as a comparison and searched for evidence about each subject.".into(),
+        );
+    }
     let mut ranked: Vec<_> = candidates
         .iter()
         .map(|h| {

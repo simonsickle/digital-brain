@@ -213,3 +213,20 @@ Development explored relative weights for these three signals. The independent, 
 * Validation 200 — `576d3d3e67a2df3ed7b91cb4dcb962afc8787b1197855e43f5ae651f28a2d231`
 * Validation 300 — `8cb9add5c8fef5ca9d6f1465c7e126b9e26b5b07324a2bebc463d2282f75729e`
 * Validation 400 — `83646e9e4ffc30e7cad7b73b91ec7974b035b580dab6d181f467e43e36b70e3e`
+
+## Adapting the source search
+
+The first retrieval study suggested that following a mention could hurt direct comparisons. Treat the first 500 validation questions as prior evidence. Make no further claim of novelty for those rows. Use the next 500 questions (zero-based rows 500–999 of validation) for a fresh test. Retain the same candidates, input restrictions and scoring rules as [the initial trial](#finding-two-sources-for-one-question). Verify that the IDs do not overlap. Score with the previous release as well to ensure the individual, coverage and linked controls have not changed.
+
+The decision uses only words in the question. Use the coverage policy for an explicit comparison or alternatives and the linked policy otherwise. The rule looks for “both”, “either”, “or”, “versus”, “vs”, “compare”, “comparing” or “than”. It also accepts “and” together with a shared-property or difference cue. Full code is in `paths::strategy`. No task type is supplied to the policy. On the original 50 development questions this chose coverage for 14 cases, including all 12 labeled comparisons. It gained one complete set at three and lost one against always following links.
+
+The primary comparison is the number of full support sets within the first three passages for the adaptive rule versus using links every time. Report paired changes at three and two with the same test as before. Also report both prior controls, reversal sensitivity and the strategy choices per question type. Independently implement the routing flags and verify the counts. Preserve failures in the report.
+
+* `src/research/paths.rs` — `7f623740438d478990e9c16561e84c144020efb3e143dca147e077b8b538dd61`
+* `src/research/assess.rs` — `3eaa7cad5c13d80bb112e11d47b3872d916a23b8791560c14eb85ea4e499dd97`
+* `examples/hops.rs` — `f7b72ea13e2e45fec5e110d64107e676bcf647710251c376166f0d3b5578333c`
+* Validation 500 — `5236429db4456260c23f9c322178a6ef390b612a7aa0050e434247ff69c62960`
+* Validation 600 — `bb0317bdbfd42353105f3fb5329726e5426360912738d7fbd854d6ea4da362dd`
+* Validation 700 — `fc3f50bb5d468eece4c2d7495a08ec7d71eea69e2f4760ef5e9dbd4a2823cc56`
+* Validation 800 — `b0010dfb6ae1f19b948dff7d00dbd428451f71c4e7e2f4e7f90e8de793aa9ab3`
+* Validation 900 — `4d4e237a1e7940ef16790b57e6ae0e8d1f5df1e77b8648decfc89102416adb3d`

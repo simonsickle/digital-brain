@@ -57,3 +57,9 @@ The first two linked selections already covered both titles on 334 questions. Co
 | Compare two subjects, 96 questions | 59 | 91 | 82 |
 
 Following mentions displaced useful sources on nine comparison questions that the coverage method handled correctly. Most of the gain came from choosing better combinations of direct matches. Just 11 of 1,496 selected passages were indirect leads. Ten of those were in the supporting set. Reversing passage order did not change any three-title set. All 500 questions had distinct IDs and both annotated titles available. Repeated topics and similar wordings can make the paired tests optimistic. See [full counts](hops-results.json) for paired changes by group.
+
+## Choosing how to search
+
+The comparison policy looks at the wording of the question first. For “Which is older, the copper barometer or the glass clock?” a useful reading list should cover both objects even if one of the passages points to the inventor's biography. For “Who designed the copper barometer?” the reference to a person can be useful. Both runs use the same three-document budget. The question can be misread, for example if the word “or” is part of a book title.
+
+To repeat the [second comparison](protocol.md#adapting-the-source-search), use a fresh working directory and replace the offsets above with `500 600 700 800 900`. The new `routed` arm uses the same choice rule as live research. The `linked` arm always uses links and remains available as a control. A connection may still be displayed between retrieved passages when it received no ranking bonus.
