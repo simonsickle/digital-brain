@@ -263,3 +263,65 @@ fn the_reader_checks_both_relations_and_retains_disputes_at_either_step() {
         );
     }
 }
+
+#[test]
+#[ignore = "run scripts/reader.sh first and test in release mode"]
+fn a_tentative_guess_leads_to_a_supported_recollection_after_compaction() {
+    use brain::{
+        Brain, Command, Evidence,
+        confidence::Basis,
+        cortex::{Context, Cortex, Proposal, Reflex},
+        research::{Origin, Verdict},
+    };
+    struct Guess;
+    impl Cortex for Guess {
+        fn name(&self) -> &str {
+            "guess"
+        }
+        fn propose(&self, c: &Context) -> anyhow::Result<Proposal> {
+            Ok(Proposal {
+                action: c.preferred,
+                reply: "I think it was Rome.".into(),
+            })
+        }
+    }
+    let say = |s: &str| Command::Say { text: s.into() };
+    let mut b = Brain::default();
+    let fact = "The telescope was built in Marseille in 1924.";
+    let question = "Where was the telescope built?";
+    b.execute(say(fact), &Reflex).unwrap();
+    b.execute(say(question), &Guess).unwrap();
+    let initial = b.assessment().unwrap();
+    assert_eq!(initial.score, Some(0.5));
+    b.advance(1500);
+    let mut b: Brain = serde_json::from_str(&serde_json::to_string(&b).unwrap()).unwrap();
+    let turn = b.think(&equipped()).unwrap();
+    assert_eq!(turn.source, "research");
+    let f = b.notebook.latest().unwrap();
+    assert_eq!(f.verdict, Verdict::Supported);
+    assert_eq!(f.citations[0].origin, Origin::Gist);
+    assert_eq!(f.citations[0].answer.as_deref(), Some("Marseille"));
+    assert!(!turn.reply.contains("Rome"));
+    let new = b.assessment().unwrap();
+    assert_eq!(new.basis, Basis::Observation);
+    // The independent reference margin is 13.336472 for this passage.
+    // Pass it through the frozen span calibration, not answerability.
+    let p = 1. / (1. + (1.2266359042005122_f64 - 0.19744601980010365 * 13.336472).exp());
+    assert!((new.score.unwrap() - p).abs() < 0.0001);
+    assert!((new.curiosity - 4. * p * (1. - p)).abs() < 0.0001);
+    assert!(new.curiosity < initial.curiosity);
+    assert!(b.notebook.gaps().is_empty());
+    assert_eq!(
+        b.monitor.pending.as_ref().unwrap().evidence,
+        Evidence::Unchecked
+    );
+    b.execute(Command::Grade { correct: false }, &Reflex)
+        .unwrap();
+    assert!(!b.needs_check());
+    assert!(b.notebook.gaps().is_empty());
+    assert_eq!(b.self_model.recent[0].assessment, Some(initial));
+    assert_eq!(
+        b.self_model.calibration.summary(None).total.brier(),
+        Some(0.25)
+    );
+}

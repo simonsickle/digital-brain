@@ -208,7 +208,11 @@ impl Notebook {
         let old = self.gaps.len();
         self.gaps
             .retain(|g| !g.question.eq_ignore_ascii_case(q.trim()));
-        old > self.gaps.len()
+        let removed = old > self.gaps.len();
+        if removed {
+            self.retire_question(q);
+        }
+        removed
     }
     fn unresolved(&mut self, q: &str, minute: u64, reason: Reason, assessment: Option<Confidence>) {
         let text = q.trim();
@@ -235,7 +239,8 @@ impl Notebook {
                 .iter()
                 .position(|g| g.triggered_by.is_none())
                 .unwrap_or(0);
-            self.gaps.remove(drop);
+            let old = self.gaps.remove(drop);
+            self.retire_question(&old.question);
         }
         self.gaps.push(Gap {
             question: text.to_owned(),
@@ -247,8 +252,20 @@ impl Notebook {
             triggered_by: None,
         });
     }
+    pub(crate) fn later_finding(&self, a: &Attempt) -> Option<&Finding> {
+        self.findings
+            .iter()
+            .rev()
+            .find(|f| f.minute > a.minute && f.question.eq_ignore_ascii_case(&a.question))
+    }
+    pub(crate) fn corrected(&self, a: &Attempt) -> bool {
+        self.later_finding(a)
+            .is_some_and(|f| f.verdict == Verdict::Supported)
+    }
     pub(crate) fn graded(&mut self, a: &Attempt, correct: bool) {
-        if correct {
+        // A negative grade still scores the original response. A source
+        // found later may have already answered the open question.
+        if correct || self.corrected(a) {
             self.dismiss(&a.question);
         } else {
             self.unresolved(&a.question, a.minute, Reason::Wrong, a.current())

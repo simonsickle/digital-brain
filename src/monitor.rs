@@ -206,6 +206,11 @@ impl crate::Brain {
             .pending
             .as_ref()
             .is_some_and(|a| a.finding.is_some())
+            || self
+                .self_model
+                .latest
+                .as_ref()
+                .is_some_and(|a| a.graded.is_none() && self.notebook.later_finding(a).is_some())
         {
             return None;
         }

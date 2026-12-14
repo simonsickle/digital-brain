@@ -475,3 +475,141 @@ fn checkpoints_reject_broken_calibration_or_an_already_graded_prediction() {
     old.self_model.validate().unwrap();
     assert_eq!(old.self_model.calibration.summary(None).total.graded, 0);
 }
+
+const CLUE: &str = "The copper barometer was designed by Leo Benn.";
+
+#[test]
+fn a_review_can_read_a_reference_without_spending_a_conversation_grant() {
+    let mut b = Brain::default();
+    ask(&mut b, Q, GUESS);
+    grade(&mut b, false);
+    b.notebook
+        .allow_once(brain::research::Permission::new("barometer", Provider::Wikipedia).unwrap())
+        .unwrap();
+    read(&mut b, "Instrument list", CLUE);
+    let t = b.think(&Reflex).unwrap();
+    assert_eq!(t.source, "research");
+    assert!(b.notebook.latest().unwrap().public_topic.is_none());
+    b.execute(say(Q), &Reflex).unwrap();
+    assert_eq!(
+        b.notebook.latest().unwrap().public_topic.as_deref(),
+        Some("barometer")
+    );
+}
+
+#[test]
+fn curiosity_checks_what_was_observed_before_asking_for_more() {
+    use brain::research::{Origin, Permission};
+    for sleep in [false, true] {
+        let mut b = Brain::default();
+        b.execute(say(CLUE), &Reflex).unwrap();
+        ask(&mut b, Q, GUESS);
+        // A foreground grant cannot be spent by autonomous recall.
+        b.notebook
+            .allow_once(Permission::new("barometer", Provider::Wikipedia).unwrap())
+            .unwrap();
+        if sleep {
+            b.advance(1500);
+            assert_eq!(b.body.stage, Stage::Awake);
+            assert!(b.memory.compactions > 0);
+        }
+        let mut muted = b.clone();
+        muted.wiring.limbic.curiosity_gain = 0.;
+        assert_ne!(muted.think(&Reflex).unwrap().source, "research");
+        let mut urgent = b.clone();
+        urgent.body.thirst = 0.98;
+        assert_eq!(urgent.think(&Reflex).unwrap().action, Action::Drink);
+        assert_eq!(urgent.notebook.gaps()[0].checks, 0);
+        let target = b.self_model.latest.as_ref().unwrap().assessment;
+        let result = b.think(&Reflex).unwrap();
+        assert_eq!(result.source, "research");
+        let f = b.notebook.latest().unwrap();
+        assert_eq!(f.verdict, Verdict::Related);
+        assert!(f.public_topic.is_none());
+        assert_eq!(f.citations.len(), 1);
+        assert_eq!(f.citations[0].quote, CLUE);
+        assert_eq!(
+            f.citations[0].origin,
+            if sleep {
+                Origin::Gist
+            } else {
+                Origin::Observation
+            }
+        );
+        assert!(!result.reply.contains("Lena"));
+        assert_eq!(b.assessment().unwrap().level, Level::Partial);
+        assert_eq!(b.notebook.gaps()[0].checks, 1);
+        assert_eq!(b.agency.reward.novelty, 0.);
+        assert_eq!(
+            b.monitor.pending.as_ref().unwrap().evidence,
+            Evidence::Unchecked
+        );
+        b.notebook.validate().unwrap();
+        for _ in 0..4 {
+            assert_ne!(b.think(&Reflex).unwrap().source, "research");
+        }
+        grade(&mut b, true);
+        assert_eq!(b.self_model.recent[0].assessment, target);
+        assert_eq!(
+            b.self_model.calibration.summary(None).total.mean(),
+            target.unwrap().score
+        );
+        b.execute(say(Q), &Reflex).unwrap();
+        assert_eq!(
+            b.notebook.latest().unwrap().public_topic.as_deref(),
+            Some("barometer")
+        );
+    }
+}
+
+#[test]
+fn a_private_guess_cannot_corroborate_itself_or_borrow_another_speakers_memory() {
+    for (other, who, raw) in [
+        ("", "", "Tell me about the copper barometer."),
+        (
+            "",
+            "",
+            "Reverse the text \"The copper barometer was made by Lin.\"",
+        ),
+        ("", "", "My copper barometer is in the park."),
+        ("", "", "The blue barometer is clean."),
+        ("Mira", "", CLUE),
+        ("", "Lin", CLUE),
+        ("Mira", "Lin", CLUE),
+    ] {
+        let mut b = Brain::default();
+        let with = |text, who: &str| Command::Sense {
+            stimulus: Stimulus {
+                speaker: who.to_owned(),
+                ..Stimulus::parse(text)
+            },
+        };
+        b.execute(with(raw, other), &Answer(CLUE)).unwrap();
+        b.execute(with(Q, who), &Answer(GUESS)).unwrap();
+        assert_eq!(b.think(&Reflex).unwrap().source, "curiosity", "{raw}");
+        assert!(b.notebook.latest().is_none());
+    }
+}
+
+#[test]
+fn a_late_memory_check_cannot_revive_a_closed_question() {
+    for accepted in [false, true] {
+        let mut b = Brain::default();
+        b.execute(say(CLUE), &Reflex).unwrap();
+        ask(&mut b, Q, GUESS);
+        let mut live = Live::default();
+        let (_, job) = live.step(&mut b, Command::Think, true).unwrap();
+        let job = job.unwrap();
+        assert!(job.research() && b.notebook.pending());
+        if accepted {
+            grade(&mut b, true)
+        } else {
+            b.execute(Command::Dismiss { question: Q.into() }, &Reflex)
+                .unwrap();
+        }
+        assert!(!b.notebook.pending());
+        assert!(!live.receive(&mut b, job.speak(&Reflex).unwrap()));
+        assert!(b.notebook.gaps().is_empty() && b.notebook.latest().is_none());
+        assert_eq!(b.monitor.pending.is_none(), accepted);
+    }
+}

@@ -176,7 +176,11 @@ impl Brain {
             && inquiry.is_none()
             && difference.is_none()
         {
-            self.notebook.next_goal(self.body.minute, &self.memory)
+            self.notebook.next_goal(
+                self.body.minute,
+                &self.memory,
+                self.wiring.limbic.curiosity_gain > 0.,
+            )
         } else {
             None
         };
@@ -205,12 +209,12 @@ impl Brain {
             context.recent.clear();
             context.recalled.clear();
             let personal = self.remember_personal(&context);
-            if personal.is_none() && self.notebook.should_check(&q.text, forecast.domain) {
+            if personal.is_none() && self.notebook.should_review(&q.text, forecast.domain) {
                 context.search = Some(Box::new(self.notebook.request(
                     &q.text,
                     self.body.minute,
                     &self.memory,
-                    &previous.speaker,
+                    q.speaker.as_deref(),
                     None,
                     None,
                 )));

@@ -1,9 +1,8 @@
 //! Remember evidence separately from questions, assessments and model output.
 use super::{Document, Finding, Origin, Provider, Request, Verdict, index::keywords};
-use crate::{Audit, Memory, clip};
+use crate::{Audit, Memory};
 use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
 
 pub const SOURCES: usize = 32;
 pub const GOALS: usize = 8;
@@ -73,6 +72,13 @@ pub struct Goal {
     pub(crate) permit: Option<Permission>,
 }
 
+#[derive(Clone, Debug)]
+struct Project {
+    ticket: u64,
+    question: String,
+    spontaneous: bool,
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Notebook {
@@ -87,7 +93,7 @@ pub struct Notebook {
     #[serde(skip)]
     ticket: u64,
     #[serde(skip)]
-    open: Option<u64>,
+    open: Option<Project>,
 }
 
 impl Notebook {
@@ -223,44 +229,101 @@ impl Notebook {
     pub(crate) fn has_goal(&self) -> bool {
         !self.pending() && (!self.goals.is_empty() || self.active_gap().is_some())
     }
-    pub(crate) fn next_goal(&mut self, minute: u64, memory: &Memory) -> Option<Request> {
-        if !self.has_goal() {
+    fn reserve(&mut self, question: &str, spontaneous: bool) -> u64 {
+        self.ticket = self.ticket.wrapping_add(1);
+        self.open = Some(Project {
+            ticket: self.ticket,
+            question: question.to_owned(),
+            spontaneous,
+        });
+        self.ticket
+    }
+    pub(super) fn retire_question(&mut self, q: &str) {
+        if self
+            .open
+            .as_ref()
+            .is_some_and(|p| p.spontaneous && p.question.eq_ignore_ascii_case(q.trim()))
+        {
+            self.open = None;
+        }
+    }
+    pub(crate) fn next_goal(
+        &mut self,
+        minute: u64,
+        memory: &Memory,
+        curious: bool,
+    ) -> Option<Request> {
+        if self.pending() {
             return None;
         }
-        let goal = if self.goals.is_empty() {
-            let g = self.active_gap()?;
-            Goal {
-                question: g.question.clone(),
-                opened: g.opened,
-                permit: None,
-            }
+        let spontaneous = self.goals.is_empty();
+        let (question, permit, speaker) = if !spontaneous {
+            let goal = self.goals.remove(0);
+            (goal.question, goal.permit, Some(""))
+        } else if let Some(g) = self.active_gap() {
+            (
+                g.question.clone(),
+                None,
+                super::observations::solo(memory, g).then_some(""),
+            )
+        } else if curious {
+            return self.recall(minute, memory);
         } else {
-            self.goals.remove(0)
+            return None;
         };
-        self.ticket = self.ticket.wrapping_add(1);
-        self.open = Some(self.ticket);
-        Some(self.request(
-            &goal.question,
+        let id = self.reserve(&question, spontaneous);
+        Some(self.request(&question, minute, memory, speaker, permit, Some(id)))
+    }
+    /// Before asking someone else, look for a relevant observation once.
+    /// No public grants, generated answers or new conversational grade.
+    fn recall(&mut self, minute: u64, memory: &Memory) -> Option<Request> {
+        let g = self.question_to_ask()?;
+        if g.checks > 0
+            || !super::observations::solo(memory, g)
+            || self
+                .findings
+                .iter()
+                .any(|f| f.minute >= g.opened && f.question.eq_ignore_ascii_case(&g.question))
+        {
+            return None;
+        }
+        let question = g.question.clone();
+        let docs: Vec<_> = super::observations::documents(memory, "", &question, true).collect();
+        if docs.is_empty() {
+            return None;
+        }
+        let id = self.reserve(&question, true);
+        self.scheduled(&question);
+        Some(Request {
+            question,
             minute,
-            memory,
-            "",
-            goal.permit,
-            Some(self.ticket),
-        ))
+            docs,
+            permission: None,
+            revision: self.revision,
+            background: Some(id),
+        })
     }
     pub(crate) fn should_check(&self, q: &str, domain: crate::self_model::Domain) -> bool {
+        Self::searchable(q, domain)
+            && (self.permits.iter().any(|p| p.matches(q)) || self.has_source(q))
+    }
+    pub(crate) fn should_review(&self, q: &str, domain: crate::self_model::Domain) -> bool {
+        Self::searchable(q, domain) && self.has_source(q)
+    }
+    fn searchable(q: &str, domain: crate::self_model::Domain) -> bool {
         matches!(
             domain,
             crate::self_model::Domain::Knowledge | crate::self_model::Domain::Recall
         ) && validate_question(q).is_ok()
-            && self.eligible(q)
     }
-    pub(crate) fn eligible(&self, question: &str) -> bool {
-        // Ordinary questions trigger search only when the user has supplied
-        // material on this subject, or granted one public topic.
-        if self.permits.iter().any(|t| t.matches(question)) {
-            return true;
-        }
+    /// Only a new foreground question can claim a launch-time grant.
+    pub(crate) fn take_grant(&mut self, q: &str) -> Option<Permission> {
+        self.permits
+            .iter()
+            .position(|p| p.matches(q))
+            .map(|i| self.permits.remove(i))
+    }
+    fn has_source(&self, question: &str) -> bool {
         let terms = keywords(question);
         let matches = |text: &str| keywords(text).iter().any(|w| terms.contains(w));
         self.sources
@@ -278,22 +341,11 @@ impl Notebook {
         q: &str,
         minute: u64,
         memory: &Memory,
-        speaker: &str,
+        speaker: Option<&str>,
         permission: Option<Permission>,
         background: Option<u64>,
     ) -> Request {
         self.scheduled(q);
-        let permission = permission.or_else(|| {
-            // Background work may carry its own explicit approval. A cue
-            // must never consume a new grant meant for the conversation.
-            if background.is_some() {
-                return None;
-            }
-            self.permits
-                .iter()
-                .position(|t| t.matches(q))
-                .map(|i| self.permits.remove(i))
-        });
         let mut docs = self.sources.clone();
         for f in self.findings.iter().rev() {
             for c in &f.citations {
@@ -307,49 +359,8 @@ impl Notebook {
                 }
             }
         }
-        // Preserve the source of each observation. Never consult e.reply,
-        // imagined material, replayed text, the dormant world or past queries.
-        let mut seen = BTreeSet::new();
-        let mut add = |stamp: u64, raw: &str, origin: Origin| {
-            let text = raw.trim();
-            if !valid_text(text, 4096)
-                || text.contains('?')
-                || text.eq_ignore_ascii_case(q.trim())
-                || !seen.insert(text.to_lowercase())
-            {
-                return;
-            }
-            // A quotation inside a task is part of that conversation.
-            // Do not let it become independent evidence after compaction.
-            use crate::self_model::Domain;
-            if matches!(
-                Domain::of(text),
-                Domain::Knowledge | Domain::Creative | Domain::Text | Domain::Selection
-            ) {
-                return;
-            }
-            docs.push(Document {
-                origin,
-                title: format!("Observation at minute {stamp}"),
-                text: clip(text, 800),
-                url: None,
-            });
-        };
-        for e in memory
-            .working
-            .iter()
-            .rev()
-            .chain(memory.episodic.iter().rev())
-            .filter(|e| e.speaker.as_deref() == Some(speaker))
-        {
-            add(e.minute, &e.text, Origin::Observation)
-        }
-        for t in memory
-            .long_term
-            .iter()
-            .filter(|t| !t.truncated && t.speaker.as_deref() == Some(speaker))
-        {
-            add(t.minute, &t.gist, Origin::Gist)
+        if let Some(who) = speaker {
+            docs.extend(super::observations::documents(memory, who, q, false));
         }
         Request {
             question: q.trim().to_owned(),
@@ -362,16 +373,21 @@ impl Notebook {
     }
 
     pub(crate) fn fresh(&self, f: &Finding) -> bool {
-        f.revision == self.revision && f.background.is_none_or(|id| self.open == Some(id))
+        f.revision == self.revision
+            && f.background.is_none_or(|id| {
+                self.open
+                    .as_ref()
+                    .is_some_and(|p| p.ticket == id && p.question == f.question)
+            })
     }
     pub fn cancel(&mut self, id: Option<u64>) {
-        if id == self.open {
+        if id == self.open.as_ref().map(|p| p.ticket) {
             self.open = None;
         }
     }
     pub(crate) fn accept(&mut self, audit: &Audit) {
         let Some(f) = &audit.finding else { return };
-        if f.revision != self.revision || f.background.is_some_and(|id| Some(id) != self.open) {
+        if !self.fresh(f) {
             return;
         }
         self.cancel(f.background);

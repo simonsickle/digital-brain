@@ -862,12 +862,15 @@ impl Brain {
             && personal.is_none()
             && (requested.is_some() || self.notebook.should_check(&s.text, forecast.domain))
         {
+            let grant = requested
+                .flatten()
+                .or_else(|| self.notebook.take_grant(&s.text));
             context.search = Some(Box::new(self.notebook.request(
                 &s.text,
                 self.body.minute,
                 &self.memory,
-                &s.speaker,
-                requested.flatten(),
+                Some(&s.speaker),
+                grant,
                 None,
             )));
         }

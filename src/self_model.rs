@@ -453,13 +453,17 @@ impl Brain {
         if a.graded.is_some() || a.evidence == Evidence::Deferred {
             return None;
         }
-        self.notebook
-            .findings()
-            .iter()
-            .rev()
-            .find(|f| f.minute > a.minute && f.question.eq_ignore_ascii_case(&a.question))
+        self.notebook.later_finding(a)
     }
     pub fn needs_check(&self) -> bool {
+        if self
+            .self_model
+            .latest
+            .as_ref()
+            .is_some_and(|a| a.graded == Some(false) && self.notebook.corrected(a))
+        {
+            return false;
+        }
         self.later_finding().map_or(self.monitor.unresolved, |f| {
             f.verdict != crate::research::Verdict::Supported
         })
@@ -594,6 +598,9 @@ impl Brain {
                 return "I have no recorded answer to assess.".to_string();
             };
             let mut s = String::new();
+            if a.graded == Some(false) && self.notebook.corrected(a) {
+                s.push_str("I found support for an answer after the response you marked wrong. ");
+            }
             if let Some(j) = self.assessment() {
                 s.push_str(&j.describe());
                 s.push(' ');

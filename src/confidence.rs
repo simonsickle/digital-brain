@@ -47,6 +47,7 @@ pub enum Basis {
     Review,
     Interpretation,
     Passage,
+    Observation,
     TwoPassages,
     Record,
     Verification,
@@ -121,7 +122,13 @@ impl Confidence {
                     // that two spans extracted by the same model are independent.
                     return Self::candidate((estimate + other - 1.).max(0.), Basis::TwoPassages);
                 }
-                Self::candidate(estimate, Basis::Passage)
+                let basis = match f.citations.first().map(|c| c.origin) {
+                    Some(crate::research::Origin::Observation | crate::research::Origin::Gist) => {
+                        Basis::Observation
+                    }
+                    _ => Basis::Passage,
+                };
+                Self::candidate(estimate, basis)
             }
         }
     }
@@ -238,6 +245,9 @@ impl Confidence {
             }
             Basis::Passage => {
                 "My estimate concerns reading the passage. The source itself could be wrong."
+            }
+            Basis::Observation => {
+                "I found a statement in memory. This score estimates how well I read it. The statement may still be wrong."
             }
             Basis::Record => "I found a record that supports this answer.",
             Basis::Verification => "I checked the result under the stated assumptions.",

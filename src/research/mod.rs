@@ -12,6 +12,7 @@ mod assess;
 mod chain;
 pub use chain::Chain;
 mod notebook;
+mod observations;
 pub use agenda::{Gap, Reason};
 mod web;
 use crate::{

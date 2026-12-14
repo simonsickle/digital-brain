@@ -29,6 +29,20 @@ The first run works offline after compilation. The second uses the [optional Min
 
 An ordinary question with a relevant library entry can trigger lookup on its own. An explicit `/research` also searches observations. For a queued question, the limbic policy increases the score for reflection. An urgent need can win first. A background investigation does not become a new personal observation or take the grade for a previous conversation. If you mark an answer wrong, add relevant material and let the agent think, it can use that material for a new attempt. A positive grade on this review can replace the previous reply. The first attempt remains in the performance statistics.
 
+## Checking a tentative answer against memory
+
+A candidate near the middle of the confidence scale can prompt a spontaneous check. If an assigned project or a changed reference needs attention, it comes first. Otherwise the brain looks for a complete statement from the ordinary single-speaker conversation before it asks for more information. Both the original question and a statement must have recorded attribution. A matching question has to be present at its original timestamp. Unattributed older records and named speakers stay outside this path.
+
+The [memory filter](../../src/research/observations.rs) requires two distinct content words and at least half of the query's content words, after normalization. It skips questions, tasks, some personal pronouns, truncated summaries and statements longer than 800 characters. This is a relevance heuristic. A matching statement can be mistaken or deceptive. Recalling it yields a quote or a reading estimate. It cannot become independent confirmation of the statement. A model's own reply is never a source.
+
+Try the [release test](../../tests/extraction.rs) with the optional reader installed.
+
+```sh
+cargo test --locked --release --test extraction a_tentative_guess -- --ignored
+```
+
+The test supplies a statement about Marseille, then deliberately substitutes a guess of Rome. The agent sleeps, reloads and checks its own memory. Its answer grade still applies to the guess. The later finding can settle the question even when the original answer gets a negative grade. Dismissing or accepting a question also retires a spontaneous check still in progress. A late worker cannot silently restore the dismissed question.
+
 ## Following a name into another source
 
 If a passage mentions the title of another document, the two can appear together in the reading list. Run `target/release/brain run < scripts/connections.jsonl` for an example. The reference is shown with an exact quotation. A title alone cannot confirm a claim. See [following a reference](connections.md) for assumptions, tests and evaluation.
