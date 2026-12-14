@@ -44,3 +44,18 @@ See the [frozen evaluation protocol](protocol.md#expressed-tone-accuracy) for la
 ## Development check
 
 Training used 43,410 rows. The selected temperature was 1.2. On [5,426 development comments](tone-dev.json) the most likely sign or unclear class matched 3,828 labels. Of 614 eligible messages the final policy added 125 speaker cues. Human labels agreed with 105 signs, disagreed on four and were unclear for 16. Development results include temperature selection. The held-out comparison is separate.
+
+## Held-out results
+
+[Release 6fe16a8](https://github.com/simonsickle/digital-brain/commit/6fe16a8) added a cue to **116 of 5,427 comments**. The added sign agreed with the annotations 110 times (86 positive, 24 negative). Six comments had unclear labels. No added cue had the opposite sign on this sample. The observer made a decision on 19.1% of the 607 eligible messages and only 2.1% of all comments. The 94.8% agreement on new cues has an approximate Wilson 95% interval of 89.2% to 97.6%, assuming independent messages. It would be misleading to use this figure as overall accuracy.
+
+| Method | Correct /5,427 | Accuracy | Macro F1 | Signed predictions | Sign precision |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Existing lexical signals | 2,875 | 53.0% | 0.434 | 1,022 | 78.2% |
+| Model alone, most likely class | 3,836 | 70.7% | 0.688 | 2,875 | 75.0% |
+| Model alone, threshold 0.75 | 3,386 | 62.4% | 0.556 | 1,391 | 91.4% |
+| Rules with eligible new cues | 2,979 | 54.9% | 0.461 | 1,138 | 79.9% |
+
+The [full test results](tone-test.json) include confusion matrices. Each row is a reference class, each column a prediction. Unresolved inputs count as unclear in the three-way scores. The model's mean log loss was 0.689 and the multiclass Brier score was 0.403. The combined policy makes a different tradeoff from the standalone classifier. Keeping existing social responses intact and declining uncertain inferences leaves many expressions unrecognized. Among eligible comments, 24 of 148 negative references and 86 of 221 positive references acquired a matching cue. This low sensitivity to negative expressions matters when deciding how much to rely on the feature.
+
+I replayed every test input through the read-only preview, independently mapped the original annotations and reproduced the model, threshold and eligibility confusion matrices and both probability scores. No test comment ID occurred in the other two files. As an additional check, 42 test comments matched earlier text verbatim and 48 matched after lowercasing and collapsing whitespace. Excluding the latter from this check left 106 correct new signs in 112 attempts. The main table keeps all 5,427 comments.
