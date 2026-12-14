@@ -17,6 +17,7 @@ pub mod planning;
 pub mod probes;
 pub mod proof;
 pub mod reason;
+pub mod semantics;
 pub mod sensors;
 mod verification;
 pub use agency::*;
@@ -86,6 +87,8 @@ pub struct Brain {
     #[serde(default)]
     pub investigation: Option<Investigation>,
     #[serde(default)]
+    pub reader: semantics::Reader,
+    #[serde(default)]
     pub experience: Experience,
     #[serde(default)]
     pub agency: Agency,
@@ -113,6 +116,7 @@ impl Default for Brain {
             perspective: Perspective::default(),
             story: Default::default(),
             investigation: None,
+            reader: Default::default(),
             experience: Experience::default(),
             agency: Agency::default(),
             body: Body::default(),
@@ -184,6 +188,14 @@ pub enum Command {
         mask: f64,
         #[serde(default)]
         seed: u32,
+    },
+    Vocabulary {
+        names: Vec<String>,
+        properties: Vec<String>,
+    },
+    TeachRule {
+        sentence: String,
+        consequence: String,
     },
     Prove {
         theory: String,
@@ -317,6 +329,16 @@ impl Brain {
             }
             Source { text } => out.attribution = Some(self.attribute(&text)?),
             Probe { mask, seed } => out.probe = Some(self.probe(mask, seed)?),
+            Vocabulary { names, properties } => {
+                self.reader.vocabulary = semantics::Vocabulary::new(&names, &properties)?;
+            }
+            TeachRule {
+                sentence,
+                consequence,
+            } => {
+                ensure!(self.body.stage == Stage::Awake, "asleep");
+                self.reader.teach(&sentence, &consequence)?;
+            }
             Prove {
                 theory,
                 query,

@@ -92,6 +92,8 @@ footer{padding:20px 0 30px;color:var(--muted);font-size:12px}
 #checks{margin:8px 0;padding-left:17px;font-size:13px}
 #judgment{padding:12px 0;border-top:1px solid var(--line);margin-top:11px}
 #judgment button{padding:5px 10px}
+#expression{flex-basis:100%}
+#checks{overflow-wrap:anywhere}
 #evidence{font-size:13px;border-radius:4px;background:#e9f3ed;color:var(--green);padding:4px 8px;text-transform:capitalize}
 .gradeoffer{color:#84401b!important;background:#fff0e2!important}
 #body-model{margin-top:15px}
@@ -172,6 +174,14 @@ footer{padding:20px 0 30px;color:var(--muted);font-size:12px}
 <p class="note">Add one premise to the current case. The same claim will be checked again.</p>
 <form id="add-fact"><input id="new-fact" required aria-label="New premise" maxlength="240" value="Mira is rested."><button>Add premise</button></form>
 <p class="note" id="case-summary" aria-live="polite"></p>
+</details>
+<details id="phrasing"><summary>Teach a rule in your own words</summary>
+<p class="note">Try an invented word. Suppose “A talek B” means B implies A. Can the reader learn that from one example?</p>
+<div class="controls"><button id="new-language" data-example="Notes: @Iris is #rested. #alert talek #rested. Query: Is Iris alert?">Test on Iris</button>
+<button id="known-language" data-example="Notes: @Vera feels #rested. People are #alert if they are #rested. Being #alert leads to being #focused. Query: Is Vera focused?">Try familiar wording</button></div>
+<p class="note">Teach with two different properties, then test on Iris again. Mark each property with # and type the conclusion below.</p>
+<form id="lesson"><input required id="expression" value="#warm talek #sunny" maxlength="240" aria-label="New expression"><input required id="consequent" value="warm" maxlength="32" aria-label="Conclusion"><button>Teach</button></form>
+<p class="note" id="lesson-result" aria-live="polite"></p>
 </details>
 <details id="views"><summary>Who knows what?</summary>
 <p class="note">Mara and Leon see a key in a bowl. Leon moves it to a desk. Start a new story by choosing whether Mara sees the move.</p>
@@ -412,6 +422,7 @@ function dataPending(o){return o.turn?.source==='pending'}
 function renderAudit({brain:b,outcome:o},cmd){
  const m=b.monitor;
  const problem=b.investigation;
+ put('lesson-result',b.reader.corrections+(b.reader.corrections===1?' lesson':' lessons')+' saved. New readings apply the next time you send notes. The margin measures the reader’s preference between two interpretations.');
  put('case-summary',problem?problem.theory.facts.length+' facts · '+problem.theory.rules.length+' rules · '+problem.verdict.replace('both','conflicting evidence'):'No active case.');
  const a=m.pending||o.turn?.audit;
  if(!a && (dataPending(o)||cmd.op==='updates')){
@@ -600,12 +611,13 @@ $('upload').onchange=async e=>{if(e.target.files[0])await send({op:'observe',fil
 $('revert').onclick=()=>send({op:'rollback'});
 $('think').onclick=()=>send({op:'think'});
 $('reconsider').onclick=()=>send({op:'think'});
+$('lesson').onsubmit=e=>{e.preventDefault();send({op:'teach_rule',sentence:$('expression').value,consequence:$('consequent').value})};
 $('add-fact').onsubmit=async e=>{
  e.preventDefault();
  const text=$('new-fact').value.trim();
  if(!text||busy)return;
  await send({op:'say',text:'Add premise: '+text});
- if(state?.outcome.turn?.audit?.route==='rules')$('new-fact').value='';
+ if(['rules','notes'].includes(state?.outcome.turn?.audit?.route))$('new-fact').value='';
 };
 let timer;
 async function cycle(){

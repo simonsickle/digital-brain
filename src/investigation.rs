@@ -4,6 +4,7 @@ use crate::{
     Action, Answer, Audit, Brain, Evidence, clip,
     cortex::{Context, Proposal},
     proof::{Justification, Literal, Report, Theory, Verdict, parse_claim},
+    semantics::Direction,
 };
 use anyhow::{Context as _, Result, ensure};
 use serde::{Deserialize, Serialize};
@@ -14,6 +15,10 @@ pub struct Investigation {
     pub theory: Theory,
     pub query: Literal,
     pub verdict: Verdict,
+    /// A proof can be exact relative to premises that were interpreted
+    /// tentatively. Retain that qualification for all later questions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interpretation: Option<Vec<Direction>>,
 }
 fn capitalized(s: &str) -> String {
     let mut out = s.to_owned();
@@ -151,13 +156,59 @@ fn response(theory: &Theory, report: &Report, action: Action, review: bool) -> R
         audit,
     })
 }
-fn parse_problem(s: &str) -> Result<(Theory, Literal)> {
-    let (statements, ask) = s
-        .rsplit_once("query:")
+fn qualify(answer: &mut Answer, theory: &Theory, directions: &[Direction]) {
+    let a = &mut answer.audit;
+    a.route = "notes".into();
+    if a.evidence == Evidence::Exact {
+        a.evidence = Evidence::Translated;
+    }
+    let original = &answer.proposal.reply;
+    let revised = if let Some(tail) = original.strip_prefix("Unknown.") {
+        format!("Under my reading of the notes, the answer is unknown.{tail}")
+    } else {
+        let mut start = original.clone();
+        if let Some(first) = start.get_mut(..1) {
+            first.make_ascii_lowercase();
+        }
+        format!("Under my reading of the notes, {start}")
+    };
+    answer.proposal.reply = clip(&revised, 800);
+    let mut checks =
+        vec!["The proof checks my interpretation. Please verify the wording.".to_owned()];
+    if !theory.facts.is_empty() {
+        checks.push(format!(
+            "I assumed {}.",
+            theory
+                .facts
+                .iter()
+                .map(|f| format!("“{f}”"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    for (i, (rule, d)) in theory.rules.iter().zip(directions).enumerate() {
+        let needs = rule
+            .requires
+            .iter()
+            .map(|r| r.predicate.as_str())
+            .collect::<Vec<_>>()
+            .join(" and ");
+        checks.push(format!(
+            "Rule {} from statement {} · {needs} → {} · reading margin {}",
+            i + 1,
+            d.sentence.saturating_add(1),
+            rule.concludes.predicate,
+            d.margin
+        ));
+    }
+    checks.append(&mut a.checks);
+    a.checks = checks;
+}
+fn separate(s: &str) -> Result<(&str, &str)> {
+    s.rsplit_once("query:")
         .or_else(|| s.rsplit_once("claim:"))
         .or_else(|| s.trim_end_matches('.').rsplit_once('.'))
-        .context("end the rules with a claim or a question")?;
-    Ok((Theory::parse(statements)?, parse_claim(ask)?))
+        .context("end the statements with a claim or a question")
 }
 impl Brain {
     pub(crate) fn investigate(&mut self, context: &Context) -> Option<Answer> {
@@ -167,6 +218,7 @@ impl Brain {
         let text = context.input.trim().to_ascii_lowercase();
         let revisit = context.reconsidering();
         let explicit = text.starts_with("rules:")
+            || text.starts_with("notes:")
             || text.starts_with("add premise:")
             || text.starts_with("check claim:");
         if revisit {
@@ -187,14 +239,14 @@ impl Brain {
             return None;
         }
         let attempt = (|| -> Result<Answer> {
-            let (theory, query) = if revisit {
+            let (theory, query, interpretation) = if revisit {
                 let i = self.investigation.as_ref().context("no active problem")?;
-                (i.theory.clone(), i.query.clone())
+                (i.theory.clone(), i.query.clone(), i.interpretation.clone())
             } else if let Some(rest) = text.strip_prefix("add premise:") {
                 let i = self
                     .investigation
                     .as_ref()
-                    .context("start with Rules before adding a premise")?;
+                    .context("start with Rules or Notes before adding a premise")?;
                 let mut t = i.theory.clone();
                 let more = Theory::parse(rest)?;
                 ensure!(
@@ -203,23 +255,38 @@ impl Brain {
                 );
                 t.facts.extend(more.facts);
                 t.rules.extend(more.rules);
-                (t, i.query.clone())
+                (t, i.query.clone(), i.interpretation.clone())
             } else if let Some(rest) = text.strip_prefix("check claim:") {
                 let i = self
                     .investigation
                     .as_ref()
-                    .context("start with Rules before checking a claim")?;
-                (i.theory.clone(), parse_claim(rest)?)
+                    .context("start with Rules or Notes before checking a claim")?;
+                (
+                    i.theory.clone(),
+                    parse_claim(rest)?,
+                    i.interpretation.clone(),
+                )
+            } else if let Some(rest) = text.strip_prefix("notes:") {
+                let (statements, ask) = separate(rest)?;
+                let result = self.reader.interpret(statements)?;
+                let claim = parse_claim(&ask.replace(['@', '#'], ""))?;
+                ensure!(claim.object.is_none(), "ask about a single property");
+                (result.theory, claim, Some(result.directions))
             } else {
-                parse_problem(text.strip_prefix("rules:").unwrap_or(&text))?
+                let (statements, ask) = separate(text.strip_prefix("rules:").unwrap_or(&text))?;
+                (Theory::parse(statements)?, parse_claim(ask)?, None)
             };
             let report = theory.solve(&query, revisit)?;
-            let answer = response(&theory, &report, context.preferred, revisit)?;
+            let mut answer = response(&theory, &report, context.preferred, revisit)?;
+            if let Some(ref directions) = interpretation {
+                qualify(&mut answer, &theory, directions);
+            }
             if !revisit {
                 self.investigation = Some(Investigation {
                     theory,
                     query,
                     verdict: report.verdict,
+                    interpretation,
                     minute: self.body.minute,
                 });
             }

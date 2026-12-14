@@ -1,0 +1,67 @@
+# The left column gives the consequence. Symbols are masked before training.
+traitb if a person is traita then they are traitb
+traitc if somebody is traita and traitb then they will also be traitc
+traitc if you meet someone traita and traitb you can bet they are traitc
+traitb traita people are traitb
+traitc all traita traitb people are traitc
+traitc the people with traita and traitb qualities are also traitc
+traitc everyone who is traita and traitb becomes traitc
+traitb those who are traita are always traitb
+traitc given traita and traitb it follows that traitc
+traitb traita implies traitb
+traitc traita together with traitb implies traitc
+traitb traita leads to traitb
+traitb being traita makes you traitb
+traitc being traita as well as traitb means you are traitc
+traitb someone that is traita tends to be traitb
+traitb you start out as traita so you end up traitb
+traitc anyone who is traita and traitb is traitc
+traitc traita plus traitb yields traitc
+traitb from traita we can conclude traitb
+traitc whenever someone is traita and traitb they are traitc
+traitc when you are traita and traitb you become traitc
+traitb traita causes traitb
+traitc because somebody is traita and traitb they become traitc
+traitc since they are traita and traitb they are traitc
+traita people are traita if they are traitb
+traita a person is traita if they are traitb and traitc
+traita someone becomes traita if they have both traitb and traitc traits
+traita people are always traita whenever they are traitb
+traita you will be traita when you are traitb and traitc
+traita traita follows from traitb
+traita traita follows from both traitb and traitc
+traita traita is implied by traitb
+traita traita is the result of traitb and traitc
+traita traita results from traitb
+traita traita is caused by traitb
+traita everyone is traita provided they are traitb
+traita you can conclude traita given traitb and traitc
+traita you are traita because you are traitb
+traita you are traita since you are traitb and traitc
+traita people become traita as a result of being traitb
+traita traita holds in the presence of traitb and traitc
+traita traita is a consequence of traitb
+traita expect traita from any person who is traitb
+traita expect traita from a person who is traitb as well as traitc
+traita traita is true whenever traitb is true
+traitb being traita leads to traitb if the person is also traitc
+traitb an traita person is traitb whenever they are traitc
+traitb people who are traita become traitb when they are also traitc
+traitb if you are traita you will be traitb provided you are traitc
+traitb anyone traita is also traitb if traitc
+traitd when a person is traita traitb and traitc they are traitd
+traitd any traita traitb traitc individual will be traitd
+traitd if someone is traita traitb and traitc then they are always traitd
+traitd someone of traita and traitb disposition with traitc tendencies will invariably be traitd
+traitd anyone who is traita and traitb and traitc is traitd
+traita this person must be traita if they also meet every criterion of traitb traitc and traitd
+traita people are usually traita if they are very traitb and often traitc
+traita traita if traitb
+traita being traita is the consequence of traitb traitc and traitd
+traita anyone will become traita whenever they are traitb and traitc
+traitb anyone who is traita tends to be traitb
+traitb everyone traita is traitb
+traitc people who are traita and traitb are also often traitc
+traitc a traita traitb person is traitc
+traitb when someone shows signs of traita they tend to be traitb
+traitc if feeling traita and traitb the individual is traitc

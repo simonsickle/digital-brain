@@ -242,3 +242,44 @@ cargo test --locked --test proof
 All 11,376 proofs passed replay, with 43,725 steps. The longest required five rule levels. Dataset depth for unknown queries can describe a failed search and can be higher. The separate missing-fact test had 7,181 queries across 868 theories. Exact set matches were 7,181, including all 5,011 nonempty sets. Returning the empty set would match 2,170. All 8,109 proposed facts matched reference answers and each had a verified proof, up to 11 levels deep. We separately checked reachability on every directed three-node graph without initial self loops against an independent transitive closure implementation.
 
 These are synthetic, highly structured statements. This tests correctness of a specific reasoning procedure and its parser. It cannot establish how well an LLM understands arbitrary natural language, whether the premises are true in the world, or how the system compares with human reasoning.
+
+## Interpreting paraphrased rules
+
+The [reader](../../src/semantics.rs) learns which mentioned property follows from the others. It masks properties and names before scoring each candidate. Features encode position and which words lie between properties. The initial model averages integer perceptron weights over 12 shuffled passes through [66 original examples](../../calibration/relations.txt). Training compares the intended property with its best competitor and requires a four-unit margin. The average is scaled by 16 and rounded for deterministic scoring. The design draws on [Collins, section 2.5](https://aclanthology.org/W02-1001/) and [Weinberger et al. on feature hashing](https://arxiv.org/abs/0902.2206).
+
+A separate bank of 16,384 signed hash bins allows a user to teach a new word in at most 16 updates. Each stored weight is bounded to ±2,048. A failed lesson leaves the model intact. An answer grade alone cannot establish which phrase the reader misunderstood. Training requires an explicit rule and its intended conclusion. Corrections never rewrite past premises. The checked proof depends on the proposed reading, which is separately visible in the audit. Unknown and conflicting answers remain unresolved.
+
+### Human-written descriptions
+
+The [protocol](protocol.md#paraphrases-and-rule-direction) uses ProofWriter OWA/NatLang. An example provides sentence boundaries and a shared vocabulary of eight names and ten properties from training. The [evaluator](../../examples/notes.rs) supplies only the human-written premises to the reader, then asks one controlled-language question at a time. This setting includes only positive unary facts and rules. Named descriptions are treated as facts, and unnamed descriptions as one rule per sentence. A rejected sentence prevents solving that theory. Rejections count as misses.
+
+The [initial development run](reader-initial.json) scored 1,542/4,004. On that split, keeping ordinary filler words separate from learned connectives, increasing the score margin and revising the scope checks gave [2,154/4,004](reader-dev.json). Crowd descriptions can mention negation or alternatives even when the source annotations use positive statements. The reader rejects many such sentences. It also misses some ambiguous or conditional phrasing. The simpler baseline always treats the last property as the conclusion, a regularity in all the training rules we inspected.
+
+| Frozen test set | Questions | Attempted | Last property correct | Learned correct |
+|---|---:|---:|---:|---:|
+| Original | 8,008 | 6,184 | 6,184 | 5,964 |
+| Rename all names and properties | 8,008 | 6,184 | 6,184 | 5,964 |
+| Affected theories before rephrasing | 1,476 | 1,184 | 1,184 | 1,166 |
+| Same theories with the conclusion before “if” | 1,476 | 1,184 | 1,055 | 1,166 |
+
+The [full results](reader-test.json) show a **220-question disadvantage** for the learned reader on the original data. It got 318/482 entire theories right, versus 373/482 for the baseline. Among 3,203 missing-premise questions it recovered 2,285 exact sets, with 97.8% micro precision and 69.4% recall. The baseline recovered 2,455, with 100% precision and 75.3% recall. In the phrasing control just 92 sentences in 89 theories could be reversed, of which 74 were in accepted theories. The learned reader gained 111 correct answers over the baseline after this transformation. These comparisons reuse the same questions. Rephrasings can sound unnatural, and the direction model cannot guarantee equivalence. They do not establish an advantage on unrestricted English.
+
+### Learning a new convention
+
+In the [first lesson experiment](reader-first-lessons.json), 251/256 invented connectives transferred to new properties after one example each. Five earlier lessons did not survive. Requiring a gap of one update unit brought accuracy on the **same** sequence to 256/256. With shuffled teaching labels the final reader got 120/256, versus 128/256 with no lessons. All eight familiar checks still passed. This was development work.
+
+The [follow-up](reader-capacity.json) used eight fresh random sequences with balanced labels, a new filler phrase and new properties. Columns count correctly interpreted rules. All updates succeeded, yet interference grew with vocabulary size. At 1,024 links, individual sequences ranged from 864 to 1,020 correct. The three rows are nested measurements. These tests measure learning the direction of an expression with two arguments.
+
+| Lessons per sequence | Questions | No lessons | Random labels | Taught |
+|---|---:|---:|---:|---:|
+| 64 | 512 | 256 | 256 | 512 |
+| 256 | 2,048 | 1,024 | 1,043 | 2,042 |
+| 1,024 | 8,192 | 4,096 | 4,131 | 7,678 |
+
+For reproduction, set `P` to `OWA/NatLang` in the same archive as the controlled language experiment. The second command needs no external data.
+
+```sh
+cargo run --release --locked --example notes -- "$P/meta-train.jsonl" "$P/meta-test.jsonl" "$P/meta-abduct-test.jsonl"
+cargo run --release --locked --example lexicon
+cargo test --locked --test semantics
+```

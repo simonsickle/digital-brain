@@ -66,3 +66,22 @@ The development split scored 10,190/10,190 deductions and 3,572/3,572 exact abdu
 * `english.rs` — `2d23bd8530a8ce40e40bc5d8614dc674546b9f7d3582484e1f13e6fbecbd60e1`
 * `proofwriter.rs` — `b2c7b8a08c19e8c0bb8fd06fbb0997eaa89d7103000e6c07a2e6703ed2f73572`
 * `proofwriter` — `e56c7cc99bf55da86f73f8bc1a31c61e775945badeeca607ff59daa14c23b9fd`
+
+## Paraphrases and rule direction
+
+The OWA NatLang files contain human rewrites along with the original synthetic statements. Use only the provided crowdsourced sentence strings as input to the reader. A question is already in controlled language. Never supply the original rules, facts, question IDs, mappings, depths, answer labels or canonical vocabulary assignments from a test row. For this split derive the shared list of names and properties once from the canonical training statements. Supply only that vocabulary to all readers. Use each sentence as a unit, without treating a semicolon within it as an extra boundary. Include all questions, malformed examples and abstentions in the denominator. Report accuracy, coverage, precision and recall for missing premises, and all-questions-correct per theory.
+
+During inspection of the training data, all 10,420 rule sentences had their conclusion as the final mentioned property. This makes an always-last reader a necessary control. Compare it with the averaged perceptron trained on the project's own small set of contrasting phrase examples. A rule contains no recognized name and two or more properties. A sentence about a recognized individual asserts its mentioned properties. This specific task includes positive unary premises only. Mark unsupported inputs as rejected. Do not silently drop a sentence from a theory.
+
+Run two controls on the same test rows. First replace every name and property with a fresh opaque symbol while supplying the corresponding vocabulary. Second, generate meaning-preserving inversions by taking the independently recognizable clauses of sentences beginning with “if” separated by “then” and placing the consequent first, separated from the condition by “if”. Apply transformations using only input text. Score the affected theories separately. If the number of usable if-then inversions is small, report it. Do not count these variations as independent observations. Keep the test labels untouched. Evaluate learning from user-supplied rule corrections separately using novel link words and new properties.
+
+A separate correction experiment uses 256 invented link words. A local convention makes the first property the conclusion for half of the words, and the last property the conclusion for the rest. Each receives one lesson with the same pair of training properties. Present the links in a fixed shuffled order, then assess direction with fresh properties and an unseen filler phrase. Score the initial reader, the reader taught the correct convention and a reader taught a shuffled convention. Measure retention of a small fixed set of familiar connectives before and after teaching. No answer grades, vocabulary entries from the test split or language model requests take part in this experiment.
+
+There were 2,154 correct answers out of 4,004 development questions with 2,160 attempted. In the development lesson sequence, a minimal winning score led to 251/256 correct. Requiring a gap of 16 score units after teaching led to 256/256 on that same sequence. Freeze the reader and the NatLang evaluation now. Keep the underlying prover and claim parser from the preceding experiment. SHA-256 of the frozen files follows.
+
+* `src/semantics.rs` — `d15fa14411713af4c022d23c12ae134ef8a8d6cfecf6d04acea50b47031668ae`
+* `examples/notes.rs` — `d830a2dbba21fb93bae9118e415891147035b28618afae1553771d280ee317e7`
+* `calibration/relations.txt` — `abcfc54b9eda96e0a885152c83e4d89419a66f2f592e0016430f934d898a1862`
+* `target/debug/examples/notes` — `a7cfe9caad4532d4c29e4da57f3e625baf39ed9b406f2409874cb87a69cae04c`
+
+Also assess the frozen correction algorithm independently on eight fresh, balanced sequences of 1,024 random word strings, reporting accuracy after 64, 256 and 1,024 lessons in each sequence. Use prefixes of the same sequence. Pair words with opposite conventions, randomize within each pair, and use a second, independent set of label choices as a control. Read each learned link again in a different sentence with different properties. Compare with zero lessons and report failed updates. Feature collisions and shared filler words can interfere as the lexicon grows.

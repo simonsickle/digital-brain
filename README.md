@@ -41,6 +41,7 @@ For a first run without model downloads, use `scripts/lab.sh offline`. A termina
 10. Open **Who knows what?** in Reasoning. Compare where Mara will look for a key when she stays and when she leaves. Bring her back after Leon leaves. Her belief changes, but Leon may still think she has the old location. See [story commands](#tracking-a-story) for custom events.
 11. Under **Body & attention**, open **Reach with a virtual hand**. Compare **Shifted image** with **Late shifted image**. Try **Delayed movement**. To see adaptation, select **Short reach** and alternate **Flip** and **Reach** for eight trials, then switch to **Long reach**.
 12. In **Reasoning**, try **Find the missing evidence**. Check the claim, think again, then add the suggested premise. Compare the certificate before and after the new evidence.
+13. In **Teach a rule in your own words**, choose **Test on Iris**, teach the new expression, then retest on Iris. Inspect which property the reader now treats as the conclusion.
 
 With a model connected, **Live reactions** is on by default. The local policy commits each action before a worker generates the words. Try sending a question and pressing **Alarm** while the response is pending. You can still act, inspect signals and use the exact solvers. Older replies appear with their original inputs. Only the latest eligible answer can be graded. Turn off **Live reactions** after the queue drains to let the model choose from the allowed actions. That mode waits for each response.
 
@@ -62,6 +63,7 @@ $B run < scripts/reasoning.jsonl
 $B run < scripts/beliefs.jsonl
 $B run < scripts/reaching.jsonl
 $B run < scripts/proof.jsonl
+$B run < scripts/notes.jsonl
 $B wiring > wiring.json
 $B --wiring wiring.json bench --samples 100000
 ```
@@ -127,6 +129,26 @@ For full certificates use the read-only `prove` command in `run` mode, or `/prov
 ```
 
 In Rust use `brain::proof::Theory::parse`, `parse_claim`, `Theory::solve` and `Proof::verify`. Certificate indices are zero-based. See [the controlled English evaluation](docs/research/README.md#multi-step-deduction-and-missing-evidence) for the limits.
+
+## Teaching a reader
+
+For positive descriptions of one person at a time, introduce names with `@` and properties with `#`. Write one fact group or one universal rule per sentence. A sentence with a name is treated as an observation. A sentence with properties alone is treated as a rule. Every property except the predicted conclusion is required. A final query uses the exact claim grammar above.
+
+```text
+Notes: @Vera feels #rested. People are #alert if they are #rested. Being #alert leads to being #focused. Query: Is Vera focused?
+```
+
+The reasoning panel displays the inferred directions, such as `rested → alert`. The margin is the winning score minus the runner-up score. The classifier can be wrong, even with a large margin. A proof establishes a result only under the displayed interpretation. The qualification remains when checking a new claim, adding a premise or thinking again. Use `Rules:` for explicit negation, relations, or precise semantics. The reader cannot reliably understand exceptions, uncertain claims or complex scope.
+
+Teach a new convention in chat. Here the invented link word means the first property follows from the second.
+
+```text
+Notes: @Iris is #rested. #alert talek #rested. Is Iris alert?
+/teach {"sentence":"#warm talek #sunny","consequence":"warm"}
+Notes: @Iris is #rested. #alert talek #rested. Is Iris alert?
+```
+
+In a fresh brain the initial reading leaves the question unresolved. After teaching and resubmitting, the answer is yes. A lesson changes a bounded set of word weights across problems. A grade or reward never trains this reader. Already accepted premises remain stable. To reuse unmarked symbols, set a saved vocabulary with `/vocab {"names":["Iris"],"properties":["alert","rested"]}`. Inline symbols replace the vocabulary for that turn only. See [the JSON commands](scripts/notes.jsonl) and [paraphrase experiments](docs/research/README.md#interpreting-paraphrased-rules).
 
 ## Predicting a movement
 

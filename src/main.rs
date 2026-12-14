@@ -105,6 +105,7 @@ fn load(path: &Path) -> Result<Brain> {
     ensure!(file.metadata()?.len() < 8 * 1024 * 1024, "state too large");
     let b: Brain = serde_json::from_reader(file)?;
     ensure!(b.version == 1, "unsupported state version");
+    b.reader.validate()?;
     ensure!(
         b.body.minute < u64::MAX / 2
             && b.body.phase_minutes <= b.body.minute
@@ -167,7 +168,17 @@ impl Session {
     }
     fn show(&mut self, cmd: Command) -> Result<()> {
         let autonomous = matches!(cmd, Command::Think);
+        let teaching = matches!(cmd, Command::TeachRule { .. } | Command::Vocabulary { .. });
         let out = self.step(cmd)?;
+        if teaching {
+            let r = &self.brain.reader;
+            println!(
+                "  Rule reader · {} saved names · {} saved properties · {} lessons. Submit the notes again to use this reading.",
+                r.vocabulary.names.len(),
+                r.vocabulary.properties.len(),
+                r.corrections
+            );
+        }
         for t in out.transitions {
             println!("  {}  → {:?}", clock(t.minute), t.stage);
         }
@@ -318,11 +329,16 @@ fn parse(line: &str) -> Result<Command> {
             mask: if arg.is_empty() { 0.20 } else { arg.parse()? },
             seed: 0,
         },
-        "/prove" => {
+        "/prove" | "/vocab" | "/teach" => {
+            let op = match verb {
+                "/vocab" => "vocabulary",
+                "/teach" => "teach_rule",
+                _ => "prove",
+            };
             let mut p: Value = serde_json::from_str(arg)?;
             p.as_object_mut()
-                .context("expected proof request")?
-                .insert("op".into(), json!("prove"));
+                .context("expected a JSON object")?
+                .insert("op".into(), json!(op));
             serde_json::from_value(p)?
         }
         "/plan" => Command::Plan {
@@ -455,7 +471,7 @@ fn main() -> Result<()> {
         }
         Mode::Chat => {
             println!(
-                "Cortex: {} · /time MIN · /light 0..1|auto · /goal TEXT · /grade correct|wrong · /reward -1..1 · /care eat|drink|soothe|rest · /sense JSON · /scene JSON · /attend CHANNEL|auto · /imagine TEXT · /plan JSON · /prove JSON · /probe MASK · /source TEXT · /reach TARGET [JSON] · /predict TARGET · /contact JSON · /report · /think · /rollback · /status · /inspect · /quit",
+                "Cortex: {} · /time MIN · /light 0..1|auto · /goal TEXT · /grade correct|wrong · /reward -1..1 · /care eat|drink|soothe|rest · /sense JSON · /scene JSON · /attend CHANNEL|auto · /imagine TEXT · /plan JSON · /prove JSON · /vocab JSON · /teach JSON · /probe MASK · /source TEXT · /reach TARGET [JSON] · /predict TARGET · /contact JSON · /report · /think · /rollback · /status · /inspect · /quit",
                 session.cortex.name()
             );
             session.show(Command::Status)?;

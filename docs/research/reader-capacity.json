@@ -1,0 +1,65 @@
+{
+  "64": {
+    "sequences": 8,
+    "questions": 512,
+    "before": 256,
+    "taught": 512,
+    "random_labels": 256,
+    "rejected_lessons": [
+      0,
+      0
+    ],
+    "by_sequence": [
+      64,
+      64,
+      64,
+      64,
+      64,
+      64,
+      64,
+      64
+    ]
+  },
+  "256": {
+    "sequences": 8,
+    "questions": 2048,
+    "before": 1024,
+    "taught": 2042,
+    "random_labels": 1043,
+    "rejected_lessons": [
+      0,
+      0
+    ],
+    "by_sequence": [
+      255,
+      254,
+      256,
+      256,
+      254,
+      256,
+      255,
+      256
+    ]
+  },
+  "1024": {
+    "sequences": 8,
+    "questions": 8192,
+    "before": 4096,
+    "taught": 7678,
+    "random_labels": 4131,
+    "rejected_lessons": [
+      0,
+      0
+    ],
+    "by_sequence": [
+      875,
+      864,
+      931,
+      1017,
+      948,
+      1008,
+      1015,
+      1020
+    ]
+  }
+}

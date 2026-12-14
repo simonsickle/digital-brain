@@ -1,0 +1,6 @@
+{"op":"say","text":"Notes: @Vera has always felt #rested. A person is #alert if they are #rested. Being #alert leads to being #focused. Query: Is Vera focused?"}
+{"op":"say","text":"Notes: @Iris is #rested. #alert talek #rested. Query: Is Iris alert?"}
+{"op":"teach_rule","sentence":"#warm talek #sunny","consequence":"warm"}
+{"op":"say","text":"Notes: @Iris is #rested. #alert talek #rested. Query: Is Iris alert?"}
+{"op":"vocabulary","names":["Kai"],"properties":["careful","curious","attentive"]}
+{"op":"say","text":"Notes: Kai is careful. Attentive talek careful. A curious individual is always attentive. Query: Is Kai attentive?"}
