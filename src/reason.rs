@@ -108,6 +108,19 @@ impl Cortex for Router {
             self.fast.name()
         }
     }
+    fn answered_by<'a>(&'a self, c: &Context, audit: &'a Audit) -> &'a str {
+        if audit.evidence == Evidence::Exact {
+            return &audit.route;
+        }
+        if let Some(screen) = audit.selection.as_ref().and_then(|v| v.screen) {
+            return if screen.used_fast() {
+                self.fast.name()
+            } else {
+                "deep"
+            };
+        }
+        self.source(c)
+    }
     fn propose(&self, c: &Context) -> Result<Proposal> {
         Ok(self.infer(c)?.proposal)
     }
@@ -129,6 +142,9 @@ impl Cortex for Router {
             }
             if verification::quantitative(c) && !crate::choice::recognized(&c.input) {
                 return verification::solve(deep, &ctx);
+            }
+            if let Some(first) = self.fast.screen_choice(c) {
+                return crate::choice::screen::resolve(first, || deep.infer(&ctx));
             }
             return deep.infer(&ctx);
         }

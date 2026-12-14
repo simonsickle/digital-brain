@@ -284,6 +284,10 @@ pub trait Cortex: Send {
         (false, false)
     }
     fn name(&self) -> &str;
+    /// Only an explicitly enabled local chat backend can screen a choice.
+    fn screen_choice(&self, _: &Context) -> Option<Result<crate::Answer>> {
+        None
+    }
     fn source(&self, _: &Context) -> &str {
         self.name()
     }
@@ -333,6 +337,7 @@ pub struct Chat {
     pub model: String,
     pub strict: bool,
     pub detailed: bool,
+    screen_choices: bool,
     agent: ureq::Agent,
 }
 impl Chat {
@@ -364,8 +369,17 @@ impl Chat {
             model,
             strict,
             detailed: false,
+            screen_choices: false,
             agent: config.build().into(),
         })
+    }
+    pub fn enable_choice_screen(&mut self) -> Result<()> {
+        ensure!(
+            self.loopback() && self.strict && !self.detailed,
+            "choice screening requires a local fast server with constrained answers"
+        );
+        self.screen_choices = true;
+        Ok(())
     }
     pub fn check_adapters(endpoint: &str) -> Result<()> {
         let base = endpoint
@@ -506,6 +520,12 @@ impl Chat {
     }
 }
 impl Cortex for Chat {
+    fn screen_choice(&self, c: &Context) -> Option<Result<crate::Answer>> {
+        if !self.screen_choices {
+            return None;
+        }
+        crate::choice::screen::quick(self, c)
+    }
     fn name(&self) -> &str {
         &self.model
     }

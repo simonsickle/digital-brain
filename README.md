@@ -194,6 +194,8 @@ For an alternative OpenAI-compatible chat endpoint set `BRAIN_ENDPOINT` to a com
 
 With the local model, try `/pick Think carefully. Which word is a color? | silk | red | horse` followed by `/self confidence`. The agent can rotate choices through every position, compare the scores for the same option across orders and explain whether its answer changed. A quick decision can use a single generated token. See [when to check the order](docs/research/choices.md) and [the JSON example](scripts/choices.jsonl).
 
+With both local models running, `target/release/brain --cascade --plastic repl` lets the fast model handle clear-cut choices on its own. Close scores trigger a fresh check by the larger model. `/self confidence` tells you whether the answer changed. See [how the agent decides to ask for help](docs/research/choices.md#asking-a-second-model).
+
 ## Reasoning from premises
 
 In the lab, choose **Find the missing evidence**. Or run the following three turns in chat.

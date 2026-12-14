@@ -177,3 +177,123 @@ fn hypothetical_events_are_not_immediate_hazards_or_rewards() {
     assert_eq!(t.action, Action::Orient);
     assert!(t.audit.unwrap().selection.is_none());
 }
+
+fn first_pass(i: usize, margin: Option<f64>) -> Result<Answer> {
+    let mut ctx = context();
+    ctx.effort.tokens = 80;
+    choose(&Options::parse(TEST).unwrap(), &ctx, |pos| {
+        assert_eq!(pos, 0);
+        Ok(if let Some(m) = margin {
+            round(i, m)
+        } else {
+            Round {
+                chosen: i,
+                scores: None,
+            }
+        })
+    })
+}
+
+#[test]
+fn fast_choice_exits_only_after_a_complete_confident_pass() {
+    use crate::cortex::Cortex;
+    let router = crate::reason::Router {
+        fast: Box::new(Reflex),
+        deep: None,
+    };
+    let a = screen::resolve(first_pass(1, Some(3.)), || panic!("unneeded inference")).unwrap();
+    let s = a.audit.selection.as_ref().unwrap();
+    assert_eq!(a.audit.calls, 1);
+    assert_eq!(a.audit.evidence, Evidence::Unchecked);
+    assert_eq!(a.proposal.reply, "2");
+    assert_eq!(s.screen.unwrap().resolution, Resolution::Accepted);
+    assert!(s.valid());
+    assert_eq!(router.answered_by(&context(), &a.audit), "reflex");
+    for margin in [None, Some(2.99), Some(0.)] {
+        let a = screen::resolve(first_pass(1, margin), || first_pass(0, Some(6.))).unwrap();
+        let s = a.audit.selection.as_ref().unwrap();
+        assert!(s.valid());
+        assert_eq!(s.votes, ['1']);
+        assert_eq!(s.screen.unwrap().label, Some('2'));
+        assert_eq!(s.screen.unwrap().resolution, Resolution::Escalated);
+        assert_eq!(a.audit.calls, 2);
+        assert_eq!(a.proposal.reply, "1");
+        assert_eq!(router.answered_by(&context(), &a.audit), "deep");
+        assert!(s.describe().contains("changed"));
+    }
+}
+
+#[test]
+fn fast_scores_never_vote_in_the_independent_check() {
+    let a = screen::resolve(first_pass(2, Some(0.1)), || {
+        choose(&Options::parse(TEST).unwrap(), &context(), |i| {
+            Ok(round(1, 1. + i as f64))
+        })
+    })
+    .unwrap();
+    let s = a.audit.selection.unwrap();
+    assert_eq!(a.audit.calls, 4);
+    assert_eq!(a.audit.evidence, Evidence::Agreement);
+    assert_eq!(s.votes, ['2', '2', '2']);
+    assert_eq!(s.selected, '2');
+    assert_eq!(s.screen.unwrap().label, Some('3'));
+    assert!(s.describe().contains("3 of 3"));
+    assert!(s.valid());
+}
+
+#[test]
+fn choice_failures_keep_only_observed_answers_and_preserve_call_counts() {
+    let fail = || -> Result<Answer> { anyhow::bail!("failed") };
+    let a = screen::resolve(first_pass(1, None), fail).unwrap();
+    let s = a.audit.selection.unwrap();
+    assert!(s.valid());
+    assert_eq!(a.audit.evidence, Evidence::Fallback);
+    assert_eq!(a.proposal.reply, "2");
+    assert_eq!(a.audit.calls, 2);
+    assert!(s.describe().contains("kept the fast answer"));
+    let retry = screen::resolve(fail(), || first_pass(0, Some(3.))).unwrap();
+    assert_eq!(retry.audit.calls, 2);
+    let mut selection = retry.audit.selection.unwrap();
+    assert!(selection.valid());
+    assert_eq!(selection.screen.unwrap().label, None);
+    selection.screen.as_mut().unwrap().label = Some('3');
+    assert!(!selection.valid());
+    assert!(screen::resolve(fail(), fail).is_err());
+}
+
+#[test]
+fn optional_local_screening_yields_to_effort_limits_and_deliberation() {
+    use crate::cortex::Cortex;
+    let mut chat = Chat::new(
+        "http://127.0.0.1:1/v1/chat/completions".into(),
+        "qwen".into(),
+        true,
+    )
+    .unwrap();
+    assert!(chat.screen_choice(&context()).is_none());
+    chat.enable_choice_screen().unwrap();
+    let mut c = context();
+    c.signals["prior_skill"] = json!({"needs_check":true});
+    assert!(chat.screen_choice(&c).is_none());
+    for instructions in ["Think carefully.", "Verify.", "Double check."] {
+        c = context();
+        c.input = format!("{instructions} {}", c.input);
+        assert!(chat.screen_choice(&c).is_none());
+    }
+    c = context();
+    c.effort.resources = 0.45;
+    assert!(chat.screen_choice(&c).is_none());
+    c = context();
+    c.effort.tokens = 80;
+    assert!(chat.screen_choice(&c).is_none());
+    c = context();
+    c.preferred = Action::Orient;
+    assert!(chat.screen_choice(&c).is_none());
+    c = context();
+    c.autonomous = true;
+    assert!(chat.screen_choice(&c).is_none());
+    chat.detailed = true;
+    assert!(chat.screen_choice(&context()).is_none());
+    let mut remote = Chat::new("https://example.org".into(), "other".into(), true).unwrap();
+    assert!(remote.enable_choice_screen().is_err());
+}

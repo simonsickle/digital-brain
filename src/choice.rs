@@ -8,6 +8,9 @@ use anyhow::{Context as _, Result, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+pub(crate) mod screen;
+pub use screen::{Resolution, Screen};
+
 const MAX: usize = 6;
 const STOP_GAP: f64 = 2.;
 const SUFFIX: &str = "Reply with only the correct option label.";
@@ -22,6 +25,8 @@ pub struct Selection {
     #[serde(default)]
     pub interrupted: bool,
     pub selected: char,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub screen: Option<Screen>,
 }
 
 impl Selection {
@@ -32,9 +37,22 @@ impl Selection {
                 .iter()
                 .chain(std::iter::once(&self.selected))
                 .all(|v| matches!(v,'A'..='F'|'1'..='6'))
+            && self.screen.is_none_or(|v| v.valid(self))
             && self.first_gap.is_none_or(|g| (0.0..=1000.0).contains(&g))
     }
     pub(crate) fn describe(&self) -> String {
+        if let Some(s) = self.screen {
+            let mut text = s.describe(self.selected);
+            if !s.used_fast() {
+                text.push(' ');
+                text.push_str(&self.orders());
+            }
+            text
+        } else {
+            self.orders()
+        }
+    }
+    fn orders(&self) -> String {
         let n = self.votes.len();
         if self.interrupted {
             return format!(
@@ -255,6 +273,15 @@ impl Round {
     }
 }
 
+fn careful(c: &Context, q: &Options<'_>) -> bool {
+    let stem = q.stem.to_ascii_lowercase();
+    c.reconsidering()
+        || c.signals["prior_skill"]["needs_check"] == true
+        || ["think harder", "think carefully", "double check", "verify"]
+            .iter()
+            .any(|p| stem.contains(p))
+}
+
 fn choose(
     q: &Options<'_>,
     c: &Context,
@@ -263,11 +290,7 @@ fn choose(
     let n = q.labels.len();
     let mut rounds = vec![ask(0)?];
     let gap = rounds[0].gap();
-    let careful = c.reconsidering()
-        || c.signals["prior_skill"]["needs_check"] == true
-        || ["think harder", "think carefully", "double check", "verify"]
-            .iter()
-            .any(|p| q.stem.to_lowercase().contains(p));
+    let careful = careful(c, q);
     let repeat = c.effort.tokens > 80
         && c.effort.resources >= 0.48
         && (careful || gap.is_none_or(|g| g < STOP_GAP));
@@ -341,6 +364,7 @@ fn choose(
         pooled_scores: pool,
         interrupted: failure,
         selected: outcome,
+        screen: None,
     });
     Ok(Answer {
         proposal: Proposal {

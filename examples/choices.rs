@@ -16,8 +16,11 @@ use std::{
 struct Args {
     #[arg(long)]
     data: PathBuf,
-    #[arg(long)]
-    before: PathBuf,
+    #[arg(long, required_unless_present = "compare_policies")]
+    before: Option<PathBuf>,
+    /// Compare fast, deep and cascade on the same executable (--after).
+    #[arg(long, conflicts_with = "before")]
+    compare_policies: bool,
     #[arg(long)]
     after: PathBuf,
     #[arg(long, default_value_t = 100)]
@@ -70,10 +73,10 @@ fn leading(s: &str, labels: &[String]) -> Option<String> {
         })
         .cloned()
 }
-fn run(exe: &Path, prompt: &str) -> Result<(u128, Value)> {
+fn run(exe: &Path, prompt: &str, mode: &str) -> Result<(u128, Value)> {
     let now = Instant::now();
     let mut child = Command::new(exe)
-        .args(["--llm", "--plastic", "run"])
+        .args([mode, "--plastic", "run"])
         .env_remove("BRAIN_API_KEY")
         .env_remove("BRAIN_MODEL")
         .env_remove("BRAIN_ENDPOINT")
@@ -101,7 +104,8 @@ fn score(q: &Question, (ms, out): (u128, Value)) -> Value {
         "ms":ms,"route":audit["route"],"calls":audit["calls"],"evidence":audit["evidence"],
         "well_formed":q.choices.label.iter().any(|label|label==reply),
         "leading":relaxed,"leading_correct":relaxed.as_ref()==Some(&q.key),"exact":reply==q.key,
-        "first_correct":first==q.key,"selection":selection,
+        "first_correct":first==q.key,"selection":selection,"source":turn["source"],
+        "screen_correct":selection["screen"]["label"].as_str().map(|v|v==q.key),
         "error":turn["warning"].as_str().or(out["error"].as_str()),
     })
 }
@@ -112,11 +116,33 @@ fn main() -> Result<()> {
     for (i, row) in data.rows.into_iter().take(a.count).enumerate() {
         let q = row.row;
         let prompt = q.prompt()?;
+        if a.compare_policies {
+            // Rotate which arm starts each comparison. Disable the model
+            // servers' prompt caches as described in docs/research/protocol.
+            let mut modes = [
+                ("fast", "--llm"),
+                ("deep", "--deep"),
+                ("cascade", "--cascade"),
+            ];
+            modes.rotate_left(i % 3);
+            let mut result =
+                json!({"idx":row.row_idx,"id":q.id,"key":q.key,"order":modes.map(|m|m.0)});
+            for (field, flag) in modes {
+                result[field] = score(&q, run(&a.after, &prompt, flag)?);
+            }
+            println!("{result}");
+            io::stdout().flush()?;
+            continue;
+        }
+        let old = a.before.as_ref().expect("required for paired comparisons");
         let (before, after) = if i.is_multiple_of(2) {
-            (run(&a.before, &prompt)?, run(&a.after, &prompt)?)
+            (
+                run(old, &prompt, "--llm")?,
+                run(&a.after, &prompt, "--llm")?,
+            )
         } else {
-            let after = run(&a.after, &prompt)?;
-            (run(&a.before, &prompt)?, after)
+            let after = run(&a.after, &prompt, "--llm")?;
+            (run(old, &prompt, "--llm")?, after)
         };
         println!(
             "{}",

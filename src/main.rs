@@ -43,6 +43,9 @@ struct Options {
     /// Route questions and complex tasks to a second, larger local model
     #[arg(long, global = true)]
     deep: bool,
+    /// Screen explicit choices locally before calling the larger model. Enables both servers.
+    #[arg(long,global=true,conflicts_with_all=["full_context","plain"])]
+    cascade: bool,
     /// Include all signals in fast model requests
     #[arg(long, global = true)]
     full_context: bool,
@@ -512,7 +515,7 @@ fn main() -> Result<()> {
             .all(|v| (-3.0..=3.0).contains(v)),
         "invalid adapter"
     );
-    let enabled = opts.llm || opts.deep;
+    let enabled = opts.llm || opts.deep || opts.cascade;
     if opts.plastic && enabled {
         ensure!(
             opts.model == "qwen",
@@ -523,11 +526,14 @@ fn main() -> Result<()> {
     let fast: Box<dyn Cortex + Sync> = if enabled {
         let mut model = Chat::new(opts.endpoint, opts.model, !opts.plain)?;
         model.detailed = opts.full_context;
+        if opts.cascade {
+            model.enable_choice_screen()?;
+        }
         Box::new(model)
     } else {
         Box::new(Reflex)
     };
-    let deep = if opts.deep {
+    let deep = if opts.deep || opts.cascade {
         let mut model = Chat::new(
             "http://127.0.0.1:8101/v1/chat/completions".into(),
             "deep".into(),

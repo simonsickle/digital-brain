@@ -66,3 +66,42 @@ do
     --data "$work/$split.json" --count 100 > "$work/$split-run.jsonl"
 done
 ```
+
+## Asking a second model
+
+With both local servers running, try `target/release/brain --cascade --plastic repl`. Enter `/pick Which word is a color? | silk | red | horse`, then `/self confidence`. To inspect the two decisions together, enter `{"op":"self_report","aspect":"confidence"}` and look under `attempt.selection`.
+
+`--cascade` enables the usual dual-model behavior and adds one shortcut for eligible option questions. With sufficient energy and control the fast model tries one token. If the winning label is ahead of every other label by at least 3 natural log units, the agent keeps it. Otherwise the larger model sees the original question and can check alternative orders. The fast label never becomes a vote in the larger model’s review. This keeps the second opinion independent of the first answer. An explicit “think carefully”, a retry or a weak grade history goes directly to the ordinary deliberation policy. A request for a quick answer or an inadequate budget still limits work.
+
+The final model’s votes and gap stay in `selection`. The preliminary label, gap and outcome appear in `selection.screen`. A large gap describes a model's preference. It does not measure the probability of being correct.
+
+| Screen resolution | Meaning |
+| --- | --- |
+| `accepted` | A single fast decision cleared the threshold |
+| `escalated` | The larger model evaluated the question afresh |
+| `fast_unavailable` | The small model failed to deliver a usable label. The larger model answered. |
+| `deep_unavailable` | The larger check failed. A valid preliminary answer survived, marked as fallback evidence. |
+
+Missing option scores cannot qualify for early exit. The policy requires local constrained responses. A non-local fast endpoint, `--plain` and `--full-context` are incompatible with `--cascade`. If you only use `--llm` or `--deep`, the existing routes are unchanged.
+
+[FrugalGPT](https://arxiv.org/abs/2305.05176) studies model cascades. [RouteLLM](https://arxiv.org/abs/2406.18665) studies routing learned from preference data. Here the policy is a small deterministic rule with a skill check. It is tested using [a separate evaluation protocol](protocol.md#when-to-ask-the-larger-model).
+
+### Reproduce the three-way comparison
+
+Use a fresh terminal per model. Disable llama.cpp's prompt cache in both. This prevents processing the same question with several policies from making the last one unusually fast.
+
+```sh
+LLAMA_ARG_CACHE_PROMPT=0 scripts/model.sh fast
+LLAMA_ARG_CACHE_PROMPT=0 scripts/model.sh deep
+```
+
+Once both are ready, run these commands from the repository root. Each output line records all three decisions, the arm order and exact-match scores. Reference labels never enter the agent's input.
+
+```sh
+cargo build --release --locked --bin brain --example choices
+for part in Easy Challenge; do
+  curl -fSs "https://datasets-server.huggingface.co/rows?dataset=allenai%2Fai2_arc&config=ARC-$part&split=validation&offset=100&length=100" -o ".local/$part.json"
+  target/release/examples/choices --compare-policies --after target/release/brain \
+    --data ".local/$part.json" > ".local/$part.jsonl"
+done
+```

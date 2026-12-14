@@ -138,3 +138,20 @@ The restricted reader may use only the causal background, visible information an
 Count every input, including parse errors, as an opportunity. Count an unresolved interval as undetermined. A positive or negative contrast inside a valid one-sided bound can support a decision. Use the same rules on all worlds. Rounding warnings do not remove a response from the score. Reverse the lexical ordering of the variable names on a second pass and count changes in interpretation basis, polarity or numerical endpoints beyond 1e-9.
 
 The SHA-256 of `examples/causal_read.rs` is `2f06588df97ddf3fcac5d7237486d134e67eb7e82af702a3d060ca2ec374d385`. The output of `LC_ALL=C sha256sum src/causal/reading/*.rs src/causal/graph.rs src/causal/mod.rs | sha256sum` in the development environment is `30c4c2fc1663948e2c1b26a2243e38bf7e9e020483afd52c76fa4883ee5ffd52`. The development split contains 1,107 questions. All source versions are frozen before the test split is evaluated.
+
+## When to ask the larger model
+
+Freeze the local routing rule before evaluating **zero-based rows 100–199** from each AI2 ARC validation split. The previous comparison used rows 0–99. The new inputs are Hugging Face datasets-server responses for `allenai/ai2_arc`, `offset=100`, `length=100`. The ARC-Easy response has SHA-256 `dcdf46d2620ab117858305cc9a3f7083218b58fec497216fd20b730cb2dc4010` and ARC-Challenge has `ffece170b1fb7f81bc0e7981d03dac7521c4b14c32ac7499911e855094dc92d0`. Formatting or metadata updates can change response hashes. No prompt-specific corrections or exclusions are allowed. This tests the harness on unseen evaluation rows. The base models' training sets may overlap with public questions.
+
+Use three policies on all 200 questions. Use fresh state, the same release executable, no prior grades, the pinned local Qwen models, the same option-format instruction and zero initial adapter scales. Compare the adaptive 0.5B model alone, the existing dual-model router and the new cascade. Keep the existing handling of interdependent options and resource limits. Disable prompt reuse for all three arms. Cycle execution order per row. Time process launch through exit, including local model calls. Do not train on answers. Include a failure as incorrect.
+
+The development set was the first 36 ARC-Easy training questions. A single fast prediction got 23 correct and a single large prediction got 35. The following decisions were made from those 36 rows alone. For an eligible choice with adequate resources, try one fast token. Stop on a complete top-two natural log score gap of at least 3.0. Otherwise use the original larger-model policy without telling it the fast answer. Explicit extra care, retry or weak skills skip the shortcut. On the development scores this rule would have asked for 23 larger passes and answered 34 correctly. A larger margin of 5 would have requested 30. These are development estimates.
+
+Use exact labels as the primary outcome. For each arm report accuracy, invalid labels, failures, total model calls, median, mean and nearest-rank 95th percentile end-to-end latency. Count larger-model requests and questions sent to that model separately. Report the paired gains and losses of the cascade against each comparator, with descriptive two-sided exact binomial tests on discordant pairs. Separately inspect the error rate where the fast exit was taken. Report any execution discrepancies. A nonsignificant difference does not establish equivalence.
+
+Frozen source hashes (SHA-256) follow.
+
+* `src/choice.rs` — `1cc467beef3ac035f0a389d3d3a59aa1235970bd05c9d6b36c58fa0861e4d5d0`
+* `src/choice/screen.rs` — `12dff104bb75f65ae316d2603cd3bbeda9e61b894b31779e6d497d5722e35168`
+* `src/reason.rs` — `132aa9e35b03992c828640b12901d960ae6440f9beb653e7d5a1cd7462cf8ac2`
+* `examples/choices.rs` — `47dafa8581411d9932835d49b0382dab5ba87605d1177288a2f896060a3c27d3`
