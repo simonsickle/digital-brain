@@ -754,7 +754,11 @@ function paintResearch({brain:b,resources:r,outcome:o,assessment,focus_question}
             meter.value=value;
             meter.setAttribute('aria-label',label);
         }
-        node(row,'strong',value==null?'No candidate':percentage(value));
+        node(row,'strong',value==null?'No candidate':value>0&&value<.01?'<1%':value>.99&&value<1?'>99%':percentage(value));
+    }
+    if(assessment.model){
+       const n=assessment.model.prior_grades;
+       node($('judgment-scale'),'div','Estimated from word probabilities'+(n?' and '+n+' earlier grade'+(n===1?'':'s'):'')+'. No independent check.','note');
     }
  }
  const skills=Object.entries(m.initial);

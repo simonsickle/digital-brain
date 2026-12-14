@@ -613,3 +613,191 @@ fn a_late_memory_check_cannot_revive_a_closed_question() {
         assert_eq!(b.monitor.pending.is_none(), accepted);
     }
 }
+
+#[derive(Clone, Copy)]
+struct Scored {
+    route: &'static str,
+    reply: &'static str,
+    minimum: f64,
+    evidence: Evidence,
+}
+
+impl Scored {
+    fn new(minimum: f64) -> Self {
+        Self {
+            route: "fast",
+            reply: "Lena Wren",
+            minimum,
+            evidence: Evidence::Unchecked,
+        }
+    }
+}
+impl Cortex for Scored {
+    fn name(&self) -> &str {
+        self.route
+    }
+    fn propose(&self, c: &Context) -> anyhow::Result<Proposal> {
+        Answer(self.reply).propose(c)
+    }
+    fn infer(&self, c: &Context) -> anyhow::Result<brain::Answer> {
+        let mut audit = brain::Audit::new(self.route, self.evidence, 1);
+        audit.likelihood = Some(brain::confidence::ReplyLikelihood {
+            tokens: 3,
+            minimum: self.minimum,
+            mean: self.minimum * 0.5,
+        });
+        Ok(brain::Answer {
+            audit,
+            proposal: self.propose(c)?,
+        })
+    }
+}
+#[test]
+fn a_plausible_word_sequence_can_be_a_better_target_for_curiosity_than_a_very_unlikely_one() {
+    use brain::confidence::Basis;
+    let mut b = Brain::default();
+    b.execute(say(OTHER), &Scored::new(-4.)).unwrap();
+    let unlikely = b.assessment().unwrap();
+    assert_eq!(unlikely.basis, Basis::TokenModel);
+    assert_eq!(unlikely.level, Level::Doubtful);
+    assert!(unlikely.score.unwrap() < 0.05);
+    b.execute(say(Q), &Scored::new(-0.85)).unwrap();
+    let plausible = b.assessment().unwrap();
+    assert_eq!(plausible.level, Level::Tentative);
+    assert!(plausible.curiosity > 0.9 && plausible.curiosity > unlikely.curiosity);
+    assert_eq!(b.notebook.focus().unwrap().question, Q);
+    assert_eq!(plausible.model.unwrap().prior_grades, 0);
+    assert_eq!(
+        plausible.model.unwrap().unadjusted,
+        plausible.score.unwrap()
+    );
+    assert_eq!(b.think(&Reflex).unwrap().source, "curiosity");
+    assert!(b.notebook.gaps().iter().any(|g| g.question == Q && g.asked));
+    assert_eq!(b.self_model.models.fast.graded, 0);
+    grade(&mut b, false);
+    assert_eq!(b.self_model.models.fast.graded, 1);
+    assert_eq!(b.self_model.recent[0].assessment, Some(plausible));
+    assert_eq!(
+        b.self_model.calibration.summary(None).total.brier(),
+        plausible.score.map(|p| p.powi(2))
+    );
+}
+
+#[test]
+fn only_a_grade_for_a_scored_first_pass_updates_the_model_correction() {
+    let model = Scored::new(-0.85);
+    let mut seed = Brain::default();
+    seed.execute(say(Q), &model).unwrap();
+    let initial = seed.assessment().unwrap().score.unwrap();
+    let mut values = vec![];
+    for right in [false, true] {
+        let mut b = seed.clone();
+        b.execute(
+            Command::Feedback {
+                reward: if right { -1. } else { 1. },
+            },
+            &Reflex,
+        )
+        .unwrap();
+        assert_eq!(b.self_model.models.fast.graded, 0);
+        grade(&mut b, right);
+        let mut value = serde_json::to_value(&b).unwrap();
+        let mut restored: Brain = serde_json::from_value(value.clone()).unwrap();
+        restored.self_model.validate().unwrap();
+        value["self_model"]["models"]["fast"]["offset"] = 100.into();
+        assert!(
+            serde_json::from_value::<Brain>(value)
+                .unwrap()
+                .self_model
+                .validate()
+                .is_err()
+        );
+        restored.execute(say(OTHER), &model).unwrap();
+        let next = restored.assessment().unwrap();
+        assert_eq!(next.model.unwrap().prior_grades, 1);
+        assert_eq!(next.model.unwrap().unadjusted, initial);
+        assert!(next.describe().contains("initial"));
+        values.push(next.score.unwrap());
+        for control in [
+            Scored {
+                reply: "I don't know.",
+                ..model
+            },
+            Scored {
+                route: "detailed",
+                ..model
+            },
+            Scored {
+                evidence: Evidence::Reviewed,
+                ..model
+            },
+            Scored {
+                evidence: Evidence::Exact,
+                ..model
+            },
+        ] {
+            restored.execute(say(OTHER), &control).unwrap();
+            assert!(restored.assessment().unwrap().model.is_none());
+            grade(&mut restored, !right);
+            assert_eq!(restored.self_model.models.fast.graded, 1);
+        }
+    }
+    assert!(values[0] < initial && values[1] > initial);
+    let mut value = serde_json::to_value(seed).unwrap();
+    value["self_model"]
+        .as_object_mut()
+        .unwrap()
+        .remove("models");
+    let restored: Brain = serde_json::from_value(value).unwrap();
+    restored.self_model.validate().unwrap();
+    assert_eq!(restored.self_model.models.fast.graded, 0);
+}
+
+#[test]
+fn calibration_follows_the_delivered_worker_and_never_the_superseded_one() {
+    let mut b = Brain::default();
+    let mut live = Live::default();
+    let (_, old) = live.step(&mut b, say(OTHER), true).unwrap();
+    let (_, fresh) = live.step(&mut b, say(Q), true).unwrap();
+    assert!(!live.receive(&mut b, old.unwrap().speak(&Scored::new(-4.)).unwrap()));
+    assert!(b.assessment().is_none());
+    assert!(live.receive(&mut b, fresh.unwrap().speak(&Scored::new(-0.85)).unwrap()));
+    let score = b.assessment().unwrap();
+    assert_eq!(score.level, Level::Tentative);
+    assert!(score.model.is_some());
+    grade(&mut b, false);
+    assert_eq!(b.self_model.models.fast.graded, 1);
+    assert_eq!(b.self_model.recent[0].assessment, Some(score));
+}
+
+#[test]
+#[ignore = "requires scripts/model.sh fast"]
+fn a_local_model_receives_a_readout_in_one_request() {
+    use brain::{
+        confidence::{Adjustment, Basis},
+        cortex::Chat,
+    };
+    let fast = Chat::new(
+        "http://127.0.0.1:8099/v1/chat/completions".into(),
+        "qwen".into(),
+        true,
+    )
+    .unwrap();
+    let mut b = Brain::default();
+    let t = b
+        .execute(say("What is the capital of Italy?"), &fast)
+        .unwrap()
+        .turn
+        .unwrap();
+    assert!(t.warning.is_none(), "{:?}", t.warning);
+    let a = t.audit.unwrap();
+    assert_eq!(a.calls, 1);
+    let l = a.likelihood.unwrap();
+    let j = b.assessment().unwrap();
+    assert_eq!(j.basis, Basis::TokenModel);
+    assert_eq!(j.score, l.fast_score(Adjustment::default()));
+    eprintln!("{} {} {:?}", t.reply, j.describe(), l);
+    assert_eq!(b.self_model.models.fast.graded, 0);
+    grade(&mut b, t.reply.to_lowercase().contains("rome"));
+    assert_eq!(b.self_model.models.fast.graded, 1);
+}

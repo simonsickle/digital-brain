@@ -1,5 +1,7 @@
 //! Subjective confidence in a particular candidate. Keep this separate from
 //! the measured accuracy of the method, the answer itself and reward.
+mod adjustment;
+pub use adjustment::{Adjustment, Estimate, Models};
 mod likelihood;
 pub mod record;
 use crate::{
@@ -43,6 +45,7 @@ pub enum Basis {
     Lead,
     Conflict,
     Inference,
+    TokenModel,
     Agreement,
     Review,
     Interpretation,
@@ -62,6 +65,8 @@ pub struct Confidence {
     pub score: Option<f64>,
     pub curiosity: f64,
     pub basis: Basis,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<Estimate>,
 }
 
 impl Confidence {
@@ -71,6 +76,7 @@ impl Confidence {
             score,
             curiosity,
             basis,
+            model: None,
         }
     }
     fn candidate(score: f64, basis: Basis) -> Self {
@@ -132,7 +138,12 @@ impl Confidence {
             }
         }
     }
-    pub(crate) fn assess(forecast: &Forecast, a: &Audit, reply: &str) -> Option<Self> {
+    pub(crate) fn assess(
+        forecast: &Forecast,
+        a: &Audit,
+        reply: &str,
+        models: &Models,
+    ) -> Option<Self> {
         if a.evidence == Evidence::Deferred {
             return None;
         }
@@ -173,6 +184,14 @@ impl Confidence {
         if a.route == "template" || (!hedge && no_candidate(&s)) {
             return Some(Self::unknown());
         }
+        if forecast.domain == Domain::Knowledge
+            && !forecast.review
+            && let Some((score, details)) = models.assess(a)
+        {
+            let mut prediction = Self::candidate(score, Basis::TokenModel);
+            prediction.model = Some(details);
+            return Some(prediction);
+        }
         // Use one history at a time. Most prior labels appear in both.
         // A few grades can move the estimate, without immediately eclipsing
         // the evidence available for this answer.
@@ -211,6 +230,15 @@ impl Confidence {
         let bounded = |v: f64| (0.0..=1.0).contains(&v);
         self.score.is_none_or(bounded)
             && bounded(self.curiosity)
+            && (self.basis == Basis::TokenModel) == self.model.is_some()
+            && self.model.is_none_or(|d| {
+                bounded(d.unadjusted)
+                    && d.prior_grades < u64::MAX / 2
+                    && self.score.is_some_and(|p| {
+                        ConfidenceLevel::for_score(p) == self.level
+                            && (self.curiosity - 4. * p * (1. - p)).abs() < 1e-8
+                    })
+            })
             && match self.level {
                 ConfidenceLevel::Unknown
                 | ConfidenceLevel::Partial
@@ -237,6 +265,9 @@ impl Confidence {
             Basis::Lead => "I have a lead, but no supported answer yet.",
             Basis::Conflict => "The available answers disagree.",
             Basis::Inference => "I have a candidate answer without independent evidence.",
+            Basis::TokenModel => {
+                "I estimate the chance of matching a factual answer from how predictable my words were on similar questions. I have no independent check."
+            }
             Basis::Agreement => "The answers agreed. They could share a mistake.",
             Basis::Review => "I reviewed the answer without an independent check.",
             Basis::Interpretation => "The result depends on how I interpreted the question.",
@@ -255,14 +286,26 @@ impl Confidence {
             Basis::Grade => "You rejected the response. I need to revisit it.",
         };
         let score = match self.score {
-            Some(p) => format!(" · subjective confidence {:.0}%", 100. * p),
+            Some(p) => format!(" · subjective confidence {}", percentage(p)),
             None => String::new(),
         };
+        let grades=self.model.filter(|d|d.prior_grades>0).map_or_else(String::new,|d|
+            format!(" I adjusted the initial {} using {} previous graded responses from this model.",percentage(d.unadjusted),d.prior_grades));
         format!(
-            "{:?}{score} · curiosity {:.0}%. {why}",
+            "{:?}{score} · curiosity {:.0}%. {why}{grades}",
             self.level,
             100. * self.curiosity
         )
+    }
+}
+
+pub(crate) fn percentage(p: f64) -> String {
+    if p > 0. && p < 0.01 {
+        "<1%".into()
+    } else if p > 0.99 && p < 1. {
+        ">99%".into()
+    } else {
+        format!("{:.0}%", 100. * p)
     }
 }
 

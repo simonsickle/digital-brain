@@ -171,18 +171,29 @@ fn auc_interval(data: &[(f64, bool)]) -> Option<[f64; 2]> {
     let delta = 1.96 * (variance_of_mean(&p)? + variance_of_mean(&n)?).sqrt();
     Some([(area - delta).max(0.), (area + delta).min(1.)])
 }
-fn paired_improvement(model: &Fit, data: &[(ReplyLikelihood, bool)]) -> Value {
+fn paired_improvement(
+    data: &[(ReplyLikelihood, bool)],
+    label: &str,
+    baseline: impl Fn(ReplyLikelihood) -> f64,
+    candidate: impl Fn(ReplyLikelihood) -> f64,
+) -> Value {
     let changes: Vec<_> = data
         .iter()
         .map(|(x, y)| {
             let y = f64::from(*y);
-            (model.baseline - y).powi(2) - (model.minimum.predict(x.minimum) - y).powi(2)
+            (baseline(*x) - y).powi(2) - (candidate(*x) - y).powi(2)
         })
         .collect();
     let gain = changes.iter().sum::<f64>() / changes.len() as f64;
     let interval =
         variance_of_mean(&changes).map(|v| [gain - 1.96 * v.sqrt(), gain + 1.96 * v.sqrt()]);
-    json!({"base_minus_minimum":gain, "interval_95":interval})
+    json!({(label):gain, "interval_95":interval})
+}
+// A log probability never exceeds zero. A finite intercept therefore
+// caps the fitted confidence even if the token was nearly certain. Test
+// the same estimator on the log odds of the least likely token.
+fn minimum_log_odds(x: ReplyLikelihood) -> f64 {
+    x.minimum - (-x.minimum.exp_m1()).max(1e-6).ln()
 }
 fn summary(data: &[(f64, bool)]) -> Value {
     let n = data.len();
@@ -231,6 +242,22 @@ fn metrics(
     }
     out
 }
+/// A separate, chronological replay. First score each forecast and only
+/// then expose its outcome to the intercept. No response is regenerated.
+fn after_feedback(
+    predict: impl Fn(ReplyLikelihood) -> f64,
+    data: &[(ReplyLikelihood, bool)],
+) -> Value {
+    let mut adjustment = brain::confidence::Adjustment::default();
+    let mut scored = Vec::with_capacity(data.len());
+    for &(x, y) in data {
+        let raw = predict(x);
+        let p = adjustment.predict(raw).expect("bounded prediction");
+        scored.push((p, y));
+        assert!(adjustment.observe(raw, y));
+    }
+    json!({"all":summary(&scored),"first_20":summary(&scored[..20.min(scored.len())]),"after_20":summary(&scored[20.min(scored.len())..]),"final":adjustment})
+}
 pub fn evaluate(dev: &[Trial], test: &[Trial]) -> Result<Value> {
     let mut seen = BTreeSet::new();
     validate(dev, &mut seen)?;
@@ -241,15 +268,41 @@ pub fn evaluate(dev: &[Trial], test: &[Trial]) -> Result<Value> {
         "evaluation must follow calibration on the same profile"
     );
     let model = fit(dev)?;
+    let odds = Curve::fit(&labels(dev), minimum_log_odds)?;
+    let primary = |x: ReplyLikelihood| model.minimum.predict(x.minimum);
+    let secondary = |x| odds.predict(minimum_log_odds(x));
     let data = labels(test);
     ensure!(!data.is_empty(), "no scorable test cases");
     Ok(json!({"fit":model,"evaluation":counts(test),
-        "brier_gain":paired_improvement(&model,&data),
+        "brier_gain":paired_improvement(&data,"base_minus_minimum",|_|model.baseline,primary),
+        "graded_replay":after_feedback(primary,&data),
         "neutral":metrics(&data,|_|0.5,false),
         "base_rate":metrics(&data,|_|model.baseline,false),
         "mean":metrics(&data,|x|model.mean.predict(x.mean),false),
-        "minimum":metrics(&data,|x|model.minimum.predict(x.minimum),true)
+        "minimum":metrics(&data,primary,true),
+        "secondary":{
+            "fit":odds,
+            "minimum_log_odds":metrics(&data,secondary,true),
+            "brier_gain":paired_improvement(&data,"minimum_minus_log_odds",primary,secondary),
+            "graded_replay":after_feedback(secondary,&data)
+        }
     }))
+}
+
+#[test]
+fn log_odds_handle_certainty_and_tiny_probabilities() {
+    let signal = |p: f64| {
+        minimum_log_odds(ReplyLikelihood {
+            minimum: p,
+            mean: p,
+            tokens: 1,
+        })
+    };
+    assert!(signal(0.).is_finite());
+    assert!((signal(0.5_f64.ln())).abs() < 1e-15);
+    assert!((signal(0.8_f64.ln()) - 4.0_f64.ln()).abs() < 1e-12);
+    assert_eq!(signal(-1000.), -1000.);
+    assert!(signal(-1e-9) < signal(0.));
 }
 
 #[test]
@@ -307,6 +360,12 @@ fn test_labels_cannot_change_the_fit_or_reuse_training_subjects() {
     test[0].matched = true;
     let changed = evaluate(&dev, &test).unwrap();
     assert_eq!(original["fit"], changed["fit"]);
+    assert_eq!(original["secondary"]["fit"], changed["secondary"]["fit"]);
+    assert_eq!(
+        original["secondary"]["minimum_log_odds"]["auroc"],
+        original["minimum"]["auroc"]
+    );
+    assert!(original["secondary"]["brier_gain"]["minimum_minus_log_odds"].is_number());
     assert_ne!(original["minimum"]["brier"], changed["minimum"]["brier"]);
     test[0].subject = 10;
     assert!(evaluate(&dev, &test).is_err());

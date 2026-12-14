@@ -232,6 +232,7 @@ pub struct SelfModel {
     pub initial: BTreeMap<Domain, Reliability>,
     pub revisions: BTreeMap<Domain, Reliability>,
     pub calibration: crate::confidence::record::Calibration,
+    pub models: crate::confidence::Models,
     pub latest: Option<Attempt>,
     pub recent: Vec<Attempt>,
     pub choice: Option<Choice>,
@@ -266,7 +267,7 @@ impl SelfModel {
         self.latest = Some(Attempt {
             minute,
             question: clip(text, 512),
-            assessment: Confidence::assess(&forecast, audit, reply),
+            assessment: Confidence::assess(&forecast, audit, reply, &self.models),
             forecast,
             method: clip(&audit.route, 80),
             evidence: audit.evidence,
@@ -284,7 +285,7 @@ impl SelfModel {
             a.evidence = audit.evidence;
             a.post_answer = audit.confidence;
             a.likelihood = audit.likelihood;
-            a.assessment = Confidence::assess(&a.forecast, audit, reply);
+            a.assessment = Confidence::assess(&a.forecast, audit, reply, &self.models);
             a.selection = audit.selection.clone();
         }
     }
@@ -298,6 +299,7 @@ impl SelfModel {
         a.graded = Some(correct);
         if let Some(j) = a.assessment {
             self.calibration.grade(a.forecast.domain, j, correct);
+            self.models.grade(a, j, correct);
         }
         let by_type = if a.forecast.review {
             &mut self.revisions
@@ -315,6 +317,7 @@ impl SelfModel {
     }
     pub fn validate(&self) -> Result<()> {
         ensure!(self.calibration.valid(), "invalid confidence history");
+        ensure!(self.models.valid(), "invalid model calibration");
         ensure!(self.recent.len() <= 12, "too many recent grades");
         for r in self.initial.values().chain(self.revisions.values()) {
             ensure!(
@@ -330,6 +333,13 @@ impl SelfModel {
                     && a.method.chars().count() <= 80
                     && a.selection.as_ref().is_none_or(|s| s.valid())
                     && a.assessment.is_none_or(Confidence::valid_issued)
+                    && a.assessment
+                        .and_then(|j| j.model)
+                        .is_none_or(|_| a.likelihood.is_some()
+                            && a.method == "fast"
+                            && a.evidence == Evidence::Unchecked
+                            && a.forecast.domain == Domain::Knowledge
+                            && !a.forecast.review)
                     && a.likelihood
                         .is_none_or(crate::confidence::ReplyLikelihood::valid)
                     && a.forecast.correct <= a.forecast.examples
@@ -611,7 +621,10 @@ impl Brain {
             if (self.later_finding().is_some() || a.graded.is_some())
                 && let Some(p) = a.assessment.and_then(|j| j.score)
             {
-                s.push_str(&format!("My original confidence was {:.0}%. ", 100. * p));
+                s.push_str(&format!(
+                    "My original confidence was {}. ",
+                    crate::confidence::percentage(p)
+                ));
             }
             s.push_str(&a.forecast.describe());
             match a.evidence {

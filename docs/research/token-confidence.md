@@ -34,6 +34,12 @@ Expect some run-to-run variation. Even at temperature zero, CPU execution, promp
 
 The report includes approximate 95% intervals for AUROC and for the improvement in Brier score over a constant trained on the same development data. The first uses the two sets of placements from [DeLong et al.](https://doi.org/10.2307/2531595) with half credit for ties. The second uses the standard error of the paired changes in squared error. The normal approximations treat subjects as independent and keep the trained curve fixed. They omit fitting uncertainty and any dependence among questions about related works. Interpret them cautiously for small groups.
 
+## Can the fast model express high confidence?
+
+Even when every generated token is nearly certain, the primary fit on the development sample tops out at about 79%. The highest band starts at 85%. A secondary analysis uses the log odds of the least likely token. For minimum log probability `x` the predictor is `x − log(max(0.000001, 1 − exp(x)))`. It has the same order as the original predictor and the same number of fitted parameters. It can give a very different value near certainty.
+
+We chose this comparison on the 2,400 development questions and fixed the coefficients before inspecting held-out results. The primary test still compares the minimum log probability fit with the development base rate. For the secondary test, compare the paired squared errors to the primary fit on both the 1,200 reserved questions and the capital cities below. Require the lower bound of each approximate 95% interval on improvement to exceed zero before considering a switch. No test-set grades enter either fixed curve.
+
 ## Does a shorter factual answer help?
 
 A small model sometimes answers a simple question with the wrong name and an elaborate biography. Compare two instructions to the local Qwen3 4B server on the same **development** questions. Use `scripts/model.sh deep` for this comparison. Run one collection at a time on a small CPU.
@@ -60,3 +66,16 @@ $P evaluate .local/popqa/development.jsonl .local/popqa/capitals.jsonl
 ```
 
 Ask “What is the capital of …?” for entries marked as UN members with exactly one capital in this database. Only that listed spelling counts, with the same whole-word normalization. The database is one source, with its own conventions for spellings, multiple seats of government and disputed capitals. The evaluation measures agreement with this source. Do not refit to the geography outcomes.
+
+## Learning a personal correction
+
+The [fixed curve](../../calibration/fast.json) estimates the chance that a short answer from the bundled fast model mentions a listed answer. Its input is the lowest log probability among the tokens of the reply. The model receives no list of names at prediction time. The assessment records the original curve prediction, the number of previous applicable grades and the score actually issued. A recognized abstention has no candidate and trains no correction. The question, response and original grade target remain distinct from any later findings.
+
+[Guo et al.](https://arxiv.org/abs/1706.04599) discuss learning a mapping from neural scores to probabilities. [Herbster and Warmuth](https://doi.org/10.1023/A:1007424614876) describe sharing prediction weight across experts to adapt to change. This implementation borrows those ideas. The online rule is a design choice for this simulator. It has two predictions for the same answer.
+
+1. The fixed forecast is `p`. For numerical stability it stays between `1e-9` and `1 − 1e-9`.
+2. A second forecast `q` adds a learned offset to the log odds of `p`. An initial offset of zero gives the same result. The combined forecast is `p + w(q − p)`, where the personal correction starts at `w = 0.10`. Both forecasts preserve the ordering of items for a fixed learner state.
+3. After a grade, update the weight according to how much probability the two forecasts gave to the observed result. The posterior weight is `w × likelihood(q) / likelihood(combined)`. Retain 98% of the posterior and return 2% to the starting mix. A single lucky result cannot permanently switch off either predictor.
+4. Update `I = 0.98 I + q(1 − q)` and add `(grade − q) / (1 + I)` to the offset, bounded to [−4, 4]. This is a regularized online Newton step on the intercept. The correction can follow changing performance. A grade for another method, an ungraded response or a reward never trains it.
+
+The `graded_replay` section evaluates these updates in sample order. Each forecast is recorded **before** revealing that trial's outcome. It uses the automated match as a simulated grade. It holds the recorded replies fixed. In normal use it learns from your explicit correctness grades, which may be selective or follow different criteria. The primary held-out results in `minimum` never use evaluation grades.

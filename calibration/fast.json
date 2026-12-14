@@ -1,0 +1,21 @@
+{
+  "development": {
+    "matches": 279,
+    "matches_before_exclusions": 352,
+    "no_usable_likelihood": 34,
+    "question_contains_alias": 76,
+    "rated": 2287,
+    "recognized_abstentions": 3,
+    "start": 0,
+    "trials": 2400
+  },
+  "baseline": 0.12232415902140673,
+  "minimum": {
+    "intercept": 1.3366237762122464,
+    "slope": 1.6861190455994535
+  },
+  "mean": {
+    "intercept": 0.7097415062154697,
+    "slope": 5.226037963843516
+  }
+}

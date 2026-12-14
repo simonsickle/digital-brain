@@ -112,6 +112,8 @@ To see the brain return to an unfinished question after sleep, run `target/relea
 
 Try “How sure are you?” and “What are you curious about?” after a factual answer. A plausible guess can prompt one request for evidence on `/think`. Add a matching passage with `/read` and let the agent think again. [Confidence and curiosity](docs/research/confidence.md) explains the scores and the difference between a lead, a checked result and a correctness grade.
 
+With `scripts/model.sh fast` running, try `target/release/brain --llm repl`. Ask two short factual questions and follow each with `/self confidence`. The [fast model estimate](docs/research/token-confidence.md) uses how predictable the reply was, then adapts to your grades. Different answers can get different scores even before you give the first grade.
+
 Ask “Why did you feel that way?” or use `/self feelings`. The agent can replay its last appraisal with social feedback, body signals, learned expectations and other inputs removed. It separates the reaction at that instant from how it feels now. See [how to interpret the comparisons](docs/research/appraisal.md) and [try the example](scripts/feelings.jsonl).
 
 ## Change a neural link
@@ -323,6 +325,7 @@ scripts/check.sh
 cargo run --release --locked --example access
 cargo run --release --locked --example matched
 cargo run --release --locked --example sources
+cargo test --release --test confidence a_local_model -- --ignored --nocapture
 cargo test --release --test runtime pipe_roundtrip -- --ignored --nocapture
 # With the two model servers started
 cargo test --release --test runtime live_ -- --ignored --test-threads=1 --nocapture
