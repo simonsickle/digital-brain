@@ -29,19 +29,7 @@ impl<'a> Plan<'a> {
     pub(super) fn parse(q: &'a str) -> Option<Self> {
         let (property, subject) = Property::parse(q)?;
         let subject = starts(subject, "the ")?;
-        for (role, active, passive) in [
-            ("author", "wrote", "written"),
-            ("writer", "wrote", "written"),
-            ("designer", "designed", "designed"),
-            ("architect", "designed", "designed"),
-            ("director", "directed", "directed"),
-            ("inventor", "invented", "invented"),
-            ("composer", "composed", "composed"),
-            ("creator", "created", "created"),
-            ("founder", "founded", "founded"),
-            ("painter", "painted", "painted"),
-            ("discoverer", "discovered", "discovered"),
-        ] {
+        for &(role, active, passive) in super::attribution::ROLES {
             if let Some(item) = starts(subject, &format!("{role} of "))
                 && !item.is_empty()
                 && item.chars().count() <= 180

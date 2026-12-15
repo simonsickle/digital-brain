@@ -12,6 +12,7 @@ pub mod support;
 
 mod agenda;
 mod assess;
+mod attribution;
 pub mod availability;
 mod category;
 mod chain;

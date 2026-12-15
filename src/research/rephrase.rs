@@ -9,6 +9,16 @@ use unicode_normalization::UnicodeNormalization;
 pub(super) const THRESHOLD: f64 = 0.80;
 pub(super) const REVIEW: f64 = 0.55;
 
+/// Only a complete, explicit role statement may qualify for a second
+/// reading down to even odds. Both readings must select identical bytes.
+pub(super) fn review_floor(q: &str) -> f64 {
+    if super::attribution::Role::parse(q).is_some() {
+        0.50
+    } else {
+        REVIEW
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Recheck {
     pub question: String,
@@ -17,7 +27,7 @@ pub struct Recheck {
 impl Recheck {
     pub(super) fn validate(&self, q: &str, c: &Citation) -> Result<()> {
         ensure!(
-            (REVIEW..THRESHOLD).contains(&self.initial_estimate)
+            (review_floor(q)..THRESHOLD).contains(&self.initial_estimate)
                 && valid_text(&self.question, 512)
                 && alternative(q).as_deref() == Some(self.question.as_str())
                 && c.exact.is_some_and(|p| p >= THRESHOLD)
@@ -177,8 +187,19 @@ fn individual(q: &str) -> Option<(Property, &str)> {
     Some((kind, n))
 }
 pub(super) fn alternative(q: &str) -> Option<String> {
+    if let Some(role) = super::attribution::Role::parse(q) {
+        return Some(role.question());
+    }
     let (kind, n) = individual(q)?;
     Some(kind.reword(n))
+}
+
+pub(super) fn alternative_for_passage(q: &str, text: &str, excerpt: &str) -> Option<String> {
+    use super::attribution::Role;
+    if Role::parse(q).is_some() && (text.trim() != excerpt.trim() || !Role::single(text)) {
+        return None;
+    }
+    alternative(q)
 }
 
 pub(super) fn unqualified(quote: &str) -> bool {
@@ -214,6 +235,9 @@ pub(super) fn unqualified(quote: &str) -> bool {
 /// On a second reading, require the subject, an event and the proposed
 /// answer within the same short statement. Reject common qualifications.
 pub(super) fn grounded(q: &str, quote: &str, answer: &str) -> bool {
+    if let Some(role) = super::attribution::Role::parse(q) {
+        return role.stated(quote, answer);
+    }
     let Some((kind, subject)) = individual(q) else {
         return false;
     };

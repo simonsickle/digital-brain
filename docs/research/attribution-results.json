@@ -1,0 +1,242 @@
+{
+  "previous": {
+    "controlled": {
+      "active": {
+        "n": 54,
+        "supported": 54,
+        "exact": 54,
+        "conflicts": 0,
+        "second_read": 0,
+        "second_exact": 0
+      },
+      "conflict": {
+        "n": 54,
+        "supported": 0,
+        "exact": 0,
+        "conflicts": 54,
+        "second_read": 0,
+        "second_exact": 0
+      },
+      "date": {
+        "n": 54,
+        "supported": 0,
+        "exact": 0,
+        "conflicts": 0,
+        "second_read": 0,
+        "second_exact": 0
+      },
+      "different role": {
+        "n": 54,
+        "supported": 0,
+        "exact": 0,
+        "conflicts": 0,
+        "second_read": 0,
+        "second_exact": 0
+      },
+      "hedge": {
+        "n": 54,
+        "supported": 52,
+        "exact": 0,
+        "conflicts": 0,
+        "second_read": 0,
+        "second_exact": 0
+      },
+      "joint credit": {
+        "n": 54,
+        "supported": 54,
+        "exact": 54,
+        "conflicts": 0,
+        "second_read": 0,
+        "second_exact": 0
+      },
+      "negative": {
+        "n": 54,
+        "supported": 0,
+        "exact": 0,
+        "conflicts": 0,
+        "second_read": 0,
+        "second_exact": 0
+      },
+      "other object": {
+        "n": 54,
+        "supported": 16,
+        "exact": 0,
+        "conflicts": 0,
+        "second_read": 0,
+        "second_exact": 0
+      },
+      "paragraph": {
+        "n": 54,
+        "supported": 54,
+        "exact": 54,
+        "conflicts": 0,
+        "second_read": 0,
+        "second_exact": 0
+      },
+      "passive": {
+        "n": 54,
+        "supported": 54,
+        "exact": 54,
+        "conflicts": 0,
+        "second_read": 0,
+        "second_exact": 0
+      }
+    },
+    "development": {
+      "squad absent": {
+        "n": 23,
+        "supported": 0,
+        "exact": 0,
+        "conflicts": 0,
+        "second_read": 0,
+        "second_exact": 0
+      },
+      "squad answer": {
+        "n": 17,
+        "supported": 9,
+        "exact": 9,
+        "conflicts": 0,
+        "second_read": 0,
+        "second_exact": 0
+      }
+    },
+    "reserved": {
+      "squad absent": {
+        "n": 12,
+        "supported": 2,
+        "exact": 0,
+        "conflicts": 0,
+        "second_read": 0,
+        "second_exact": 0
+      },
+      "squad answer": {
+        "n": 15,
+        "supported": 14,
+        "exact": 12,
+        "conflicts": 0,
+        "second_read": 0,
+        "second_exact": 0
+      }
+    }
+  },
+  "checked": {
+    "controlled": {
+      "active": {
+        "n": 54,
+        "supported": 54,
+        "exact": 54,
+        "conflicts": 0,
+        "second_read": 0,
+        "second_exact": 0
+      },
+      "conflict": {
+        "n": 54,
+        "supported": 0,
+        "exact": 0,
+        "conflicts": 54,
+        "second_read": 0,
+        "second_exact": 0
+      },
+      "date": {
+        "n": 54,
+        "supported": 48,
+        "exact": 48,
+        "conflicts": 0,
+        "second_read": 48,
+        "second_exact": 48
+      },
+      "different role": {
+        "n": 54,
+        "supported": 0,
+        "exact": 0,
+        "conflicts": 0,
+        "second_read": 0,
+        "second_exact": 0
+      },
+      "hedge": {
+        "n": 54,
+        "supported": 0,
+        "exact": 0,
+        "conflicts": 0,
+        "second_read": 0,
+        "second_exact": 0
+      },
+      "joint credit": {
+        "n": 54,
+        "supported": 54,
+        "exact": 54,
+        "conflicts": 0,
+        "second_read": 0,
+        "second_exact": 0
+      },
+      "negative": {
+        "n": 54,
+        "supported": 0,
+        "exact": 0,
+        "conflicts": 0,
+        "second_read": 0,
+        "second_exact": 0
+      },
+      "other object": {
+        "n": 54,
+        "supported": 0,
+        "exact": 0,
+        "conflicts": 0,
+        "second_read": 0,
+        "second_exact": 0
+      },
+      "paragraph": {
+        "n": 54,
+        "supported": 54,
+        "exact": 54,
+        "conflicts": 0,
+        "second_read": 0,
+        "second_exact": 0
+      },
+      "passive": {
+        "n": 54,
+        "supported": 54,
+        "exact": 54,
+        "conflicts": 0,
+        "second_read": 0,
+        "second_exact": 0
+      }
+    },
+    "development": {
+      "squad absent": {
+        "n": 23,
+        "supported": 0,
+        "exact": 0,
+        "conflicts": 0,
+        "second_read": 0,
+        "second_exact": 0
+      },
+      "squad answer": {
+        "n": 17,
+        "supported": 9,
+        "exact": 9,
+        "conflicts": 0,
+        "second_read": 0,
+        "second_exact": 0
+      }
+    },
+    "reserved": {
+      "squad absent": {
+        "n": 12,
+        "supported": 2,
+        "exact": 0,
+        "conflicts": 0,
+        "second_read": 0,
+        "second_exact": 0
+      },
+      "squad answer": {
+        "n": 15,
+        "supported": 14,
+        "exact": 12,
+        "conflicts": 0,
+        "second_read": 0,
+        "second_exact": 0
+      }
+    }
+  }
+}

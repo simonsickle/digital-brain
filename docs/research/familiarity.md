@@ -31,6 +31,8 @@ The [recall calculation](../../src/research/familiarity.rs) runs after delivery 
 
 The experience belongs to the failed attempt. It can increase interest and the salience of the memory of the question. A request spends the extra urge once. A relevant new statement can cue one more check, which must retrieve the actual text again. A grade or dismissal retires the signal. The stored familiarity value has no path to a correct grade, an approved network search or an increase in the probability assigned to a candidate. A familiar falsehood can attract attention too.
 
+The wording of a clue can affect the reader. See [Who made it?](attribution.md) for a test with a year, a second question and conflicting sources.
+
 ## Research basis
 
 [Koriat (1993)](https://doi.org/10.1037/0033-295X.100.4.609) proposed that the feeling of knowing can arise from access to pertinent information, including wrong information. [Koriat and Levy-Sadot (2001)](https://doi.org/10.1037/0278-7393.27.1.34) found that cue familiarity can gate the influence of accessible details. [Brooks, Yang and Köhler (2021)](https://doi.org/10.1080/09658211.2020.1867746) linked feelings of knowing following retrieval failures to choices about what to study again. [Brooks and Köhler (2025)](https://doi.org/10.1016/j.concog.2025.103829) also examined satisfaction after seeing the answer. [Lee et al. (2026)](https://doi.org/10.1016/j.actpsy.2026.106508) report stronger curiosity when a missing fact feels closer to retrieval.

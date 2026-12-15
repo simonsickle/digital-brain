@@ -82,11 +82,11 @@ pub(super) fn assess(
         let mut exact = initial;
         let excerpt = quote(text, s.start, s.end);
         let valid = !s.truncated && super::notebook::valid_text(answer, 200);
-        let alternative = rephrase::alternative(q);
+        let alternative = rephrase::alternative_for_passage(q, text, &excerpt);
         let grounded = alternative.is_none() || rephrase::grounded(q, &excerpt, answer);
         if valid
             && grounded
-            && (rephrase::REVIEW..rephrase::THRESHOLD).contains(&initial)
+            && (rephrase::review_floor(q)..rephrase::THRESHOLD).contains(&initial)
             && let Some(question) = alternative
             && let Some(second) = model.read(&question, text)
             && (s.start, s.end) == (second.start, second.end)
