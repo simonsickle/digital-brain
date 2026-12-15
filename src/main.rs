@@ -280,6 +280,10 @@ impl Session {
             "clarification_interest":visible.then(||self.brain.clarification_interest()).flatten(),
             "familiarity":visible.then(||self.brain.familiarity()).flatten(),
             "search_history":visible.then(||self.brain.notebook.next_history()).flatten(),
+            "discovery":visible.then(||self.brain.notebook.discovery().map(|d|json!({
+                "minute":d.minute,"kind":d.kind,"expected_support":d.expected(),"found":d.found,
+                "interest":d.interest,"prediction_error":d.prediction_error(),"dopamine_pulse":d.dopamine_pulse()
+            }))).flatten(),
             "resources":{"listener":self.brain.listener.is_some(),"reader":reader,"vision":self.brain.sight.encoder.is_some(),"web":web,"investigating":self.brain.notebook.pending(),"library":self.brain.notebook.library().map(|lib|lib.stats().entries)},
             "backend":self.cortex.name(),"plastic":self.brain.agency.plastic,
             "tone":self.brain.experience.tone(),"blend":self.brain.experience.blend(),"adapter_actions":brain::PLASTIC_ACTIONS

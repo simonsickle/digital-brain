@@ -1,0 +1,10 @@
+{"op":"say","text":"The copper barometer stood beside the library window."}
+{"op":"say","text":"Who designed the copper barometer?"}
+{"op":"self_report","aspect":"confidence"}
+{"op":"think"}
+{"op":"self_report","aspect":"learning"}
+{"op":"think"}
+{"op":"say","text":"Lena Wren designed the copper barometer in 1892."}
+{"op":"think"}
+{"op":"self_report","aspect":"learning"}
+{"op":"self_report","aspect":"calibration"}

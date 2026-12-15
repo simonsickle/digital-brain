@@ -27,6 +27,20 @@ pub struct Context {
 fn pct(x: f64) -> i32 {
     (x * 100.).round() as i32
 }
+/// Provide the model with metacognitive signals without exposing the
+/// words of a previous question, its answer or the remembered clues.
+fn uncertainty(g: &crate::research::Gap) -> Option<Value> {
+    let j = g.assessment?;
+    let mut out = json!({"level":j.level, "confidence":j.score.map(pct),
+        "curiosity":pct(j.curiosity),"interest":pct(g.interest()),"new_source":g.ready()});
+    if let Some(f) = g.familiarity {
+        out["familiarity"] = json!(pct(f.intensity()));
+    }
+    if let Some(a) = g.ambiguity {
+        out["possible_ambiguity"] = json!(pct(a.probability));
+    }
+    Some(out)
+}
 impl Context {
     pub fn reconsidering(&self) -> bool {
         self.autonomous && self.signals.get("reconsider").is_some_and(|v| v == true)
@@ -159,16 +173,19 @@ impl Context {
                 .gaps()
                 .iter()
                 .find(|g| g.question.eq_ignore_ascii_case(s.text.trim()))
-                && let Some(j) = g.assessment
+                .and_then(uncertainty)
             {
-                signals["unresolved_question"] = json!({"level":j.level, "confidence":j.score.map(pct), "curiosity":pct(j.curiosity)});
+                signals["unresolved_question"] = g;
             }
-        } else if !orient
-            && let Some(g) = b.notebook.focus()
-            && let Some(j) = g.assessment
+        } else if !orient && let Some(g) = b.notebook.focus().and_then(uncertainty) {
+            signals["open_question"] = g;
+        }
+        if !orient
+            && let Some(d) = b.notebook.discovery()
+            && body.minute.saturating_sub(d.minute) <= 10
         {
-            signals["open_question"] =
-                json!({"level":j.level,"curiosity":pct(j.curiosity),"new_source":g.ready()});
+            signals["recent_search"] = json!({"kind":d.kind,
+                "expected_support":pct(d.expected()),"found_support":d.found});
         }
         if b.needs_check() {
             signals["previous_answer_unresolved"] = json!(true);
@@ -486,6 +503,7 @@ impl Chat {
                         | "calibration"
                         | "unresolved_question"
                         | "open_question"
+                        | "recent_search"
                         | "source_uncertain"
                         | "movement"
                         | "experiment"

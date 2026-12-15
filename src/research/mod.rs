@@ -18,6 +18,8 @@ mod category;
 mod chain;
 mod clarify;
 mod collection;
+mod discovery;
+pub use discovery::{Discovery, SearchKind};
 mod familiarity;
 pub use chain::Chain;
 pub use familiarity::Familiarity;

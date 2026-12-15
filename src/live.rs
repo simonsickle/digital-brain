@@ -246,7 +246,9 @@ impl Live {
             return false;
         }
         if matches!(speech.recipient, Recipient::Intention) {
-            brain.notebook.accept(&speech.audit);
+            if let Some(d) = brain.notebook.accept(&speech.audit) {
+                brain.notice_discovery(d);
+            }
             if speech.action == Action::Create {
                 brain.express(Action::Create, &speech.reply);
             }

@@ -319,7 +319,7 @@ impl Brain {
         } else {
             crate::resolve(cortex, &context)
         };
-        self.notebook.accept(&audit);
+        let discovery = self.notebook.accept(&audit);
         if let Some(q) = &question
             && let Some(a) = &self.self_model.latest
         {
@@ -425,6 +425,9 @@ impl Brain {
         self.learn(action, r);
         self.circuit
             .reinforce(action, self.agency.reward.dopamine_pulse);
+        if let Some(d) = discovery {
+            self.notice_discovery(d);
+        }
         self.self_model.choice = Some(crate::self_model::Choice::capture(
             self.body.minute,
             true,

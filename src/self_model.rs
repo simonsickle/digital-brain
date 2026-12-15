@@ -734,6 +734,9 @@ impl Brain {
         };
         let describe_learning = || {
             let mut s = vec![];
+            if let Some(d) = self.notebook.discovery() {
+                s.push(d.describe());
+            }
             for (d, h) in &m.initial {
                 s.push(format!(
                     "{d:?} — {} of {} graded first answers correct.",

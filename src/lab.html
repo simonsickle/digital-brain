@@ -418,6 +418,7 @@ footer{padding:20px 0 30px;color:var(--muted);font-size:12px}
 <div class="row"><h2>Learning</h2><small id="updates"></small></div>
 <div class="metrics" id="visits"></div>
 <div id="reward"></div><p class="note" id="outcome"></p>
+<p class="note" id="discovery" hidden></p>
 <button id="revert">Undo last weight update</button>
 <details><summary>Adapter values</summary><pre id="weights"></pre></details>
 </section>
@@ -760,7 +761,11 @@ function paintResearch({brain:b,resources:r,outcome:o,assessment,focus_question,
         if(gap.ambiguity)node(item,'p','Chance of multiple interpretations · '+percentage(gap.ambiguity.probability));
         if(gap.familiarity)node(item,'p','Familiar cues · '+gap.familiarity.matched+' of '+gap.familiarity.cues);
         if(gap.question===focus_question&&h)node(item,'p','Similar lookups · found support in '+h.supported+' of '+h.attempted+(h.attempted===1?' check':' checks'));
-        if(gap.asked && !gap.checks && !gap.triggered_by && gap.observation==null)node(item,'p',gap.detail_requested!=null?'Asked for clarification':'Asked for a source');
+        if(gap.asked && !gap.triggered_by && gap.observation==null){
+            if(gap.detail_requested!=null)node(item,'p','Asked for clarification');
+            else if(gap.familiarity && gap.checks===1)node(item,'p','Asked for another clue');
+            else if(!gap.checks)node(item,'p','Asked for a source');
+        }
     }
     const cue=gap.triggered_by||(gap.observation!=null?'Observation at minute '+gap.observation:null);
     node(item,'p',cue?'New evidence · '+cue:gap.reason.replaceAll('_',' ')+' · '+gap.checks+(gap.checks===1?' follow-up':' follow-ups'));
@@ -1056,6 +1061,13 @@ function paint(data,command){
  put('updates',data.plastic?ag.adapter.updates+' updates':'Weights fixed');
  metrics('visits',{garden:ag.visits[0],street:ag.visits[1],library:ag.visits[2]});
  gauges('reward',{reward:r.total,'DA pulse':r.dopamine_pulse,relief:r.relief,novelty:r.novelty},'#8068b0');
+ const discovery=data.discovery;
+ $('discovery').hidden=!discovery;
+ if(discovery){
+    const source={reply:'a new clue',reference:'a reference',recall:'an earlier memory'}[discovery.kind];
+    const pulse=discovery.dopamine_pulse;
+    put('discovery','Last check of '+source+' · '+percentage(discovery.expected_support)+' expected chance of support. '+(discovery.found?'Found support.':'No clear answer.')+' Information pulse '+(pulse>0?'+':'')+pulse.toFixed(3)+'.');
+ }
  put('outcome',ag.last_outcome||'Use Think to choose an action without a prompt. Run freely advances 15 minutes per cycle.');
  put('weights',data.adapter_actions.map((a,i)=>a+'  '+ag.adapter.coefficients[i].toFixed(4)).join('\n'));
  put('children',x.descendants.length+' descendants');put('works',x.works.length?'':'No work created yet.');

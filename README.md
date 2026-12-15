@@ -145,6 +145,8 @@ Who designed the copper barometer?
 
 The agent can recognize “copper” and “barometer” without knowing the designer. The first thought rechecks its memory. The second can ask for a clue. Repeat the experiment with a brass clock in the first statement and compare what catches its attention.
 
+With the reader installed, start `target/release/brain --reader .local/reader repl` and repeat the experiment. After the request for a clue, type “Lena Wren designed the copper barometer in 1892.”, then `/think` and `/self learning`. The agent can learn how often a new clue helps. [Finding unexpected evidence](docs/research/discovery.md) shows how that affects simulated dopamine and retention after sleep.
+
 Try “Why did you do that?”, “How confident are you?”, “What have you learned?” and “What would change your mind?” in chat or the REPL. These read recorded state and preserve the current grade. The brain can compare its previous decision with the same scores after removing neural-link contributions. To inspect the forecast for a question before making an attempt, use `/know Where is Lima?`. A weak record in the relevant area can increase the thinking budget.
 
 ```jsonl

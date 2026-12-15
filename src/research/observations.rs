@@ -71,8 +71,15 @@ impl Notebook {
     /// Only a new turn can cue a reply to our question. During compaction
     /// and before a lookup, drop cues whose original texts are gone.
     pub(crate) fn refresh_observations(&mut self, memory: &Memory, new: Option<u64>) {
+        let pending = new.and_then(|_| self.checking_reply());
+        let mut superseded = false;
         for g in &mut self.gaps {
-            if !g.awaiting_observation() || (new.is_none() && g.observation.is_none()) {
+            let checking = pending
+                .as_ref()
+                .is_some_and(|q| q.eq_ignore_ascii_case(&g.question));
+            if !checking
+                && (!g.awaiting_observation() || (new.is_none() && g.observation.is_none()))
+            {
                 continue;
             }
             let previous = g.observation.take();
@@ -85,6 +92,15 @@ impl Notebook {
                 .filter(|(_, text, _)| eligible(text.trim(), &g.question, Some(&terms)))
                 .map(|(t, _, _)| t)
                 .max();
+            if checking && g.observation.is_some() {
+                // A second matching statement arrived before the worker
+                // returned. Reopen the single check, retaining both sources.
+                g.checks = g.checks.saturating_sub(1);
+                superseded = true;
+            }
+        }
+        if superseded && let Some(q) = pending {
+            self.retire_question(&q);
         }
     }
 }

@@ -1,5 +1,6 @@
 //! Remember evidence separately from questions, assessments and model output.
 use super::availability::History;
+use super::discovery::{Information, Prospect};
 use super::library::Library;
 use super::{Document, Finding, Origin, Provider, Request, Verdict, index::keywords};
 use crate::{Audit, Memory};
@@ -86,6 +87,7 @@ struct Project {
     ticket: u64,
     question: String,
     work: Work,
+    prospect: Option<Prospect>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -97,6 +99,8 @@ pub struct Notebook {
     pub(crate) findings: Vec<Finding>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) history: Option<History>,
+    #[serde(skip_serializing_if = "Information::empty")]
+    pub(super) information: Information,
     #[serde(skip)]
     pub(super) library: Option<Arc<Library>>,
     #[serde(skip)]
@@ -148,6 +152,7 @@ impl Notebook {
             "invalid notebook size"
         );
         ensure!(self.verify_gaps(), "invalid open question memory");
+        ensure!(self.information.valid(), "invalid information history");
         ensure!(
             self.history.as_ref().is_none_or(|h| h.availability.valid()),
             "invalid search history"
@@ -196,6 +201,18 @@ impl Notebook {
             self.sources.push(source);
         }
         self.cue(title);
+        // A relevant new document may contradict an in-flight answer.
+        // Leave its cue on the gap and read the current sources together.
+        // Unrelated additions do not invalidate the outstanding check.
+        if self.open.as_ref().is_some_and(|p| {
+            p.work != Work::Assigned
+                && self.gaps.iter().any(|g| {
+                    g.question.eq_ignore_ascii_case(&p.question)
+                        && g.triggered_by.as_deref() == Some(title)
+                })
+        }) {
+            self.open = None;
+        }
         Ok(())
     }
     fn invalidate(&mut self, title: &str) {
@@ -223,6 +240,7 @@ impl Notebook {
         self.gaps.clear();
         self.findings.clear();
         self.history = None;
+        self.information = Information::default();
         self.permits.clear();
         self.open = None;
         self.revision = self.revision.wrapping_add(1);
@@ -262,12 +280,24 @@ impl Notebook {
     pub(crate) fn has_goal(&self) -> bool {
         !self.pending() && (!self.goals.is_empty() || self.active_gap().is_some())
     }
+    pub(super) fn checking_reply(&self) -> Option<String> {
+        let open = self.open.as_ref()?;
+        (open.prospect.as_ref()?.kind == super::SearchKind::Reply).then(|| open.question.clone())
+    }
     fn reserve(&mut self, question: &str, work: Work) -> u64 {
         self.ticket = self.ticket.wrapping_add(1);
+        // Capture the motive and expected yield before the scheduler
+        // consumes the cue. Only a voluntary, local reread is eligible.
+        let prospect = self
+            .gaps
+            .iter()
+            .find(|g| work == Work::Revisit && g.question.eq_ignore_ascii_case(question))
+            .map(|g| self.information.forecast(g));
         self.open = Some(Project {
             ticket: self.ticket,
             question: question.to_owned(),
             work,
+            prospect,
         });
         self.ticket
     }
@@ -571,11 +601,15 @@ impl Notebook {
             self.open = None;
         }
     }
-    pub(crate) fn accept(&mut self, audit: &Audit) {
-        let Some(f) = &audit.finding else { return };
+    pub(crate) fn accept(&mut self, audit: &Audit) -> Option<super::Discovery> {
+        let f = audit.finding.as_ref()?;
         if !self.fresh(f) {
-            return;
+            return None;
         }
+        let discovery = f
+            .background
+            .and_then(|_| self.open.as_ref()?.prospect.as_ref())
+            .and_then(|p| p.measure(f, &self.findings));
         // Only learn about access to evidence from a completed, current
         // local check. Foreground answers, assigned projects and canceled
         // jobs do not teach these counters. This is never a grade.
@@ -628,6 +662,7 @@ impl Notebook {
         }
         self.findings.push((**f).clone());
         self.reconcile_cues();
+        discovery
     }
     pub(crate) fn gap(&self) -> Option<String> {
         if let Some(goal) = self.goals.first() {

@@ -31,7 +31,10 @@ impl Searches {
     pub fn availability(self) -> f64 {
         (1. + f64::from(self.supported)) / (6. + f64::from(self.attempted))
     }
-    fn observe(&mut self, success: bool) {
+    pub(super) fn valid(self) -> bool {
+        self.attempted <= LIMIT && self.supported <= self.attempted
+    }
+    pub(super) fn observe(&mut self, success: bool) {
         if self.attempted >= LIMIT {
             self.attempted /= 2;
             self.supported /= 2;
@@ -68,9 +71,9 @@ impl Availability {
         self.similar(question).availability() * (1. - confidence)
     }
     pub(super) fn valid(&self) -> bool {
-        self.buckets.iter().all(|(k, v)| {
-            *k < 128 && (1..=LIMIT).contains(&v.attempted) && v.supported <= v.attempted
-        })
+        self.buckets
+            .iter()
+            .all(|(k, v)| *k < 128 && v.attempted > 0 && v.valid())
     }
 }
 

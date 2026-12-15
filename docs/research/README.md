@@ -10,6 +10,8 @@ The research question is which changes let this agent use information more accur
 
 [Who made it?](attribution.md) checks the person, role and object in a short claim and tests whether phrasing a question differently can confirm the same words.
 
+[Finding unexpected evidence](discovery.md) measures how expectations about a source change the simulated dopamine response and the strength of a memory after sleep.
+
 [What did the speaker mean?](intent.md) measures uncertainty about a question separately from uncertainty about its answer. It tests a wording model and a neural reader on 2,002 reserved questions.
 
 [Which guess should I check first?](checking.md) compares four ways to spend a fixed number of searches and measures how often the agent obtains a correct answer that it previously missed.
