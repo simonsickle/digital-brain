@@ -126,7 +126,9 @@ impl Models {
     }
     pub(super) fn assess(&self, a: &crate::Audit) -> Option<(f64, Estimate)> {
         let m = a.likelihood?;
-        if a.evidence != crate::Evidence::Unchecked || a.calls != 1 {
+        if a.evidence != crate::Evidence::Unchecked
+            || a.fact_review.map_or(a.calls != 1, |r| !r.valid(a))
+        {
             return None;
         }
         let (history, unadjusted) = match a.route.as_str() {
@@ -134,8 +136,14 @@ impl Models {
             "quiz" => (self.quiz, m.quiz_score(Adjustment::default())?),
             _ => return None,
         };
+        let p = history.predict(unadjusted)?;
+        if let Some(review) = a.fact_review
+            && (review.selected()? - p).abs() > 1e-9
+        {
+            return None;
+        }
         Some((
-            history.predict(unadjusted)?,
+            p,
             Estimate {
                 unadjusted,
                 prior_grades: history.graded,

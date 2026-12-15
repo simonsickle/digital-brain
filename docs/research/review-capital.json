@@ -1,0 +1,110 @@
+{
+  "all_measured": {
+    "adopted": 81,
+    "adopted_matches": 75,
+    "brier": 0.13533539228346417,
+    "check_fraction": 1.0,
+    "checks": 186,
+    "gain": 0.10215053763440861,
+    "gained": 20,
+    "likely_errors": 5,
+    "likely_matches": 119,
+    "likely_or_above": 124,
+    "lost": 1,
+    "matches": 168,
+    "mean_forecast": 0.6686381841411739,
+    "measured": 186,
+    "measured_check_matches": 172,
+    "measured_checks": 186,
+    "measured_matches": 168,
+    "paired_interval_95": [
+      0.05602245716130855,
+      0.14827861810750867
+    ],
+    "rate": 0.9032258064516129
+  },
+  "dataset": "capitals",
+  "echoes": 7,
+  "fast": {
+    "adopted": 0,
+    "adopted_matches": 0,
+    "brier": 0.15023436453531436,
+    "check_fraction": 0.0,
+    "checks": 0,
+    "gain": 0.0,
+    "gained": 0,
+    "likely_errors": 3,
+    "likely_matches": 94,
+    "likely_or_above": 97,
+    "lost": 0,
+    "matches": 149,
+    "mean_forecast": 0.572056488494668,
+    "measured": 186,
+    "measured_check_matches": 0,
+    "measured_checks": 0,
+    "measured_matches": 149,
+    "paired_interval_95": [
+      0.0,
+      0.0
+    ],
+    "rate": 0.8010752688172043
+  },
+  "n": 186,
+  "outside": 0,
+  "same_budget_random": {
+    "checks": 75,
+    "eligible": 186,
+    "expected_gain": 7.661290322580645,
+    "expected_matches": 156.66129032258064,
+    "standard_deviation": 2.1473430573700565
+  },
+  "same_budget_shuffled": {
+    "adopted": 38,
+    "adopted_matches": 34,
+    "brier": 0.1505701065498135,
+    "check_fraction": 0.4032258064516129,
+    "checks": 75,
+    "gain": 0.053763440860215055,
+    "gained": 11,
+    "likely_errors": 4,
+    "likely_matches": 107,
+    "likely_or_above": 111,
+    "lost": 1,
+    "matches": 159,
+    "mean_forecast": 0.6193396942373632,
+    "measured": 186,
+    "measured_check_matches": 69,
+    "measured_checks": 75,
+    "measured_matches": 159,
+    "paired_interval_95": [
+      0.01799081147741951,
+      0.08953607024301061
+    ],
+    "rate": 0.8548387096774194
+  },
+  "start": 0,
+  "uncertainty": {
+    "adopted": 43,
+    "adopted_matches": 40,
+    "brier": 0.1350134686269539,
+    "check_fraction": 0.4032258064516129,
+    "checks": 75,
+    "gain": 0.06451612903225806,
+    "gained": 12,
+    "likely_errors": 4,
+    "likely_matches": 118,
+    "likely_or_above": 122,
+    "lost": 0,
+    "matches": 161,
+    "mean_forecast": 0.6241449323050788,
+    "measured": 186,
+    "measured_check_matches": 66,
+    "measured_checks": 75,
+    "measured_matches": 161,
+    "paired_interval_95": [
+      0.029114560057675307,
+      0.09991769800684082
+    ],
+    "rate": 0.8655913978494624
+  }
+}

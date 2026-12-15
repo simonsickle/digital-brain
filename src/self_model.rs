@@ -151,6 +151,8 @@ pub struct Attempt {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub likelihood: Option<crate::confidence::ReplyLikelihood>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fact_review: Option<crate::confidence::review::Review>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ambiguity: Option<crate::research::intent::Estimate>,
     /// Frozen before any feedback. The issued answer stays in working memory.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -279,6 +281,7 @@ impl SelfModel {
             evidence: audit.evidence,
             post_answer: audit.confidence,
             likelihood: audit.likelihood,
+            fact_review: audit.fact_review,
             ambiguity: audit.ambiguity,
             selection: audit.selection.clone(),
             graded: None,
@@ -292,6 +295,7 @@ impl SelfModel {
             a.evidence = audit.evidence;
             a.post_answer = audit.confidence;
             a.likelihood = audit.likelihood;
+            a.fact_review = audit.fact_review;
             a.ambiguity = audit.ambiguity;
             a.assessment = Confidence::assess(&a.forecast, audit, reply, &self.models);
             a.selection = audit.selection.clone();
@@ -342,6 +346,7 @@ impl SelfModel {
                     && a.ambiguity.is_none_or(|p| p.valid(&a.question))
                     && a.selection.as_ref().is_none_or(|s| s.valid())
                     && a.assessment.is_none_or(Confidence::valid_issued)
+                    && a.fact_review.is_none_or(|r| r.matches_attempt(a))
                     && a.assessment
                         .and_then(|j| j.model)
                         .is_none_or(|_| a.likelihood.is_some()
@@ -722,6 +727,10 @@ impl Brain {
             if let Some(selection) = &a.selection {
                 s.push(' ');
                 s.push_str(&selection.describe());
+            }
+            if let Some(review) = a.fact_review {
+                s.push(' ');
+                s.push_str(&review.explanation());
             }
             if let Some(ok) = a.graded {
                 s.push_str(if ok {

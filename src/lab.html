@@ -837,7 +837,12 @@ function paintResearch({brain:b,resources:r,outcome:o,assessment,focus_question,
     }
     if(assessment.model){
        const n=assessment.model.prior_grades;
-       node($('judgment-scale'),'div','Estimated from word probabilities'+(n?' and '+n+' earlier grade'+(n===1?'':'s'):'')+'. No independent check.','note');
+       const review=m.latest?.fact_review;
+       if(review?.fast!=null && review.quiz!=null){
+          const picked=review.decision==='switched'?'Chose the second guess.':'Kept the first guess.';
+          node($('judgment-scale'),'div','First guess '+probability(review.fast)+' · Second opinion '+probability(review.quiz)+'. '+picked,'note');
+       }
+       node($('judgment-scale'),'div','Estimated from word probabilities'+(n?' and '+n+' earlier grade'+(n===1?'':'s'):'')+'. Verify with a source.','note');
     }
  }
  const skills=Object.entries(m.initial);

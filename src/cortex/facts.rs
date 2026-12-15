@@ -127,6 +127,20 @@ fn direct_question(q: &str) -> bool {
 }
 
 impl Chat {
+    /// Only the measured first pass can trigger another model request.
+    pub fn enable_fact_screen(&mut self) -> Result<()> {
+        ensure!(
+            self.strict && self.bundled_fast(),
+            "factual review requires the bundled fast model with constrained answers"
+        );
+        self.screen_facts = true;
+        Ok(())
+    }
+    fn bundled_fast(&self) -> bool {
+        !self.detailed
+            && self.model == "qwen"
+            && self.endpoint == "http://127.0.0.1:8099/v1/chat/completions"
+    }
     /// Compare answer styles explicitly. Only a strict, local detailed
     /// server can opt into the experimental short-answer prompt.
     pub fn enable_fact_study(&mut self, direct: bool) -> Result<()> {
@@ -152,7 +166,7 @@ impl Chat {
             && self.model == "deep"
             && self.endpoint == "http://127.0.0.1:8101/v1/chat/completions"
     }
-    pub(super) fn fact_profile(&self, c: &Context) -> Option<Profile> {
+    pub(crate) fn fact_profile(&self, c: &Context) -> Option<Profile> {
         if !self.strict
             || c.effort.passes != 1
             || c.autonomous
@@ -164,10 +178,7 @@ impl Chat {
         {
             return None;
         }
-        if !self.detailed
-            && self.model == "qwen"
-            && self.endpoint == "http://127.0.0.1:8099/v1/chat/completions"
-        {
+        if self.bundled_fast() {
             return Some(Profile::Fast);
         }
         if self.bundled_deep() && direct_question(&c.input) {

@@ -123,6 +123,13 @@ impl Cortex for Router {
                 "deep"
             };
         }
+        if let Some(review) = audit.fact_review {
+            return if review.switched() {
+                "deep"
+            } else {
+                self.fast.name()
+            };
+        }
         self.source(c)
     }
     fn propose(&self, c: &Context) -> Result<Proposal> {
@@ -149,6 +156,12 @@ impl Cortex for Router {
             }
             if let Some(first) = self.fast.screen_choice(c) {
                 return crate::choice::screen::resolve(first, || deep.infer(&ctx));
+            }
+            if deep.fact_profile(c) == Some(crate::cortex::FactProfile::Quiz)
+                && !crate::choice::recognized(&c.input)
+                && let Some(first) = self.fast.screen_fact(c)
+            {
+                return crate::confidence::review::resolve(c, first?, || deep.infer(&ctx));
             }
             return deep.infer(&ctx);
         }

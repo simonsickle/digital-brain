@@ -6,6 +6,8 @@ The research question is which changes let this agent use information more accur
 
 [Confidence in a short factual answer](quiz.md) tests a separate forecast for the 4B model, including the effect of abstentions and a change of topic.
 
+[When should the agent ask for a second opinion?](review.md) tests whether spending a second call on uncertain guesses improves answers within a limited budget.
+
 [Confidence and curiosity](confidence.md) tests how an uncertain answer or a surprising correction can drive the next question.
 
 [A familiar blank](familiarity.md) compares two agents who lack an answer. Only one remembers related details, which can prompt a reread and a request for a clue.

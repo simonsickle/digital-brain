@@ -12,6 +12,10 @@ pub struct Context {
     pub input: String,
     #[serde(skip)]
     pub(crate) search: Option<Box<crate::research::Request>>,
+    /// Snapshot of the histories at question time. These are local to
+    /// routing and never serialized into the language model prompt.
+    #[serde(skip)]
+    pub(crate) calibration: crate::confidence::Models,
     pub effort: crate::reason::Effort,
     pub autonomous: bool,
     pub adapter: Option<[f64; 13]>,
@@ -193,6 +197,7 @@ impl Context {
         Self {
             input: s.text.clone(),
             search: None,
+            calibration: b.self_model.models,
             effort: crate::reason::Effort::allocate(b, s, preferred),
             autonomous: false,
             adapter: b.agency.plastic.then_some(b.agency.adapter.coefficients),
@@ -353,6 +358,9 @@ pub trait Cortex: Send {
     fn screen_choice(&self, _: &Context) -> Option<Result<crate::Answer>> {
         None
     }
+    fn screen_fact(&self, _: &Context) -> Option<Result<crate::Answer>> {
+        None
+    }
     fn source(&self, _: &Context) -> &str {
         self.name()
     }
@@ -403,6 +411,7 @@ pub struct Chat {
     pub strict: bool,
     pub detailed: bool,
     screen_choices: bool,
+    screen_facts: bool,
     fact_study: Option<facts::Profile>,
     agent: ureq::Agent,
 }
@@ -436,6 +445,7 @@ impl Chat {
             strict,
             detailed: false,
             screen_choices: false,
+            screen_facts: false,
             fact_study: None,
             agent: config.build().into(),
         })
@@ -605,6 +615,10 @@ impl Cortex for Chat {
             return None;
         }
         crate::choice::screen::quick(self, c)
+    }
+    fn screen_fact(&self, c: &Context) -> Option<Result<crate::Answer>> {
+        (self.screen_facts && self.fact_profile(c) == Some(FactProfile::Fast))
+            .then(|| self.infer(c))
     }
     fn name(&self) -> &str {
         &self.model

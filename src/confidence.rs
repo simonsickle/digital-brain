@@ -4,6 +4,7 @@ mod adjustment;
 pub use adjustment::{Adjustment, Estimate, Models};
 mod likelihood;
 pub mod record;
+pub mod review;
 use crate::{
     Audit, Evidence,
     research::{Finding, Verdict},
@@ -198,17 +199,8 @@ impl Confidence {
             Evidence::Reviewed => (0.60, Basis::Review),
             Evidence::Unchecked => (0.50, Basis::Inference),
         };
-        let s = reply.trim().to_lowercase().replace('’', "'");
-        let hedge = [
-            "i think ",
-            "my guess is ",
-            "maybe ",
-            "perhaps ",
-            "it might be ",
-        ]
-        .iter()
-        .any(|v| s.starts_with(v) || s.contains(&format!("but {v}")));
-        if a.route == "template" || (!hedge && no_candidate(&s)) {
+        let (hedge, abstained) = phrasing(reply);
+        if a.route == "template" || abstained {
             return Some(Self::unknown());
         }
         if forecast.domain == Domain::Knowledge
@@ -308,7 +300,7 @@ impl Confidence {
                 "I compared visual features with examples you labeled. The estimate depends on how well those examples cover this view."
             }
             Basis::TokenModel => {
-                "I estimate the chance of matching a factual answer from how predictable my words were on similar questions. I have no independent check."
+                "I estimated my chance of matching a factual answer from how predictable my words were on similar questions. I still need a source to verify it."
             }
             Basis::Agreement => "The answers agreed. They could share a mistake.",
             Basis::Review => "I reviewed the answer without an independent check.",
@@ -349,6 +341,20 @@ pub(crate) fn percentage(p: f64) -> String {
     } else {
         format!("{:.0}%", 100. * p)
     }
+}
+
+fn phrasing(reply: &str) -> (bool, bool) {
+    let s = reply.trim().to_lowercase().replace('’', "'");
+    let hedge = [
+        "i think ",
+        "my guess is ",
+        "maybe ",
+        "perhaps ",
+        "it might be ",
+    ]
+    .iter()
+    .any(|v| s.starts_with(v) || s.contains(&format!("but {v}")));
+    (hedge, !hedge && no_candidate(&s))
 }
 
 fn no_candidate(s: &str) -> bool {

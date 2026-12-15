@@ -18,6 +18,8 @@ mod passages;
 mod population;
 #[path = "popqa/prospects.rs"]
 mod prospects;
+#[path = "popqa/review.rs"]
+mod review;
 #[path = "popqa/ridge.rs"]
 mod ridge;
 #[path = "popqa/stats.rs"]
@@ -144,6 +146,14 @@ enum Task {
     },
     /// Compare a short 4B answer style against detailed answers on identical questions.
     Compare { detailed: PathBuf, direct: PathBuf },
+    /// Replay the decision to ask for a second opinion on paired answers.
+    CompareReview {
+        fast: PathBuf,
+        quiz: PathBuf,
+        /// Also report the subset that accepts the short-answer prompt.
+        #[arg(long)]
+        questions: Option<PathBuf>,
+    },
     /// Fit the predictors on a completed development sample.
     Fit { development: PathBuf },
     /// Compare predictors on held-out subjects.
@@ -379,6 +389,20 @@ fn main() -> Result<()> {
         }
         Task::Compare { detailed, direct } => {
             let report = comparison::compare(&read(detailed)?, &read(direct)?)?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
+        }
+        Task::CompareReview {
+            fast,
+            quiz,
+            questions,
+        } => {
+            let fast = read(fast)?;
+            let quiz = read(quiz)?;
+            let mut report = review::compare(&fast, &quiz)?;
+            if let Some(path) = questions {
+                let cases = population::population(&fs::read_to_string(path)?)?;
+                report["direct_questions"] = review::direct(&fast, &quiz, &cases)?;
+            }
             println!("{}", serde_json::to_string_pretty(&report)?);
         }
         Task::Fit { development } => {

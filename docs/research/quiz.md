@@ -4,6 +4,8 @@ A single name can be easy for a model to say even when it is wrong. We tested wh
 
 ## Try it
 
+For selective use of the 4B model, try the [second opinion mode](review.md). The instructions below use the 4B model directly.
+
 Run `BRAIN_BRIEF_FACTS=1 scripts/lab.sh`. For a terminal session start the [two local servers](../../README.md) and run `target/release/brain --brief-facts repl`. Try the following lines one at a time.
 
 ```text
@@ -55,6 +57,21 @@ The model was overconfident on average. Only 146 of the 780 scored answers conta
 | Strong | 14 / 15 | 88.8% | 93.3% |
 
 Only 15 scored answers reached the strongest band. In the fifth with the highest curiosity, 70 of 156 matched. An independent SciPy fit agreed with all four coefficients to within 0.000000001. A chronological replay with a grade after each forecast gave a Brier loss of 0.09890, a small change from 0.09925. That replay assumes feedback on every scored guess.
+
+## Does asking for a short answer help?
+
+We compared [brief and detailed replies](quiz-compare.json) from the same 4B model on the first 200 reserved subjects. Excluding nine questions that contained an accepted answer left 191 pairs. Both prompts produced a match on 22 questions. Only the detailed prompt matched on 11, and only the brief prompt matched on four.
+
+| Outcome on the same 191 questions | Detailed | Brief |
+| --- | ---: | ---: |
+| Mentioned an accepted answer | 33 | 26 |
+| Entire reply matched an accepted answer | 0 | 14 |
+| Answered without a match | 151 | 106 |
+| Recognized abstentions | 0 | 59 |
+| Invalid replies | 7 | 0 |
+| Mean words per valid reply | 47.1 | 8.8 |
+
+The strict whole-reply match is a subset of mentions. It rewards concise answers. The broader test gives longer replies more opportunities to include the expected words. The brief prompt gave fewer matches overall, but reduced the number of unmatched guesses of 12 words or more from 148 to 28. Those counts measure the amount of unverified text. They cannot tell us whether every unmatched answer was false.
 
 ## Does it transfer to geography?
 

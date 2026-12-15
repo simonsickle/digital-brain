@@ -1,0 +1,33 @@
+{
+  "detailed": {
+    "abstentions": 0,
+    "exact_alias": 0,
+    "invalid": 7,
+    "match_given_answer": 0.1793478260869565,
+    "match_rate": 0.17277486910994763,
+    "matches": 33,
+    "mean_reply_words": 47.108695652173914,
+    "mean_words_if_unmatched": 49.602649006622514,
+    "n": 191,
+    "unmatched": 151,
+    "unmatched_at_least_12_words": 148
+  },
+  "echoes": 9,
+  "only_detailed_matched": 11,
+  "only_quiz_matched": 4,
+  "pairs": 200,
+  "quiz": {
+    "abstentions": 59,
+    "exact_alias": 14,
+    "invalid": 0,
+    "match_given_answer": 0.19696969696969696,
+    "match_rate": 0.13612565445026178,
+    "matches": 26,
+    "mean_reply_words": 8.801047120418849,
+    "mean_words_if_unmatched": 11.839622641509434,
+    "n": 191,
+    "unmatched": 106,
+    "unmatched_at_least_12_words": 28
+  },
+  "start": 2400
+}

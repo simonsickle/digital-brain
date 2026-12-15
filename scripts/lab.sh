@@ -3,8 +3,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mode=${1:-dual}
-if [[ ${BRAIN_BRIEF_FACTS:-0} == 1 && $mode != dual ]]; then
-  echo 'BRAIN_BRIEF_FACTS=1 requires both models. Run scripts/lab.sh without an argument.' >&2
+if [[ ${BRAIN_BRIEF_FACTS:-0} == 1 && ${BRAIN_REVIEW_FACTS:-0} == 1 ]]; then
+  echo 'Choose either BRAIN_BRIEF_FACTS=1 or BRAIN_REVIEW_FACTS=1.' >&2
+  exit 2
+fi
+if [[ ( ${BRAIN_BRIEF_FACTS:-0} == 1 || ${BRAIN_REVIEW_FACTS:-0} == 1 ) && $mode != dual ]]; then
+  echo 'Factual answer modes require both models. Run scripts/lab.sh without an argument.' >&2
   exit 2
 fi
 case "$mode" in dual|fast|offline) ;; *) echo 'usage: scripts/lab.sh [dual|fast|offline]' >&2; exit 2;; esac
@@ -53,6 +57,7 @@ if [[ $mode == dual ]]; then
   start_model deep 8101 deep
   args+=(--deep)
   if [[ ${BRAIN_BRIEF_FACTS:-0} == 1 ]]; then args+=(--brief-facts); fi
+  if [[ ${BRAIN_REVIEW_FACTS:-0} == 1 ]]; then args+=(--review-facts); fi
 fi
 "$brain" "${args[@]}" --state "${BRAIN_STATE:-.local/lab.brain}" serve --port "${LAB_PORT:-3030}" &
 pid=$!

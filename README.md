@@ -20,6 +20,7 @@ Open **http://127.0.0.1:3030** on the machine running the lab. The first run dow
 | --- | --- |
 | `scripts/lab.sh` | Qwen2.5 0.5B for fast responses and Qwen3 4B Instruct 2507 for deeper work, with fast-model plasticity |
 | `BRAIN_BRIEF_FACTS=1 scripts/lab.sh` | Ask the 4B model for short factual answers with a [separate confidence estimate](docs/research/quiz.md) |
+| `BRAIN_REVIEW_FACTS=1 scripts/lab.sh` | Let an uncertain fast answer trigger [one second opinion](docs/research/review.md) from the 4B model |
 | `scripts/lab.sh fast` | The 0.5B language model and reader, about 625 MB of weights |
 | `scripts/lab.sh offline` | Simulation, templates, arithmetic and quotation search without model downloads |
 | `BRAIN_READER=0 scripts/lab.sh fast` | Only the fast language model |
@@ -177,6 +178,8 @@ Try “How sure are you?” and “What are you curious about?” after a factua
 With `scripts/model.sh fast` running, try `target/release/brain --llm repl`. Ask two short factual questions and follow each with `/self confidence`. The [fast model estimate](docs/research/token-confidence.md) uses how predictable the reply was, then adapts to your grades. Different answers can get different scores even before you give the first grade.
 
 With both local models running, use `target/release/brain --brief-facts repl` and ask “Who is the author of Persuasion?”. Try `/self confidence` before giving the answer a grade. The [brief answer mode](docs/research/quiz.md) keeps its own record of your feedback. A rare name and a false guess can both be hard for a model to predict.
+
+To let curiosity control the next model call, run `target/release/brain --review-facts repl` with both servers. Ask the same question and then “How sure are you?”. When the first guess warrants a [second opinion](docs/research/review.md), the agent shows both estimates and tells you which answer it chose. A second guess can still be wrong.
 
 Ask “Why did you feel that way?” or use `/self feelings`. The agent can replay its last appraisal with social feedback, body signals, learned expectations and other inputs removed. It separates the reaction at that instant from how it feels now. See [how to interpret the comparisons](docs/research/appraisal.md) and [try the example](scripts/feelings.jsonl).
 
@@ -394,7 +397,7 @@ cargo run --release --locked --example sources
 cargo test --release --test confidence a_local_model -- --ignored --nocapture
 cargo test --release --test runtime pipe_roundtrip -- --ignored --nocapture
 # With the two model servers started
-cargo test --release --locked --test confidence -- --ignored --test-threads=1 --nocapture
+cargo test --release --locked --test confidence --test review -- --ignored --test-threads=1 --nocapture
 cargo test --release --test runtime live_ -- --ignored --test-threads=1 --nocapture
 cargo run --example evaluate -- --single
 cargo run --example evaluate

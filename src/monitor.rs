@@ -31,6 +31,8 @@ pub struct Audit {
     pub translation: Option<crate::planning::Problem>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub likelihood: Option<crate::confidence::ReplyLikelihood>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fact_review: Option<crate::confidence::review::Review>,
     /// A second judgment about the question itself, never an answer grade.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ambiguity: Option<crate::research::intent::Estimate>,
@@ -48,6 +50,7 @@ impl Audit {
             finding: None,
             translation: None,
             likelihood: None,
+            fact_review: None,
             ambiguity: None,
             evidence,
             calls,

@@ -56,6 +56,54 @@ fn stream_order_and_malformed_input() {
     assert_eq!(r[2]["action"], "orient");
 }
 #[test]
+fn bundled_scenarios_survive_reloading_between_commands() -> anyhow::Result<()> {
+    use anyhow::{Context, ensure};
+    use std::{fs, path::Path};
+
+    let cortex = brain::research::Equipped {
+        inner: Box::new(brain::reason::Router {
+            fast: Box::new(Reflex),
+            deep: None,
+        }),
+        reader: None,
+        web: None,
+    };
+    let mut count = 0;
+    for entry in fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("scripts"))? {
+        let path = entry?.path();
+        if path.extension().is_none_or(|ext| ext != "jsonl") {
+            continue;
+        }
+        let mut original = Brain::default();
+        let mut resumed = Brain::default();
+        let input = fs::read_to_string(&path)?;
+        for (index, line) in input.lines().enumerate() {
+            let at = || format!("{} line {}", path.display(), index + 1);
+            let command: Op = serde_json::from_str(line).with_context(at)?;
+            let expected = original
+                .execute(command.clone(), &cortex)
+                .with_context(at)?;
+            let actual = resumed.execute(command, &cortex).with_context(at)?;
+            ensure!(
+                serde_json::to_value(&actual)? == serde_json::to_value(&expected)?,
+                "different response after reload at {}",
+                at()
+            );
+            resumed = serde_json::from_slice(&serde_json::to_vec(&resumed)?).with_context(at)?;
+            resumed.self_model.validate().with_context(at)?;
+            ensure!(
+                serde_json::to_value(&resumed)? == serde_json::to_value(&original)?,
+                "different state after reload at {}",
+                at()
+            );
+            count += 1;
+        }
+    }
+    ensure!(count > 0, "missing bundled scenarios");
+    Ok(())
+}
+
+#[test]
 fn snapshot_reload_preserves_memories_and_rollback() {
     let tmp = std::env::temp_dir().join(format!("test-brain-{}.brain", std::process::id()));
     let args = ["run", "--state", tmp.to_str().unwrap(), "--plastic"];

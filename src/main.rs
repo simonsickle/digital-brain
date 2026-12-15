@@ -56,6 +56,9 @@ struct Options {
     /// Ask the bundled 4B model for concise factual answers with confidence. Enables --deep.
     #[arg(long, global = true)]
     brief_facts: bool,
+    /// Ask for a brief second opinion on uncertain fast fact answers. Enables both servers.
+    #[arg(long,global=true,conflicts_with_all=["brief_facts","full_context","plain"])]
+    review_facts: bool,
     /// Screen explicit choices locally before calling the larger model. Enables both servers.
     #[arg(long,global=true,conflicts_with_all=["full_context","plain"])]
     cascade: bool,
@@ -191,6 +194,11 @@ fn load(path: &Path) -> Result<Brain> {
             .is_none_or(|v| (0.0..=1.0).contains(&v.probability)),
         "invalid question ambiguity"
     );
+    if let Some(a) = &b.monitor.pending
+        && let Some(review) = a.fact_review
+    {
+        ensure!(review.valid(a), "invalid fact comparison");
+    }
     if let Some(f) = b.monitor.pending.as_ref().and_then(|v| v.finding.as_ref()) {
         f.validate()?;
     }
@@ -712,7 +720,7 @@ fn main() -> Result<()> {
             .all(|v| (-3.0..=3.0).contains(v)),
         "invalid adapter"
     );
-    let use_deep = opts.deep || opts.cascade || opts.brief_facts;
+    let use_deep = opts.deep || opts.cascade || opts.brief_facts || opts.review_facts;
     let enabled = opts.llm || use_deep;
     if opts.plastic && enabled {
         ensure!(
@@ -727,6 +735,9 @@ fn main() -> Result<()> {
         if opts.cascade {
             model.enable_choice_screen()?;
         }
+        if opts.review_facts {
+            model.enable_fact_screen()?;
+        }
         Box::new(model)
     } else {
         Box::new(Reflex)
@@ -738,7 +749,7 @@ fn main() -> Result<()> {
             true,
         )?;
         model.detailed = true;
-        if opts.brief_facts {
+        if opts.brief_facts || opts.review_facts {
             model.study_facts(brain::cortex::FactProfile::Quiz)?;
         }
         Some(model)
