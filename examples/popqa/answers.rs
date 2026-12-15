@@ -153,7 +153,7 @@ fn select(record: &Record, predict: impl Fn(&Span) -> f64) -> Option<Selection> 
         })
         .reduce(|a, b| if a.probability < b.probability { b } else { a })
 }
-fn metrics(sample: &[Selection], total: usize) -> Value {
+pub(super) fn metrics(sample: &[Selection], total: usize) -> Value {
     let exact = sample.iter().filter(|s| s.exact).count();
     let n = sample.len();
     let avg =

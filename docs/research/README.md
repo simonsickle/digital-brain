@@ -28,6 +28,8 @@ The research question is which changes let this agent use information more accur
 
 [Confidence without a title match](natural.md) tests whether the opening words of a question can help the reader choose a phrase from a word search.
 
+[Is another passage worth reading?](prospects.md) compares a fixed reading budget with one that depends on the first answer and the estimated value of the remaining sources.
+
 [Following a reference](connections.md) measures when a mention in one source can help locate a second passage.
 
 [Exact operations](operations.md) demonstrates Unicode text tasks, Boolean evaluation, delimiter completion and navigation without inference.

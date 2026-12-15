@@ -184,7 +184,7 @@ pub fn estimates(question: &str, readings: &[Reading]) -> Vec<Estimate> {
     let q: Vec<_> = words(question).collect();
     let options: Vec<_> = readings
         .iter()
-        .take(3)
+        .take(5)
         .enumerate()
         .filter_map(|(i, r)| Candidate::new(i, r))
         .collect();

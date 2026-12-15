@@ -28,6 +28,8 @@ The deployment criteria were a lower primary loss, more exact first choices, and
 
 ## Results with three passages
 
+This comparison holds the number of passages fixed. The [follow-up experiment](prospects.md) tests when to check one or two more sources.
+
 The [reserved run](natural-results.json) contained 2,002 questions. We excluded 37 with the answer in the question and 340 outside the wording screen. Of the remaining 1,625 questions, 47 had a usable span from a title match. That left 1,578 word searches and 4,734 spans. The training split supplied 23,364 spans from 7,789 such searches.
 
 The mean Brier loss **fell by 0.01085** across comparable spans, with a paired 95% interval from 0.00823 to 0.01347. The new selection found an exact answer on 22 questions where the earlier method missed and lost 10 earlier matches. That is a net gain of 0.76 percentage points, with a paired interval from 0.06 to 1.46 points. An independent SciPy fit agreed with the Rust training forecasts to within 0.00000001.

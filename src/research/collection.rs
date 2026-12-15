@@ -123,7 +123,12 @@ fn archive(
         result.verdict = Verdict::Ambiguous;
         return result;
     }
-    let note = match library.readings(q, reader) {
+    let readings = if selected {
+        library.readings(q, reader)
+    } else {
+        library.check_readings(q, reader)
+    };
+    let note = match readings {
         Err(_) => "I couldn't read the local index. Check its integrity.".to_string(),
         Ok(readings) => {
             let n = readings.len();
@@ -139,6 +144,9 @@ fn archive(
             match n {
                 0 => "The archive returned no passages.".into(),
                 1 => "I checked one historical abstract. The account may be out of date.".into(),
+                4 | 5 => format!(
+                    "My first three readings left me uncertain. I checked {n} historical abstracts in all. Their accounts may be out of date."
+                ),
                 _ => format!(
                     "I checked {n} historical abstracts. Their accounts may be out of date."
                 ),

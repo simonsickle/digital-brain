@@ -298,7 +298,7 @@ impl Confidence {
                 "I withdrew my candidate after checking what kind of place it was. I still need an answer to the original question."
             }
             Basis::Archive => {
-                "I estimated the chance of matching a reference answer after searching and reading up to three historical abstracts. The archive may be incomplete or out of date."
+                "I estimated the chance of matching a reference answer after searching and reading up to five historical abstracts. The archive may be incomplete or out of date."
             }
             Basis::Statement => {
                 "The source states the relation directly. I used my starting confidence for a cited record. The claim still needs an independent check."

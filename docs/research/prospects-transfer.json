@@ -1,0 +1,152 @@
+{
+  "endorsed": {
+    "after": {
+      "accuracy": 0.0,
+      "brier": 0.6681261535760586,
+      "contains": 0,
+      "coverage": 0.09090909090909091,
+      "exact": 0,
+      "mean_forecast": 0.8173898418600873,
+      "n": 1,
+      "wilson_95": [
+        0.0,
+        0.7934567085261071
+      ]
+    },
+    "before": {
+      "accuracy": 0.0,
+      "brier": 0.6681261535760586,
+      "contains": 0,
+      "coverage": 0.09090909090909091,
+      "exact": 0,
+      "mean_forecast": 0.8173898418600873,
+      "n": 1,
+      "wilson_95": [
+        0.0,
+        0.7934567085261071
+      ]
+    },
+    "gain_per_question": 0.0,
+    "gained": 0,
+    "interval_95": [
+      0.0,
+      0.0
+    ],
+    "lost": 0,
+    "new_or_changed": {
+      "accuracy": null,
+      "brier": null,
+      "contains": 0,
+      "coverage": 0.0,
+      "exact": 0,
+      "mean_forecast": null,
+      "n": 0,
+      "wilson_95": null
+    },
+    "threshold": 0.8
+  },
+  "extended": 1,
+  "extra_reads": 1,
+  "initial_reads": 33,
+  "leads_or_better": {
+    "after": {
+      "accuracy": 0.5,
+      "brier": 0.3239999604088057,
+      "contains": 2,
+      "coverage": 0.36363636363636365,
+      "exact": 2,
+      "mean_forecast": 0.5853858714892946,
+      "n": 4,
+      "wilson_95": [
+        0.15003570882017145,
+        0.8499642911798285
+      ]
+    },
+    "before": {
+      "accuracy": 0.3333333333333333,
+      "brier": 0.41732702419659073,
+      "contains": 1,
+      "coverage": 0.2727272727272727,
+      "exact": 1,
+      "mean_forecast": 0.5171166632592809,
+      "n": 3,
+      "wilson_95": [
+        0.061490315276160515,
+        0.7923450448735121
+      ]
+    },
+    "gain_per_question": 0.09090909090909091,
+    "gained": 1,
+    "interval_95": [
+      -0.08727272727272725,
+      0.26909090909090905
+    ],
+    "lost": 0,
+    "new_or_changed": {
+      "accuracy": 1.0,
+      "brier": 0.0440187690454504,
+      "contains": 1,
+      "coverage": 0.09090909090909091,
+      "exact": 1,
+      "mean_forecast": 0.7901934961793358,
+      "n": 1,
+      "wilson_95": [
+        0.20654329147389294,
+        1.0
+      ]
+    },
+    "threshold": 0.3
+  },
+  "measured": 11,
+  "minimum": 0.15,
+  "selected": {
+    "after": {
+      "accuracy": 0.18181818181818182,
+      "brier": 0.12423989528041993,
+      "contains": 3,
+      "coverage": 1.0,
+      "exact": 2,
+      "mean_forecast": 0.26641156359860857,
+      "n": 11,
+      "wilson_95": [
+        0.05136660067100062,
+        0.4769861375782449
+      ]
+    },
+    "before": {
+      "accuracy": 0.09090909090909091,
+      "brier": 0.12042588237089981,
+      "contains": 2,
+      "coverage": 1.0,
+      "exact": 1,
+      "mean_forecast": 0.19870653369363112,
+      "n": 11,
+      "wilson_95": [
+        0.016231752262825985,
+        0.37736462548620375
+      ]
+    },
+    "gain_per_question": 0.09090909090909091,
+    "gained": 1,
+    "interval_95": [
+      -0.08727272727272725,
+      0.26909090909090905
+    ],
+    "lost": 0,
+    "new_or_changed": {
+      "accuracy": 1.0,
+      "brier": 0.0440187690454504,
+      "contains": 1,
+      "coverage": 0.09090909090909091,
+      "exact": 1,
+      "mean_forecast": 0.7901934961793358,
+      "n": 1,
+      "wilson_95": [
+        0.20654329147389294,
+        1.0
+      ]
+    },
+    "threshold": 0.0
+  },
+  "total": 1200
+}

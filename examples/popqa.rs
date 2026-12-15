@@ -16,6 +16,8 @@ mod logistic;
 mod passages;
 #[path = "popqa/population.rs"]
 mod population;
+#[path = "popqa/prospects.rs"]
+mod prospects;
 #[path = "popqa/ridge.rs"]
 mod ridge;
 #[path = "popqa/stats.rs"]
@@ -58,6 +60,18 @@ enum Task {
         json: PathBuf,
         start: usize,
         count: usize,
+    },
+    /// Estimate the chance an unopened passage contains an accepted answer.
+    TrainProspects { index: PathBuf, training: PathBuf },
+    /// Measure the value and cost of reading up to two more passages.
+    TestProspects {
+        index: PathBuf,
+        reader: PathBuf,
+        training: PathBuf,
+        evaluation: PathBuf,
+        /// Use a range in the PopQA TSV in place of the AmbigNQ evaluation file.
+        #[arg(long, num_args=2, value_names=["START","COUNT"])]
+        popqa: Vec<usize>,
     },
     /// Fit span probabilities on the questions that relied on word search.
     TrainNatural {
@@ -210,6 +224,37 @@ fn main() -> Result<()> {
                 "invalid AmbigNQ sample"
             );
             answers::collect(&index, &reader, &cases, start, count)?;
+        }
+        Task::TrainProspects { index, training } => {
+            let (cases, _) = population::natural(&fs::read_to_string(training)?)?;
+            let result = prospects::train(&index, &cases)?;
+            println!("{}", serde_json::to_string_pretty(result.as_slice())?);
+        }
+        Task::TestProspects {
+            index,
+            reader,
+            training,
+            evaluation,
+            popqa,
+        } => {
+            let (dev, _) = population::natural(&fs::read_to_string(training)?)?;
+            let data = fs::read_to_string(evaluation)?;
+            let (test, range) = match popqa.as_slice() {
+                [] => (population::natural(&data)?.0, None),
+                &[start, count] if count > 0 => (
+                    population::population(&data)?,
+                    Some(start..start.saturating_add(count)),
+                ),
+                _ => anyhow::bail!("specify a single PopQA range with a positive count"),
+            };
+            let sample = match range {
+                Some(r) => test
+                    .get(r)
+                    .ok_or_else(|| anyhow::anyhow!("invalid PopQA range"))?,
+                None => &test,
+            };
+            let result = prospects::compare(&index, &reader, &dev, sample)?;
+            println!("{}", serde_json::to_string_pretty(&result)?);
         }
         Task::TrainNatural { training, readings } => {
             let sample = answers::natural::Sample::load(&training, &readings)?;
