@@ -256,7 +256,7 @@ pub(super) fn read(
     if let Some(reader) = reader
         && library.calibrated_ranking()
         && initial.chain.is_none()
-        && subject(&req.question).is_some()
+        && (subject(&req.question).is_some() || super::intent::eligible(&req.question))
     {
         let result = archive(library, reader, initial, &notes, req.selected);
         return if !req.selected {

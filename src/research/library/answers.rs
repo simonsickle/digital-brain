@@ -189,6 +189,12 @@ pub fn estimates(question: &str, readings: &[Reading]) -> Vec<Estimate> {
         .filter_map(|(i, r)| Candidate::new(i, r))
         .collect();
     let mut result: Vec<_> = options.iter().map(|v| v.estimate(&q, &options)).collect();
+    if let Some(kind) = super::natural::Question::new(question, result.iter().map(|e| &e.features))
+    {
+        for candidate in &mut result {
+            candidate.score = kind.probability(&candidate.features);
+        }
+    }
     result.sort_by(|a, b| b.score.total_cmp(&a.score));
     result
 }

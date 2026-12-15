@@ -59,6 +59,20 @@ enum Task {
         start: usize,
         count: usize,
     },
+    /// Fit span probabilities on the questions that relied on word search.
+    TrainNatural {
+        training: PathBuf,
+        readings: PathBuf,
+    },
+    /// Compare against the original archive estimator on the same spans.
+    TestNatural {
+        training: PathBuf,
+        readings: PathBuf,
+        evaluation: PathBuf,
+        held_readings: PathBuf,
+    },
+    /// Re-score the original PopQA readings using the word search gate.
+    TransferNatural { tsv: PathBuf, readings: PathBuf },
     /// Which independent check helps most when time is limited?
     Budget {
         tsv: PathBuf,
@@ -196,6 +210,30 @@ fn main() -> Result<()> {
                 "invalid AmbigNQ sample"
             );
             answers::collect(&index, &reader, &cases, start, count)?;
+        }
+        Task::TrainNatural { training, readings } => {
+            let sample = answers::natural::Sample::load(&training, &readings)?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(sample.fit()?.as_slice())?
+            );
+        }
+        Task::TestNatural {
+            training,
+            readings,
+            evaluation,
+            held_readings,
+        } => {
+            let dev = answers::natural::Sample::load(&training, &readings)?;
+            let test = answers::natural::Sample::load(&evaluation, &held_readings)?;
+            println!("{}", serde_json::to_string_pretty(&dev.compare(&test)?)?);
+        }
+        Task::TransferNatural { tsv, readings } => {
+            let report = answers::natural::transfer(
+                &population::population(&fs::read_to_string(tsv)?)?,
+                &answers::load(&readings)?,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
         }
         Task::Budget {
             tsv,

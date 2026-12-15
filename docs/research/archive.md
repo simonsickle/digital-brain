@@ -40,7 +40,7 @@ If two name matches give different answers with reader margins above six, the hi
 | 30% to under 80% | Label the best candidate as a lead and keep the question open |
 | 80% and above | Answer with a quotation and a source |
 
-The conversational route requires a recognizable subject in a single question. Prior local sources can already have resolved a question or exposed a conflict. The archive curve is specific to the pinned collection. Other collections retain their own passage-reading estimates. Only an explicit grade scores an earlier response. Finding a later passage cannot silently turn an old guess into a correct grade.
+The conversational route accepts a recognizable subject in a single question. It can also handle some [English questions without a title match](natural.md) using a separate confidence estimate. Prior local sources can already have resolved a question or exposed a conflict. The archive curves are specific to the pinned collection. Other collections retain their own passage-reading estimates. Only an explicit grade scores an earlier response. Finding a later passage cannot silently turn an old guess into a correct grade.
 
 ## Resolving a name
 

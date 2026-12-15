@@ -82,6 +82,8 @@ With `scripts/library.sh` installed, compare `brain find .local/references/dbped
 
 To try [confidence after searching](docs/research/archive.md), run `target/release/brain --reader .local/reader --library .local/references/dbpedia.idx chat`. Ask `/research Who wrote Pride and Prejudice?`, then `/research In what city was Matt Hamilton born?`. The first gives a quoted answer. The second asks which person you mean. Reply `the racing driver` and try `/self confidence`. The reader has a lead, and still wants another source.
 
+Try `/research Where does Chicago get its drinking water from?` followed by `/self confidence`. When the archive has no matching article title, the [word search experiment](docs/research/natural.md) shows how the opening words of a question help the reader decide whether to offer a name, suggest a lead or withhold a guess.
+
 ## Remember who said it
 
 Try `target/release/brain run < scripts/personal.jsonl`. Jo and Kai use the same words for different dogs. After a simulated night the agent answers each person from their own statements. A third speaker gets an explicit gap. In a single conversation try the following.

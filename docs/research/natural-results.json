@@ -1,0 +1,224 @@
+{
+  "development": {
+    "echoes": 188,
+    "eligible_non_echo": 8058,
+    "name_present": 269,
+    "no_span": 0,
+    "spans": 23364,
+    "total": 10036,
+    "word_only": 7789
+  },
+  "evaluation": {
+    "echoes": 37,
+    "eligible_non_echo": 1625,
+    "name_present": 47,
+    "no_span": 0,
+    "spans": 4734,
+    "total": 2002,
+    "word_only": 1578
+  },
+  "gained": 22,
+  "lost": 10,
+  "matches_packaged_fit": true,
+  "original": {
+    "ambiguous": 0,
+    "answered": {
+      "accuracy": null,
+      "brier": null,
+      "contains": 0,
+      "coverage": 0.0,
+      "exact": 0,
+      "mean_forecast": null,
+      "n": 0,
+      "wilson_95": null
+    },
+    "confidence_fifths": [
+      {
+        "accuracy": 0.1161512027491409,
+        "brier": 0.10336713782253491,
+        "contains": 187,
+        "coverage": 0.9220532319391636,
+        "exact": 169,
+        "mean_forecast": 0.06983351055968964,
+        "n": 1455,
+        "wilson_95": [
+          0.10068902741046551,
+          0.13363497322126863
+        ]
+      },
+      {
+        "accuracy": 0.47368421052631576,
+        "brier": 0.2767842682311892,
+        "contains": 45,
+        "coverage": 0.060202788339670466,
+        "exact": 45,
+        "mean_forecast": 0.26745836040364146,
+        "n": 95,
+        "wilson_95": [
+          0.3762657187202934,
+          0.5731482931937185
+        ]
+      },
+      {
+        "accuracy": 0.75,
+        "brier": 0.2648977343112221,
+        "contains": 15,
+        "coverage": 0.012674271229404309,
+        "exact": 15,
+        "mean_forecast": 0.47539886296382167,
+        "n": 20,
+        "wilson_95": [
+          0.5312949900419365,
+          0.888139947210597
+        ]
+      },
+      {
+        "accuracy": 1.0,
+        "brier": 0.11652260190165273,
+        "contains": 8,
+        "coverage": 0.005069708491761723,
+        "exact": 8,
+        "mean_forecast": 0.6610725256164491,
+        "n": 8,
+        "wilson_95": [
+          0.6755843804891231,
+          1.0
+        ]
+      },
+      {
+        "accuracy": null,
+        "brier": null,
+        "contains": 0,
+        "coverage": 0.0,
+        "exact": 0,
+        "mean_forecast": null,
+        "n": 0,
+        "wilson_95": null
+      }
+    ],
+    "selected": {
+      "accuracy": 0.15019011406844107,
+      "brier": 0.1159213095787001,
+      "contains": 255,
+      "coverage": 1.0,
+      "exact": 237,
+      "mean_forecast": 0.0898687322984172,
+      "n": 1578,
+      "wilson_95": [
+        0.1334133493876042,
+        0.1686659485648583
+      ]
+    }
+  },
+  "per_question_span_brier_decrease": {
+    "interval_95": [
+      0.008225471994311133,
+      0.013469386779944621
+    ],
+    "mean": 0.010847429387127877
+  },
+  "selected_accuracy_increase": {
+    "interval_95": [
+      0.0005861066242064525,
+      0.01462301885107872
+    ],
+    "mean": 0.0076045627376425855
+  },
+  "threshold": 0.8,
+  "word_search": {
+    "ambiguous": 0,
+    "answered": {
+      "accuracy": 0.9333333333333333,
+      "brier": 0.06104769306144179,
+      "contains": 14,
+      "coverage": 0.009505703422053232,
+      "exact": 14,
+      "mean_forecast": 0.8834231038010645,
+      "n": 15,
+      "wilson_95": [
+        0.7018292244757601,
+        0.9881334113938052
+      ]
+    },
+    "confidence_fifths": [
+      {
+        "accuracy": 0.07389558232931727,
+        "brier": 0.0652744617282771,
+        "contains": 120,
+        "coverage": 0.7889733840304183,
+        "exact": 92,
+        "mean_forecast": 0.06336580473369458,
+        "n": 1245,
+        "wilson_95": [
+          0.06063811102534564,
+          0.0897745594045952
+        ]
+      },
+      {
+        "accuracy": 0.3869346733668342,
+        "brier": 0.24414837126193564,
+        "contains": 80,
+        "coverage": 0.12610899873257286,
+        "exact": 77,
+        "mean_forecast": 0.28280375183325857,
+        "n": 199,
+        "wilson_95": [
+          0.32201481530032566,
+          0.45613720085415166
+        ]
+      },
+      {
+        "accuracy": 0.47619047619047616,
+        "brier": 0.23976060395229706,
+        "contains": 40,
+        "coverage": 0.053231939163498096,
+        "exact": 40,
+        "mean_forecast": 0.4828213293349985,
+        "n": 84,
+        "wilson_95": [
+          0.3727826732247559,
+          0.581680815600584
+        ]
+      },
+      {
+        "accuracy": 0.7428571428571429,
+        "brier": 0.187435194840041,
+        "contains": 26,
+        "coverage": 0.022179974651457542,
+        "exact": 26,
+        "mean_forecast": 0.7026360531631474,
+        "n": 35,
+        "wilson_95": [
+          0.5793037572935126,
+          0.8583713127344986
+        ]
+      },
+      {
+        "accuracy": 0.9333333333333333,
+        "brier": 0.06104769306144179,
+        "contains": 14,
+        "coverage": 0.009505703422053232,
+        "exact": 14,
+        "mean_forecast": 0.8834231038010645,
+        "n": 15,
+        "wilson_95": [
+          0.7018292244757601,
+          0.9881334113938052
+        ]
+      }
+    ],
+    "selected": {
+      "accuracy": 0.15779467680608364,
+      "brier": 0.09978965062113193,
+      "contains": 280,
+      "coverage": 1.0,
+      "exact": 249,
+      "mean_forecast": 0.13534155487334232,
+      "n": 1578,
+      "wilson_95": [
+        0.1406414270522074,
+        0.17661006007520155
+      ]
+    }
+  }
+}

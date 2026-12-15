@@ -81,6 +81,32 @@ fn agreement_changes_the_estimate_but_a_namesake_needs_a_clarification() {
 }
 
 #[test]
+fn only_a_word_search_without_a_matching_title_uses_the_question_specific_curve() {
+    use brain::research::library::{answers::FIT, natural::Question};
+    let q = "Where did the famous architect first learn to draw?";
+    let mut words = reading("School", "Brussels", 9., 0.65);
+    words.passage.name_rank = 0;
+    words.passage.word_rank = 1;
+    let found = estimates(q, std::slice::from_ref(&words));
+    let kind = Question::new(q, found.iter().map(|v| &v.features)).unwrap();
+    assert_eq!(found[0].score, kind.probability(&found[0].features));
+
+    let title = reading("The architect", "Oslo", 12., 0.87);
+    let mixed = estimates(q, &[words, title]);
+    assert_eq!(mixed.len(), 2);
+    assert!(Question::new(q, mixed.iter().map(|v| &v.features)).is_none());
+    for candidate in mixed {
+        let logit: f64 = candidate
+            .features
+            .iter()
+            .zip(FIT.iter())
+            .map(|(x, w)| x * w)
+            .sum();
+        assert!((candidate.score - 1. / (1. + (-logit).exp())).abs() < 1e-12);
+    }
+}
+
+#[test]
 #[ignore = "requires scripts/library.sh and scripts/reader.sh"]
 fn the_installed_archive_can_answer_seek_clarification_and_reread_without_a_chat_model() {
     use brain::{
@@ -103,6 +129,43 @@ fn the_installed_archive_can_answer_seek_clarification_and_reread_without_a_chat
         public_topic: None,
         provider: Provider::Wikipedia,
     };
+    // Training examples are for integration checks only. A high score
+    // permits an answer, a middle score offers a lead and a low score
+    // withholds the answer even when a reader returned a complete phrase.
+    for (q, expected, answer) in [
+        (
+            "Who wrote the pathbreaking book on pollution titled silent spring?",
+            Verdict::Supported,
+            Some("Rachel Carson"),
+        ),
+        (
+            "Where does chicago get its drinking water from?",
+            Verdict::Tentative,
+            Some("Lake Michigan"),
+        ),
+        (
+            "When did rome split into east and west empires?",
+            Verdict::Related,
+            None,
+        ),
+    ] {
+        let mut agent = b.clone();
+        agent.execute(ask(q), &model).unwrap();
+        let f = agent.notebook.latest().unwrap();
+        assert_eq!(f.verdict, expected, "{q}");
+        let citation = &f.citations[0];
+        assert_eq!(citation.answer.as_deref(), answer, "{q}");
+        let assessment = agent.assessment().unwrap();
+        if let Some(value) = answer {
+            assert!(citation.quote.contains(value));
+            assert_eq!(assessment.basis, Basis::Archive);
+            assert_eq!(assessment.score, citation.exact);
+        } else {
+            assert_eq!(assessment.basis, Basis::Lead);
+            assert!(assessment.score.is_none());
+        }
+        agent.notebook.validate().unwrap();
+    }
     let where_born = "In what city was Matt Hamilton born?";
     let result = b.execute(ask(where_born), &model).unwrap().turn.unwrap();
     assert_eq!(result.source, "research");

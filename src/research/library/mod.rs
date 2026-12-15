@@ -2,6 +2,7 @@
 //! The directory of offsets lives in memory. Text and posting lists stay on disk.
 pub mod answers;
 mod build;
+pub mod natural;
 mod ranking;
 mod retrieval;
 pub mod statements;

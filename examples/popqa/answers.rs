@@ -1,6 +1,8 @@
 //! Test complete answer phrases, using the same reader and answer selection
 //! as an installed library. Keep every question, including empty retrievals.
 use super::{logistic, population::Case};
+#[path = "natural.rs"]
+pub(super) mod natural;
 use anyhow::{Context, Result, ensure};
 use brain::research::{
     library::{
