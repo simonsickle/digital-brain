@@ -13,10 +13,24 @@ pub struct ReplyLikelihood {
 }
 
 impl ReplyLikelihood {
+    /// Fixed predictors for the bundled 4B model's one-pass quiz prompt.
+    /// The weakest token and the geometric mean carry different evidence.
+    /// The last two terms use the beta calibration transformation. Work in
+    /// log space so a rounded probability of one cannot produce infinity.
+    pub fn quiz_features(self) -> Option<[f64; 4]> {
+        if !self.valid() {
+            return None;
+        }
+        let complement = (-self.mean.exp_m1()).max(1e-6);
+        Some([1., self.minimum, self.mean, -complement.ln()])
+    }
     pub fn valid(self) -> bool {
+        // One of the tokens attained the minimum. Every other log
+        // probability is nonpositive, so even their best possible sum
+        // cannot exceed that minimum. For one token both values coincide.
         (1..=384).contains(&self.tokens)
             && (-1000.0..=0.).contains(&self.minimum)
-            && (self.minimum..=0.).contains(&self.mean)
+            && (self.minimum..=self.minimum / f64::from(self.tokens)).contains(&self.mean)
     }
 
     /// Read one OpenAI-compatible choice. Ignore the action, field names
@@ -101,6 +115,20 @@ mod tests {
             assert_eq!(measured.mean, -0.25 - 0.25 / n as f64);
             assert!(measured.valid());
         }
+    }
+    #[test]
+    fn reject_aggregates_that_no_token_sequence_could_produce() {
+        let stats = |tokens, mean| ReplyLikelihood {
+            tokens,
+            minimum: -2.,
+            mean,
+        };
+        assert!(stats(1, -2.).valid());
+        assert!(!stats(1, -1.99).valid());
+        assert!(stats(4, -0.5).valid());
+        assert!(!stats(4, -0.49).valid());
+        assert!(!stats(384, 0.).valid());
+        assert!(!stats(0, -2.).valid());
     }
     #[test]
     fn incomplete_misaligned_or_invalid_probabilities_have_no_score() {

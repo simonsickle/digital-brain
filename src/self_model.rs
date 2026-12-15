@@ -345,7 +345,7 @@ impl SelfModel {
                     && a.assessment
                         .and_then(|j| j.model)
                         .is_none_or(|_| a.likelihood.is_some()
-                            && a.method == "fast"
+                            && matches!(a.method.as_str(), "fast" | "quiz")
                             && a.evidence == Evidence::Unchecked
                             && a.forecast.domain == Domain::Knowledge
                             && !a.forecast.review)

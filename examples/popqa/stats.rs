@@ -1,6 +1,9 @@
 //! Fit on development labels only. Brier score includes every rated
 //! prediction. AUROC counts ties as half a win.
-use super::population::{Dataset, Trial};
+use super::{
+    logistic,
+    population::{Dataset, Profile, Trial},
+};
 use anyhow::{Result, ensure};
 use brain::confidence::ReplyLikelihood;
 use serde::{Deserialize, Serialize};
@@ -112,6 +115,8 @@ pub struct Fit {
     pub baseline: f64,
     pub minimum: Curve,
     pub mean: Curve,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quiz: Option<[f64; 4]>,
 }
 pub fn fit(rows: &[Trial]) -> Result<Fit> {
     validate(rows, &mut BTreeSet::new())?;
@@ -123,7 +128,22 @@ pub fn fit(rows: &[Trial]) -> Result<Fit> {
     let minimum = Curve::fit(&data, |v| v.minimum)?;
     let mean = Curve::fit(&data, |v| v.mean)?;
     let baseline = (1. + data.iter().filter(|x| x.1).count() as f64) / (2. + data.len() as f64);
+    let quiz = if rows[0].profile == Profile::Quiz {
+        let predictors = data
+            .iter()
+            .map(|(s, y)| (s.quiz_features().expect("validated log probabilities"), *y))
+            .collect::<Vec<_>>();
+        let weights = logistic::fit(&predictors)?;
+        ensure!(
+            weights[1..].iter().all(|&w| w >= 0.),
+            "quiz fit must be monotone in each token probability"
+        );
+        Some(weights)
+    } else {
+        None
+    };
     Ok(Fit {
+        quiz,
         development: counts(rows),
         minimum,
         mean,
@@ -273,7 +293,7 @@ pub fn evaluate(dev: &[Trial], test: &[Trial]) -> Result<Value> {
     let secondary = |x| odds.predict(minimum_log_odds(x));
     let data = labels(test);
     ensure!(!data.is_empty(), "no scorable test cases");
-    Ok(json!({"fit":model,"evaluation":counts(test),
+    let mut result = json!({"fit":model,"evaluation":counts(test),
         "brier_gain":paired_improvement(&data,"base_minus_minimum",|_|model.baseline,primary),
         "graded_replay":after_feedback(primary,&data),
         "neutral":metrics(&data,|_|0.5,false),
@@ -286,7 +306,17 @@ pub fn evaluate(dev: &[Trial], test: &[Trial]) -> Result<Value> {
             "brier_gain":paired_improvement(&data,"minimum_minus_log_odds",primary,secondary),
             "graded_replay":after_feedback(secondary,&data)
         }
-    }))
+    });
+    if let Some(w) = model.quiz {
+        let forecast = |x: ReplyLikelihood| logistic::predict(x.quiz_features().unwrap(), w);
+        result["quiz"] = json!({
+            "estimate": metrics(&data,forecast,true),
+            "brier_gain":paired_improvement(&data,"base_minus_quiz",|_|model.baseline,forecast),
+            "versus_minimum":paired_improvement(&data,"minimum_minus_quiz",primary,forecast),
+            "graded_replay":after_feedback(forecast,&data)
+        });
+    }
+    Ok(result)
 }
 
 #[test]

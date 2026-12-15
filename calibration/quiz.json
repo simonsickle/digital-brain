@@ -1,0 +1,29 @@
+{
+  "development": {
+    "dataset": "popqa",
+    "matches": 308,
+    "matches_before_exclusions": 371,
+    "no_usable_likelihood": 80,
+    "profile": "quiz",
+    "question_contains_alias": 76,
+    "rated": 1478,
+    "recognized_abstentions": 766,
+    "start": 0,
+    "trials": 2400
+  },
+  "baseline": 0.2087837837837838,
+  "minimum": {
+    "intercept": 0.6295253569625934,
+    "slope": 2.573779845975215
+  },
+  "mean": {
+    "intercept": 0.42765412511058054,
+    "slope": 9.395903282173828
+  },
+  "quiz": [
+    -0.41040844143267896,
+    1.3967949490028615,
+    1.969152753418834,
+    0.2315107398772975
+  ]
+}

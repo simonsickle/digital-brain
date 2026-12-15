@@ -71,6 +71,8 @@ On the held-out questions the secondary curve improved the Brier score by 0.0002
 
 ## Does a shorter factual answer help?
 
+The [follow-up study](quiz.md) measures confidence with the selected brief prompt on held-out questions and tests whether the estimates transfer to a different topic.
+
 A small model sometimes answers a simple question with the wrong name and an elaborate biography. Compare four instructions to the local Qwen3 4B server on the same **development** questions. Use `scripts/model.sh deep` for this comparison. Run one collection at a time on a small CPU.
 
 ```sh

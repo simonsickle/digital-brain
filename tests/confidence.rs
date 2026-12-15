@@ -869,6 +869,87 @@ fn a_plausible_word_sequence_can_be_a_better_target_for_curiosity_than_a_very_un
 }
 
 #[test]
+fn a_grade_updates_only_the_prompt_and_model_that_issued_the_prediction() {
+    let fast = Scored::new(-0.78);
+    let quiz = Scored {
+        route: "quiz",
+        ..fast
+    };
+    let mut b = Brain::default();
+    // An older checkpoint has the fast adjustment only.
+    let mut saved = serde_json::to_value(&b).unwrap();
+    saved["self_model"]["models"]
+        .as_object_mut()
+        .unwrap()
+        .remove("quiz");
+    b = serde_json::from_value(saved).unwrap();
+    b.execute(say(Q), &quiz).unwrap();
+    let j = b.assessment().unwrap();
+    assert_eq!(j.model.unwrap().prior_grades, 0);
+    let issued = j.score.unwrap();
+    assert_eq!(issued, j.model.unwrap().unadjusted);
+    let s = serde_json::to_string(&b).unwrap();
+    let mut b: Brain = serde_json::from_str(&s).unwrap();
+    b.self_model.validate().unwrap();
+    grade(&mut b, false);
+    assert_eq!(b.self_model.models.quiz.graded, 1);
+    assert_eq!(b.self_model.models.fast.graded, 0);
+    b.execute(say(OTHER), &fast).unwrap();
+    assert_eq!(b.assessment().unwrap().model.unwrap().prior_grades, 0);
+    grade(&mut b, true);
+    b.execute(say(Q), &quiz).unwrap();
+    let later = b.assessment().unwrap();
+    assert!(later.score.unwrap() < issued);
+    assert_eq!(later.model.unwrap().prior_grades, 1);
+    assert_eq!(b.self_model.models.fast.graded, 1);
+    b.self_model.validate().unwrap();
+    for other in [
+        Scored {
+            reply: "I don't know.",
+            ..quiz
+        },
+        Scored {
+            route: "direct",
+            ..quiz
+        },
+        Scored {
+            evidence: Evidence::Reviewed,
+            ..quiz
+        },
+    ] {
+        b.execute(say(OTHER), &other).unwrap();
+        assert!(b.assessment().unwrap().model.is_none());
+        grade(&mut b, true);
+    }
+    assert_eq!(b.self_model.models.quiz.graded, 1);
+    assert_eq!(b.self_model.models.fast.graded, 1);
+}
+
+#[test]
+fn quiz_estimate_is_finite_monotone_and_requires_a_consistent_measurement() {
+    use brain::confidence::{Adjustment, ReplyLikelihood};
+    let score = |minimum, mean| {
+        ReplyLikelihood {
+            tokens: 4,
+            minimum,
+            mean,
+        }
+        .quiz_score(Adjustment::default())
+    };
+    let mut prior = 0.;
+    for p in [-1000., -10., -3., -2., -1., -0.2, -0.01, -1e-7, 0.] {
+        let measured = score(p, p).unwrap();
+        assert!(measured >= prior && measured < 1.);
+        prior = measured;
+    }
+    assert!(score(-0.5, -0.2).unwrap() > score(-0.8, -0.2).unwrap());
+    assert!(score(-0.5, -0.2).unwrap() > score(-0.5, -0.4).unwrap());
+    assert!(score(0., -0.3).is_none());
+    assert!(score(-1., f64::NAN).is_none());
+    assert!(score(f64::NEG_INFINITY, -1.).is_none());
+}
+
+#[test]
 fn only_a_grade_for_a_scored_first_pass_updates_the_model_correction() {
     let model = Scored::new(-0.85);
     let mut seed = Brain::default();
@@ -1107,6 +1188,42 @@ fn curiosity_selectively_changes_what_survives_memory_pressure() {
             assert!(interested > control);
         }
     }
+}
+
+#[test]
+#[ignore = "requires scripts/model.sh deep"]
+fn a_local_quiz_response_and_its_grade_have_a_separate_model_history() {
+    use brain::{
+        confidence::{Adjustment, Basis},
+        cortex::{Chat, FactProfile},
+    };
+    let mut deep = Chat::new(
+        "http://127.0.0.1:8101/v1/chat/completions".into(),
+        "deep".into(),
+        true,
+    )
+    .unwrap();
+    deep.detailed = true;
+    deep.study_facts(FactProfile::Quiz).unwrap();
+    let mut b = Brain::default();
+    let t = b
+        .execute(say("What color is the sky on a clear day?"), &deep)
+        .unwrap()
+        .turn
+        .unwrap();
+    assert!(t.warning.is_none(), "{:?}", t.warning);
+    let a = t.audit.unwrap();
+    assert_eq!(a.calls, 1);
+    assert_eq!(a.route, "quiz");
+    let likelihood = a.likelihood.unwrap();
+    let j = b.assessment().unwrap();
+    assert_eq!(j.basis, Basis::TokenModel);
+    assert_eq!(j.score, likelihood.quiz_score(Adjustment::default()));
+    eprintln!("{} {} {:?}", t.reply, j.describe(), likelihood);
+    grade(&mut b, t.reply.to_ascii_lowercase().contains("blue"));
+    assert_eq!(b.self_model.models.fast.graded, 0);
+    assert_eq!(b.self_model.models.quiz.graded, 1);
+    b.self_model.validate().unwrap();
 }
 
 #[test]

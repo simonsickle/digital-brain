@@ -53,6 +53,9 @@ struct Options {
     /// Route questions and complex tasks to a second, larger local model
     #[arg(long, global = true)]
     deep: bool,
+    /// Ask the bundled 4B model for concise factual answers with confidence. Enables --deep.
+    #[arg(long, global = true)]
+    brief_facts: bool,
     /// Screen explicit choices locally before calling the larger model. Enables both servers.
     #[arg(long,global=true,conflicts_with_all=["full_context","plain"])]
     cascade: bool,
@@ -709,7 +712,8 @@ fn main() -> Result<()> {
             .all(|v| (-3.0..=3.0).contains(v)),
         "invalid adapter"
     );
-    let enabled = opts.llm || opts.deep || opts.cascade;
+    let use_deep = opts.deep || opts.cascade || opts.brief_facts;
+    let enabled = opts.llm || use_deep;
     if opts.plastic && enabled {
         ensure!(
             opts.model == "qwen",
@@ -727,13 +731,16 @@ fn main() -> Result<()> {
     } else {
         Box::new(Reflex)
     };
-    let deep = if opts.deep || opts.cascade {
+    let deep = if use_deep {
         let mut model = Chat::new(
             "http://127.0.0.1:8101/v1/chat/completions".into(),
             "deep".into(),
             true,
         )?;
         model.detailed = true;
+        if opts.brief_facts {
+            model.study_facts(brain::cortex::FactProfile::Quiz)?;
+        }
         Some(model)
     } else {
         None

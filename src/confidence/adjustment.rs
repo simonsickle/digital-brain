@@ -82,7 +82,21 @@ static FAST: LazyLock<Fit> = LazyLock::new(|| {
         .expect("compiled fast answer calibration")
 });
 
+#[derive(Deserialize)]
+struct QuizFit {
+    quiz: [f64; 4],
+}
+static QUIZ: LazyLock<QuizFit> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("../../calibration/quiz.json"))
+        .expect("compiled quiz answer calibration")
+});
+
 impl ReplyLikelihood {
+    pub fn quiz_score(self, history: Adjustment) -> Option<f64> {
+        let x = self.quiz_features()?;
+        let z = x.iter().zip(QUIZ.quiz).map(|(a, b)| a * b).sum::<f64>();
+        history.predict(1. / (1. + (-z).exp()))
+    }
     pub fn fast_score(self, history: Adjustment) -> Option<f64> {
         if !self.valid() || !history.valid() {
             return None;
@@ -104,22 +118,27 @@ pub struct Estimate {
 #[serde(default, deny_unknown_fields)]
 pub struct Models {
     pub fast: Adjustment,
+    pub quiz: Adjustment,
 }
 impl Models {
     pub fn valid(&self) -> bool {
-        self.fast.valid()
+        self.fast.valid() && self.quiz.valid()
     }
     pub(super) fn assess(&self, a: &crate::Audit) -> Option<(f64, Estimate)> {
         let m = a.likelihood?;
-        if a.route != "fast" || a.evidence != crate::Evidence::Unchecked || a.calls != 1 {
+        if a.evidence != crate::Evidence::Unchecked || a.calls != 1 {
             return None;
         }
-        let unadjusted = m.fast_score(Adjustment::default())?;
+        let (history, unadjusted) = match a.route.as_str() {
+            "fast" => (self.fast, m.fast_score(Adjustment::default())?),
+            "quiz" => (self.quiz, m.quiz_score(Adjustment::default())?),
+            _ => return None,
+        };
         Some((
-            m.fast_score(self.fast)?,
+            history.predict(unadjusted)?,
             Estimate {
                 unadjusted,
-                prior_grades: self.fast.graded,
+                prior_grades: history.graded,
             },
         ))
     }
@@ -129,12 +148,16 @@ impl Models {
         j: super::Confidence,
         correct: bool,
     ) {
-        if a.method == "fast"
-            && j.basis == super::Basis::TokenModel
+        let history = match a.method.as_str() {
+            "fast" => &mut self.fast,
+            "quiz" => &mut self.quiz,
+            _ => return,
+        };
+        if j.basis == super::Basis::TokenModel
             && let Some(details) = j.model
-            && self.fast.graded == details.prior_grades
+            && history.graded == details.prior_grades
         {
-            self.fast.observe(details.unadjusted, correct);
+            history.observe(details.unadjusted, correct);
         }
     }
 }
