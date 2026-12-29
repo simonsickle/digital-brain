@@ -188,6 +188,25 @@ pub struct Learning {
 fn rise(x: &mut f64, input: f64) {
     *x += clamp(input) * (1. - *x);
 }
+/// A full table gives up the entry that predicts least, so a new cue or person
+/// can still be learned and a strong expectation is not lost to a neutral one.
+fn make_room<T>(
+    table: &mut BTreeMap<String, T>,
+    key: &str,
+    limit: usize,
+    weight: impl Fn(&T) -> f64,
+) {
+    if table.len() < limit || table.contains_key(key) {
+        return;
+    }
+    let least = table
+        .iter()
+        .min_by(|a, b| weight(a.1).total_cmp(&weight(b.1)))
+        .map(|(k, _)| k.clone());
+    if let Some(k) = least {
+        table.remove(&k);
+    }
+}
 impl Brain {
     pub(crate) fn appraise(&mut self, s: &Stimulus) -> f64 {
         let a = &mut self.affect;
@@ -197,7 +216,9 @@ impl Brain {
         let mut novel = s.novelty;
         l.predicted_danger = 0.;
         l.reward_error = s.reward;
-        if !s.cue.is_empty() && (l.cues.len() < 128 || l.cues.contains_key(&s.cue)) {
+        if !s.cue.is_empty() {
+            let weight = |p: &Prediction| p.danger + p.expected_reward.abs();
+            make_room(&mut l.cues, &s.cue, 128, weight);
             let p = l.cues.entry(s.cue.clone()).or_default();
             l.predicted_danger = p.danger;
             l.reward_error -= p.expected_reward;
@@ -212,10 +233,8 @@ impl Brain {
             p.exposures += 1;
         }
         let mut trust = 0.;
-        if (s.expression.is_none() || s.social != 0.)
-            && !s.speaker.is_empty()
-            && (l.trust.len() < 64 || l.trust.contains_key(&s.speaker))
-        {
+        if (s.expression.is_none() || s.social != 0.) && !s.speaker.is_empty() {
+            make_room(&mut l.trust, &s.speaker, 64, |t| t.abs());
             let t = l.trust.entry(s.speaker.clone()).or_default();
             *t += 0.22 * (s.social - *t);
             trust = *t;
