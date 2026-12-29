@@ -147,7 +147,9 @@ impl Brain {
             Action::Rest
         } else if !self.goal.is_empty() && self.body.minute.is_multiple_of(60) && self.control > 0.3
         {
-            let memory = self.memory.recall(&self.goal, self.affect.mood, 1);
+            let memory =
+                self.memory
+                    .recall_for(self.body.minute, &self.goal, self.affect.mood, 1, None);
             self.attention.reflection =
                 memory.first().cloned().unwrap_or_else(|| self.goal.clone());
             self.attention.reflections += 1;

@@ -23,7 +23,7 @@ Before rereading, the [search model](../../src/research/discovery.rs) captures t
 
 A new supported span counts as 1 and a measured attempt without support counts as 0. The signed information prediction error is `outcome − p`. Interest is adjusted for the curiosity setting, available control, alarm and a delay factor of `1 / (1 + minutes / 60)`. A clue can restore the original motivation to learn the answer, even after the impulse to ask has been spent.
 
-The simulated dopamine contribution is `0.18 × adjusted interest × (outcome − p)`. Mood moves by 30% of that contribution. A positive value can also increase the strength of the cited observation by `1.5 × contribution × (1 − strength)`. The text, speaker and time must still match a complete stored observation. Nothing is recreated from a worker response if the underlying memory is gone.
+The simulated dopamine contribution is `0.18 × adjusted interest × (outcome − p)`. Mood moves by 30% of that contribution. A positive value also makes the cited observation last longer. It raises the salience of a recent one by `1.5 × contribution × (1 − salience)`. For one already in long-term memory it multiplies the [rate of forgetting](forgetting.md) by `1 − 0.15 × 1.5 × contribution`. The text, speaker and time must still match a complete stored observation. Nothing is recreated from a worker response if the underlying memory is gone.
 
 These constants are engineering choices. The signal changes the simulated body, source expectations and memory. It never reinforces the current action's adapter weights, gives a correctness grade or directly adjusts answer confidence.
 
@@ -39,11 +39,11 @@ In the [controlled test](../../tests/discovery.rs), the agent has just received 
 
 | Previous replies with support | Expected support | Information pulse | Salience after the check | Strength after sleep |
 | --- | ---: | ---: | ---: | ---: |
-| 0 of 8 | 7.14% | +0.09841 | 0.33565 | 0.41565 |
-| 4 of 8 | 35.71% | +0.06813 | 0.30025 | 0.38025 |
-| 8 of 8 | 64.29% | +0.03785 | 0.26485 | 0.34485 |
+| 0 of 8 | 7.14% | +0.09841 | 0.33565 | 0.33654 |
+| 4 of 8 | 35.71% | +0.06813 | 0.30025 | 0.33450 |
+| 8 of 8 | 64.29% | +0.03785 | 0.26485 | 0.33247 |
 
-The result checks the causal path through this program. The numbers describe internal memory weights. This comparison does not test human recall rates or establish that the agent has a subjective experience.
+The advantage after one night is small because salience slows forgetting instead of adding strength. It grows with time. The result checks the causal path through this program. The numbers describe internal memory weights. This comparison does not test human recall rates or establish that the agent has a subjective experience.
 
 ```sh
 cargo test --locked --test discovery

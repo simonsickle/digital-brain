@@ -484,9 +484,10 @@ impl Brain {
         let clock = self.body.minute;
         let cfg = &self.wiring.access;
         let query = s.map(|v| v.text.as_str()).unwrap_or(&self.goal);
-        let remembered =
-            self.memory
-                .recall_for(query, self.affect.mood, 1, s.map(|v| v.speaker.as_str()));
+        let who = s.map(|v| v.speaker.as_str());
+        let remembered = self
+            .memory
+            .recall_for(clock, query, self.affect.mood, 1, who);
         if let Some(m) = remembered.first() {
             let common = terms(query).intersection(&terms(m)).count();
             // A question about something remembered asks for it as plainly as

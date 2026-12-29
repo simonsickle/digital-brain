@@ -57,6 +57,12 @@ fn recall_matches_a_direct_comparison_of_every_word() {
         })).collect::<Vec<_>>(),
     }))
     .unwrap();
+    // Recall weighs each memory by what is left of it at the newest minute.
+    for (i, (_, x, _, minute)) in rows.iter_mut().enumerate() {
+        let salience = if i < 80 { 0. } else { *x };
+        let age = (39 - *minute).max(1) as f64;
+        *x = age.powf(-0.167 * (1. - 0.15 * salience));
+    }
     let mut hits = 0;
     for i in 0..211 {
         let query = format!(

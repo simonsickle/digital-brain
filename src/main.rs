@@ -224,6 +224,7 @@ fn load(path: &Path) -> Result<Brain> {
             && b.memory.long_term.len() <= 128,
         "invalid memory size"
     );
+    b.memory.validate(b.body.minute)?;
     Ok(b)
 }
 fn save(b: &Brain, path: &Path) -> Result<()> {

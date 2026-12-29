@@ -66,8 +66,13 @@ impl Context {
         let recalled = if orient || !b.workspace.has(crate::Origin::Recall) {
             Vec::new()
         } else {
-            b.memory
-                .recall_for(&s.text, a.mood, recall_budget, Some(&s.speaker))
+            b.memory.recall_for(
+                body.minute,
+                &s.text,
+                a.mood,
+                recall_budget,
+                Some(&s.speaker),
+            )
         };
         let follow_up = focus.len() <= 2
             || s.text.split_whitespace().any(|word| {

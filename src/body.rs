@@ -180,6 +180,7 @@ impl Brain {
         let awake = b.stage == Stage::Awake;
         if !awake {
             b.sleep_minutes += 1;
+            self.memory.slept += 1;
         }
         approach(
             &mut b.adenosine,
