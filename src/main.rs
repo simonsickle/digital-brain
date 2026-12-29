@@ -178,7 +178,7 @@ struct Session {
 fn load(path: &Path) -> Result<Brain> {
     let file = fs::File::open(path)?;
     ensure!(file.metadata()?.len() < 8 * 1024 * 1024, "state too large");
-    let b: Brain = serde_json::from_reader(file)?;
+    let b: Brain = serde_json::from_reader(io::BufReader::new(file))?;
     ensure!(b.version == 1, "unsupported state version");
     b.reader.validate()?;
     b.circuit.validate()?;
@@ -935,7 +935,10 @@ fn main() -> Result<()> {
                     .map_err(anyhow::Error::from)
                     .and_then(|c| session.json(c))
                     .unwrap_or_else(|e| json!({"error":format!("{e:#}")}));
-                if let Err(error) = writeln!(output, "{result}") {
+                // Formatting straight into the line buffer costs a system
+                // call for every kilobyte of the state.
+                let result = format!("{result}\n");
+                if let Err(error) = output.write_all(result.as_bytes()) {
                     if error.kind() == io::ErrorKind::BrokenPipe {
                         break;
                     }
