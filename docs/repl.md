@@ -76,6 +76,7 @@ This is a sparse linear projection into the simulator's limbic action scores. In
 - A grown link changes by `0.3 × error × signal / power`, where the error is the reward minus what the links and usual payoff predicted. A missing link appears once its signal has agreed with the error by four standard errors. Each mode holds at most 64 grown links. Sleep removes those below 0.02. See [how it was tested](research/pathways.md).
 - Your own `plastic` links follow the original rule. The signed dopamine pulse is derived from reward prediction error and bounded to [−0.4, 0.6]. The increment is `0.2 × pulse × activation / max(1, sum of eligible activations)`, at most 0.12 of total movement per event. Pulses below 0.01 have no effect. Fixed links never train.
 - `:unlink` also removes a grown link, which can grow again. Set a fixed zero weight to keep a pair from growing.
+- A brain saved by an earlier version keeps its links, and the ones it grew count as yours because they cannot be told apart. They hold their pairs and follow the original rule until you `:unlink` them.
 - The constants are part of the wiring, for example `:set plasticity.threshold 5`. To restore the original growth from the strongest signal, use `:set plasticity.growth "loudest"`.
 
 These are simulator parameters. The mechanism does not rewrite its program or train foundation model weights. Model responses, imagined content and recalled text are data and have no console authority.
