@@ -131,6 +131,8 @@ pub struct Index {
     postings: BTreeMap<String, Vec<Posting>>,
     lengths: Vec<f64>,
     total: f64,
+    /// Terms of the only query this index will ever be asked, if known.
+    only: Option<BTreeSet<String>>,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Scoring {
@@ -147,12 +149,23 @@ pub struct Hit {
     pub coverage: f64,
 }
 impl Index {
+    /// An index for one search. Other terms still count towards the lengths
+    /// but get no postings, so it must not be searched for anything else.
+    pub(crate) fn once(query: &str) -> Self {
+        Self {
+            only: Some(stems(query).collect()),
+            ..Default::default()
+        }
+    }
     pub fn add(&mut self, title: &str, body: &str) -> usize {
         let index = self.lengths.len();
         let mut length = 0.;
         for (in_title, text) in [(true, title), (false, body)] {
             for word in stems(text) {
                 length += 1.;
+                if self.only.as_ref().is_some_and(|q| !q.contains(&word)) {
+                    continue;
+                }
                 let list = self.postings.entry(word).or_default();
                 if list.last().is_none_or(|v| v.index != index) {
                     list.push(Posting {
@@ -215,5 +228,40 @@ impl Index {
         }
         hits.sort_by(compare);
         hits
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_index_for_one_question_ranks_like_a_complete_one() {
+        let docs = [
+            ("Clocks", "The brass clock ticks beside the library window."),
+            ("Library", "Clocks and lanterns were repaired in 1924."),
+            ("", "Walking stories; a story walked by the BRASS bridge."),
+            (
+                "Éloise",
+                "ÉLOISE designed the straße lantern, and the lanterns.",
+            ),
+            ("Empty", ""),
+        ];
+        for question in [
+            "Who repaired the brass clocks in the library?",
+            "Éloise's lantern story",
+            "What is the?",
+            "unseen brass words",
+        ] {
+            let mut all = Index::default();
+            let mut one = Index::once(question);
+            for (title, body) in docs {
+                assert_eq!(all.add(title, body), one.add(title, body));
+            }
+            for method in [Scoring::Bm25, Scoring::Overlap] {
+                let list = |x: &Index| format!("{:?}", x.search(question, method, 12));
+                assert_eq!(list(&all), list(&one), "{question}");
+            }
+        }
     }
 }

@@ -188,7 +188,7 @@ impl Page {
 /// source with no matching words needs an actual title mention. Reserve
 /// room for the strongest individual match even when a pair outranks it.
 pub fn select(question: &str, docs: &[Document], public: bool, method: Method) -> Vec<Candidate> {
-    let mut idx = Index::default();
+    let mut idx = Index::once(question);
     for d in docs {
         idx.add(&d.title, &d.text);
     }
