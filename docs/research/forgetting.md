@@ -1,10 +1,12 @@
 # What is left after a week?
 
-Hear a fact once and most of it is gone the next day. Hear it four times in four minutes and it feels secure, yet a week later four hearings on separate days would have served you better. The simulator's long-term memory now follows these patterns. Every number here comes from the program. No person was tested.
+Hear a fact once and most of it is gone the next day. Hear it four times in four minutes and it feels secure, yet a week later four hearings on separate days would have served you better. The simulator's long-term memory now follows these patterns. Its fear of a cue behaves in a related way: safe experience hides the fear, and time brings part of it back. Every number here comes from the program. No person was tested.
 
 ## What was wrong
 
 A memory used to carry a strength that sleep changed by hand-picked steps. Each REM phase added 0.04 to one stored trace, a repetition added 0.13 whatever the gap, and a trace older than a day lost 3% on each entry into NREM. With few traces in store the replays won. A fact heard once, never mentioned again, rose from 0.40 after the first night to 1.00 within a week. The agent learned by sleeping, and it could not tell cramming from practice.
+
+Fear had the opposite fault. A safe outcome lowered the learned danger itself, so twelve of them erased it for good. Nothing returned with time, and learning the danger again was as slow as learning it at first.
 
 ## How a memory fades
 
@@ -23,6 +25,20 @@ There is no threshold below which a memory is lost. Word overlap still dominates
 
 A state file from an earlier version has a count and one date per trace. It is read as that many hearings in one sitting, which assumes no benefit from spacing. Impossible histories are rejected on loading.
 
+## How a fear is hidden
+
+Each named cue keeps the danger it has taught. Safe outcomes no longer lower that value. They raise a separate `safety`, and what the brain expects is
+
+`max(0, danger − safety × (1 + days)^−0.5)`
+
+where `days` counts from the last safe outcome on the brain's own clock. The [implementation](../../src/affect.rs) follows three rules.
+
+* An outcome no worse than expected raises safety by 0.22 of the difference and restarts the clock.
+* A worse one raises the learned danger by 0.55 of the remaining distance, as before.
+* After either, safety is cut back until the brain expects at least what just happened. After a threat of 0.5 it expects 0.5 or more, as long as it has learned that much danger.
+
+Everything that used the learned danger now uses the expected one: the fear and alarm a cue evokes, the alarm that forces the agent to stop and orient, the reported `expected_danger`, and the history term of the appraisal. A test runs random outcomes and delays beside the earlier rule. The alarm is never silent where that rule would have raised it. Protective reflexes read the raw signal and use neither value.
+
 ## Before and after
 
 One fact, “The copper kettle belongs to Orla”, told to a fresh brain at noon. The brain sleeps every night. Strength runs from 0 to 1.
@@ -39,6 +55,19 @@ One fact, “The copper kettle belongs to Orla”, told to a fresh brain at noon
 
 Without any sleep the four crammed hearings lead ten minutes after the last one, 1.43 to 1.05. After a week the spaced ones lead, 0.46 to 0.24.
 
+A bell followed by a threat of 0.9 six times, then by nothing twelve times, ten minutes apart. The value is the danger expected from the next bell.
+
+| Case | Before | Now |
+| --- | ---: | ---: |
+| After the six pairings | 0.89 | 0.89 |
+| After the twelve safe outcomes | 0.05 | 0.05 |
+| 1 day later | 0.05 | 0.29 |
+| 10 days later | 0.05 | 0.64 |
+| One more pairing right after the safe outcomes | 0.52 | 0.90 |
+| One pairing with a new cue | 0.50 | 0.50 |
+
+It took nine safe outcomes to bring the first fear below 0.1. After it had returned for ten days it took one.
+
 ```sh
 cargo test --locked --test forgetting
 ```
@@ -49,8 +78,13 @@ cargo test --locked --test forgetting
 * Berres and Erdfelder found a moderate benefit of sleep, smaller after correcting for selective reporting, and argue for several causes. The factor of 0.1 expresses only shielding and applies to every memory alike. The exponent was measured over ordinary days with nights in them, so counting sleep again makes the simulator forget a little too slowly.
 * The exponent comes from people who learned lists of syllables by heart and then measured how much faster they could relearn them. A sentence heard once is a different task. The scale of activation is not a probability of recall.
 * The reduction for emotion and the smaller penalty for retrieval are chosen to match the direction and rough size of the reported effects. They were not fitted to a data set.
+* One safe outcome restores all the safety learned before, and one bad outcome can cancel all of it. Animals show savings in both directions but typically need more than one trial. When safe outcomes are days apart, the expectation just after one can be lower than under the earlier rule, by up to about 0.24. It climbs past it again as days go by.
+* Rats in Quirk's study recovered their fear completely within ten days. Here about 70% returns by then and it never quite reaches the original. Repeating the safe sessions does not shrink the return either.
+* Extinction in people and animals depends strongly on place. Fear returns when the context changes. The simulator has no context for a cue, so it cannot show this renewal.
 * The folded tail is approximate. After a thousand daily hearings the activation is 1.4 times the full sum a week later and 1.7 times half a year later. Either is clipped to 1.
 
 ## Research basis
 
 [Murre and Dros (2015)](https://doi.org/10.1371/journal.pone.0120644) replicated the forgetting curve of Ebbinghaus. Pavlik and Anderson (2005) proposed that activation at the time of practice raises the decay of the new trace. [Cepeda and colleagues (2006)](https://doi.org/10.1037/0033-2909.132.3.354) reviewed distributed practice, and [their 2008 study](https://doi.org/10.1111/j.1467-9280.2008.02209.x) mapped the best gap for delays of up to a year. [Rowland (2014)](https://doi.org/10.1037/a0037559) compared testing with restudy. [Yonelinas and Ritchey (2015)](https://doi.org/10.1016/j.tics.2015.02.009) argue that emotion slows forgetting. [Berres and Erdfelder (2021)](https://doi.org/10.1037/bul0000350) reviewed sleep and episodic memory.
+
+[Bouton (2004)](https://doi.org/10.1101/lm.78804) describes extinction as new learning that leaves the original in place. [Quirk (2002)](https://doi.org/10.1101/lm.49602) measured spontaneous recovery over two weeks and faster extinction the second time. [Wang and colleagues (2024)](https://doi.org/10.1016/j.neubiorev.2024.105606) reviewed the return of fear in a new context in people.

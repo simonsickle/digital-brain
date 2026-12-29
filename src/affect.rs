@@ -167,9 +167,39 @@ impl Affect {
 }
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Prediction {
+    /// Learned danger. Safe outcomes hide it and never erase it.
     pub danger: f64,
     pub expected_reward: f64,
     pub exposures: u64,
+    /// What safe outcomes have taught since, and when the last one came.
+    #[serde(default)]
+    pub safety: f64,
+    #[serde(default)]
+    pub safe_minute: u64,
+}
+impl Prediction {
+    /// Learned safety is recalled less well as days pass. Fear partly returns.
+    fn safety_recall(&self, now: u64) -> f64 {
+        let days = now.saturating_sub(self.safe_minute) as f64 / 1440.;
+        (1. + days).sqrt().recip()
+    }
+    /// The danger this cue makes the brain expect now.
+    pub fn expected_danger(&self, now: u64) -> f64 {
+        clamp(self.danger - self.safety * self.safety_recall(now))
+    }
+    fn learn_danger(&mut self, threat: f64, now: u64, l: &crate::LimbicModel) {
+        let expected = self.expected_danger(now);
+        if threat > expected {
+            self.danger += l.conditioning_rate * (threat - self.danger).max(0.);
+        } else {
+            self.safety += l.extinction_rate * (expected - threat);
+            self.safe_minute = now;
+        }
+        // Expect at least what just happened, as far as it was ever learned.
+        // One bad outcome can therefore undo all the safety at once.
+        let hidden = (self.danger - threat).max(0.);
+        self.safety = clamp(self.safety.min(hidden / self.safety_recall(now)));
+    }
 }
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Learning {
@@ -184,6 +214,19 @@ pub struct Learning {
     pub motor_error: f64,
     pub motor_estimate: f64,
     pub habits: BTreeMap<crate::Action, f64>,
+}
+impl Learning {
+    pub fn validate(&self, now: u64) -> anyhow::Result<()> {
+        anyhow::ensure!(
+            self.cues.values().all(|p| {
+                (0.0..=1.0).contains(&p.danger)
+                    && (0.0..=1.0).contains(&p.safety)
+                    && p.safe_minute <= now
+            }),
+            "invalid cue history"
+        );
+        Ok(())
+    }
 }
 fn rise(x: &mut f64, input: f64) {
     *x += clamp(input) * (1. - *x);
@@ -220,16 +263,11 @@ impl Brain {
             let weight = |p: &Prediction| p.danger + p.expected_reward.abs();
             make_room(&mut l.cues, &s.cue, 128, weight);
             let p = l.cues.entry(s.cue.clone()).or_default();
-            l.predicted_danger = p.danger;
+            l.predicted_danger = p.expected_danger(b.minute);
             l.reward_error -= p.expected_reward;
             novel = novel.max(0.55 / (1. + p.exposures as f64));
             p.expected_reward += self.wiring.limbic.reward_rate * l.reward_error;
-            p.danger += (s.threat - p.danger)
-                * if s.threat > p.danger {
-                    self.wiring.limbic.conditioning_rate
-                } else {
-                    self.wiring.limbic.extinction_rate
-                };
+            p.learn_danger(s.threat, b.minute, &self.wiring.limbic);
             p.exposures += 1;
         }
         let mut trust = 0.;

@@ -344,3 +344,169 @@ fn an_impossible_history_is_rejected() {
         }
     }
 }
+
+/// Hear the bell with this outcome, then wait. Ten minutes in all.
+fn bell(b: &mut Brain, threat: f64) {
+    let s = Stimulus {
+        text: "A bell sounds".into(),
+        cue: "bell".into(),
+        threat,
+        ..Default::default()
+    };
+    b.perceive(s, &Reflex).unwrap();
+    b.advance(9);
+}
+fn fear(b: &Brain) -> f64 {
+    b.learning.cues["bell"].expected_danger(b.body.minute)
+}
+fn afraid() -> Brain {
+    let mut b = Brain::default();
+    for _ in 0..6 {
+        bell(&mut b, 0.9);
+    }
+    b
+}
+fn reassured() -> Brain {
+    let mut b = afraid();
+    for _ in 0..12 {
+        bell(&mut b, 0.);
+    }
+    b
+}
+/// What six pairings teach at a rate of 0.55 per trial.
+fn learned() -> f64 {
+    0.9 * (1. - 0.45_f64.powi(6))
+}
+
+#[test]
+fn safe_outcomes_hide_a_fear_without_erasing_it() {
+    near(fear(&afraid()), learned(), 1e-12);
+    let b = reassured();
+    // Twelve safe trials at 0.22 used to leave this much of the danger itself.
+    let left = learned() * 0.78_f64.powi(12);
+    assert!(fear(&b) <= left + 0.005, "{} {left}", fear(&b));
+    let p = &b.learning.cues["bell"];
+    near(p.danger, learned(), 1e-12);
+    assert!(p.safety > 0.8 && p.safety <= p.danger);
+}
+
+#[test]
+fn fear_returns_in_part_as_days_pass() {
+    let b = reassured();
+    let p = &b.learning.cues["bell"];
+    let mut last = fear(&b);
+    for (days, low, high) in [(1, 0.15, 0.5), (10, 0.5, 0.85), (365, 0.85, 0.99)] {
+        let mut later = b.clone();
+        later.advance(days * DAY as u32);
+        let since = (later.body.minute - p.safe_minute) as f64 / 1440.;
+        near(
+            fear(&later),
+            p.danger - p.safety / (1. + since).sqrt(),
+            1e-12,
+        );
+        let share = fear(&later) / learned();
+        assert!((low..high).contains(&share), "{share} after {days} days");
+        assert!(fear(&later) > last);
+        last = fear(&later);
+        // The brain itself expects this much when the bell next sounds.
+        bell(&mut later, 0.);
+        near(later.learning.predicted_danger, last, 1e-12);
+    }
+}
+
+#[test]
+fn a_returned_fear_is_calmed_faster_than_the_first_time() {
+    let trials = |b: &mut Brain| {
+        let mut n = 0;
+        while fear(b) > 0.1 {
+            bell(b, 0.);
+            n += 1;
+        }
+        n
+    };
+    let first = trials(&mut afraid());
+    let mut b = reassured();
+    b.advance(10 * DAY as u32);
+    assert!(fear(&b) > 0.5);
+    let again = trials(&mut b);
+    assert!(first >= 8 && again < first / 2, "{first} {again}");
+}
+
+#[test]
+fn an_old_fear_is_relearned_faster_than_a_new_one() {
+    let mut naive = Brain::default();
+    bell(&mut naive, 0.9);
+    near(fear(&naive), 0.55 * 0.9, 1e-12);
+    let mut b = reassured();
+    let safety = b.learning.cues["bell"].safety;
+    bell(&mut b, 0.9);
+    assert!(fear(&b) > 0.85);
+    assert!(b.learning.cues["bell"].safety < 0.1 * safety);
+    // A milder outcome restores no more than it shows.
+    let mut mild = reassured();
+    bell(&mut mild, 0.3);
+    near(fear(&mild), 0.3, 0.005);
+}
+
+#[test]
+fn random_histories_are_met_with_as_much_alarm_as_under_the_former_rule() {
+    let mut b = Brain::default();
+    let mut seed = 7_u32;
+    let mut draw = |n: u32| {
+        seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+        (seed >> 8) % n
+    };
+    // The former rule moved one value both ways and forgot nothing.
+    let mut former = 0.;
+    let (mut trials, mut alarms) = (0, 0);
+    for _ in 0..600 {
+        let threat = [0., 0., 0., 0.2, 0.5, 0.9, 1.][draw(7) as usize];
+        let before = b.learning.cues.get("bell").cloned().unwrap_or_default();
+        let expected = before.expected_danger(b.body.minute);
+        bell(&mut b, threat);
+        let after = &b.learning.cues["bell"];
+        // Sleep and competing signals can keep the bell from being heard.
+        if after.exposures > before.exposures {
+            trials += 1;
+            // A cue evokes 0.76 of what it predicts. From 0.65 the agent orients.
+            if 0.76 * former >= 0.65 {
+                alarms += 1;
+                assert!(0.76 * expected >= 0.65, "{expected} {former}");
+            }
+            let rate = if threat > former { 0.55 } else { 0.22 };
+            former += rate * (threat - former);
+            assert!(after.danger >= before.danger);
+            assert!((0.0..=1.).contains(&after.safety));
+            assert!(fear(&b) >= threat.min(after.danger) - 1e-12);
+            assert!(fear(&b) > former - 0.25, "{} {former}", fear(&b));
+        }
+        b.advance([0, 60, DAY as u32, 5 * DAY as u32][draw(4) as usize]);
+    }
+    assert!(trials > 200 && alarms > 10, "{trials} {alarms}");
+}
+
+#[test]
+fn learned_safety_is_optional_on_load_and_checked() {
+    let b = reassured();
+    let state = json!(b);
+    let mut old = state.clone();
+    let p = old["learning"]["cues"]["bell"].as_object_mut().unwrap();
+    p.remove("safety").unwrap();
+    p.remove("safe_minute").unwrap();
+    p["danger"] = json!(0.045);
+    let restored: Brain = serde_json::from_value(old.clone()).unwrap();
+    assert_eq!(fear(&restored), 0.045);
+    assert!(resume(&old).status.success() && resume(&state).status.success());
+    for (key, value) in [
+        ("safety", json!(1.2)),
+        ("safety", json!(-0.1)),
+        ("danger", json!(1.2)),
+        ("safe_minute", json!(b.body.minute + 1)),
+    ] {
+        let mut bad = state.clone();
+        bad["learning"]["cues"]["bell"][key] = value;
+        let out = resume(&bad);
+        let message = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert!(!out.status.success() && message.contains("invalid cue history"));
+    }
+}

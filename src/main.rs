@@ -225,6 +225,7 @@ fn load(path: &Path) -> Result<Brain> {
         "invalid memory size"
     );
     b.memory.validate(b.body.minute)?;
+    b.learning.validate(b.body.minute)?;
     Ok(b)
 }
 fn save(b: &Brain, path: &Path) -> Result<()> {
