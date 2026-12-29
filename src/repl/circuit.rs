@@ -7,6 +7,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const MAX_LINKS: usize = 64;
+pub(super) const ACTIONS: usize = crate::PLASTIC_ACTIONS.len();
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(rename_all = "snake_case")]
@@ -44,6 +45,7 @@ pub enum Signal {
     Internal,
     External,
 }
+pub(super) const SIGNALS: usize = Signal::External as usize + 1;
 
 pub type Signals = BTreeMap<Signal, f64>;
 
@@ -155,13 +157,26 @@ impl Trace {
     }
 
     pub fn bias(&self, target: Action) -> f64 {
-        let set = self
-            .links
-            .iter()
-            .filter(|link| link.to == target)
-            .map(|link| self.contribution(link))
-            .fold(0., |sum, x| sum + x);
-        (set + self.grown.as_ref().map_or(0., |g| g.bias(target))).clamp(-1., 1.)
+        self.biases()[target as usize]
+    }
+
+    /// Every target in one pass, indexed by action. Each sum still adds its
+    /// links in stored order.
+    pub(crate) fn biases(&self) -> [f64; ACTIONS] {
+        let mut inputs = [0.; SIGNALS];
+        for (&signal, &x) in &self.signals {
+            inputs[signal as usize] = x;
+        }
+        let mut sums = [0.0_f64; ACTIONS];
+        for link in &self.links {
+            sums[link.to as usize] += inputs[link.from as usize] * link.weight;
+        }
+        if let Some(grown) = &self.grown {
+            for (sum, x) in sums.iter_mut().zip(grown.biases()) {
+                *sum += x;
+            }
+        }
+        sums.map(|x| x.clamp(-1., 1.))
     }
 }
 

@@ -10,7 +10,7 @@
 //! agreement is strong. Loud signals have no advantage: each one is measured
 //! against its own usual level and range. Thoughts and conversations have
 //! separate levels and links, so idle days do not overwrite what was taught.
-use super::circuit::{Change, Link, MAX_LINKS, Signal, Signals};
+use super::circuit::{ACTIONS, Change, Link, MAX_LINKS, SIGNALS, Signal, Signals};
 use crate::Action;
 use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
@@ -191,17 +191,24 @@ impl Drive {
     pub fn contribution(&self, link: &Link) -> f64 {
         self.drive.get(&link.from).copied().unwrap_or_default() * link.weight
     }
-    /// Predicted payoff of an action, in the units of a reward.
-    pub fn payoff(&self, target: Action) -> f64 {
-        let resting = self.resting.get(&target).copied().unwrap_or_default();
-        self.links
-            .iter()
-            .filter(|l| l.to == target)
-            .fold(resting, |sum, l| sum + self.contribution(l))
-    }
-    /// Everything this adds to the score of an action.
-    pub fn bias(&self, target: Action) -> f64 {
-        self.payoff(target) + self.wonder.get(&target).copied().unwrap_or_default()
+    /// What this adds to the score of every action, indexed by action: the
+    /// predicted payoff in the units of a reward, then the pull of the untried.
+    pub(super) fn biases(&self) -> [f64; ACTIONS] {
+        let mut inputs = [0.; SIGNALS];
+        for (&signal, &x) in &self.drive {
+            inputs[signal as usize] = x;
+        }
+        let mut sums = [0.; ACTIONS];
+        for (&action, &x) in &self.resting {
+            sums[action as usize] = x;
+        }
+        for link in &self.links {
+            sums[link.to as usize] += inputs[link.from as usize] * link.weight;
+        }
+        for (&action, &x) in &self.wonder {
+            sums[action as usize] += x;
+        }
+        sums
     }
 }
 
