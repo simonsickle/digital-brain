@@ -29,10 +29,10 @@ const HELP: &str = r#"Enter a message, a slash command, or a JSON command on one
   :run N [MIN]              autonomous steps, one minute each by default
   :why [now]                last scores or current autonomous ranking
   :show [FIELD]             inspect e.g. body.energy or /agency/adapter
-  :signals  :links          available inputs and current circuit
+  :signals  :links          available inputs, your links and grown ones
   :link FROM TO W [plastic] set a signed weight in [-1,1]
-  :unlink FROM TO           remove a link
-  :learn on|off  :update    automatic plasticity and last measured change
+  :unlink FROM TO           remove a link, yours or grown
+  :learn on|off  :update    grow pathways from outcomes, last measured change
   :set PATH JSON            edit wiring, e.g. :set limbic.habit_gain 0.4
   :replay                   repeat last trial with current links on a copy
   :begin  :diff  :commit  :abort    stage a group of changes

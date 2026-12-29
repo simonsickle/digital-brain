@@ -2,6 +2,8 @@
 
 The research question is which changes let this agent use information more accurately, keep track of its own uncertainty and respond differently after different experiences. The model has a particular history, body and limited point of view. Its first-person descriptions are generated from those records. None of these experiments measures phenomenal consciousness or suffering.
 
+[Growing useful connections](pathways.md) tests whether the brain can find the signals that matter from reward alone, and compares each part of the learning rule.
+
 [Estimating the risk of a generated answer](token-confidence.md) measures word probabilities without an extra inference pass and separates prediction from accuracy.
 
 [Confidence in a short factual answer](quiz.md) tests a separate forecast for the 4B model, including the effect of abstentions and a change of topic.
