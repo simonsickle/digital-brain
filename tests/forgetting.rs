@@ -320,6 +320,26 @@ fn an_impossible_history_is_rejected() {
     b.advance(2 * DAY as u32);
     let state = json!(b);
     assert!(resume(&state).status.success());
+    let mut talk = Brain::default();
+    say(&mut talk, FACT);
+    let state_with_talk = json!(talk);
+    assert!(resume(&state_with_talk).status.success());
+    for part in ["working", "episodic"] {
+        for (key, value) in [
+            ("salience", json!(7.)),
+            ("salience", json!(-0.1)),
+            ("minute", json!(talk.body.minute + 1)),
+        ] {
+            let mut bad = state_with_talk.clone();
+            let mut episode = bad["memory"]["working"][0].clone();
+            episode[key] = value.clone();
+            bad["memory"][part] = json!([episode]);
+            let out = resume(&bad);
+            let message = String::from_utf8_lossy(&out.stderr).into_owned();
+            assert!(!out.status.success(), "{part} {key} = {value}");
+            assert!(message.contains("invalid memory history"), "{message}");
+        }
+    }
     let trace = "/memory/long_term/0";
     let exposure = format!("{trace}/exposures/0");
     let many = vec![state.pointer(&exposure).unwrap().clone(); 9];
@@ -460,7 +480,7 @@ fn random_histories_are_met_with_as_much_alarm_as_under_the_former_rule() {
     let mut former = 0.;
     let (mut trials, mut alarms) = (0, 0);
     for _ in 0..600 {
-        let threat = [0., 0., 0., 0.2, 0.5, 0.9, 1.][draw(7) as usize];
+        let threat = [0., 0., 0., 0.2, 0.5, 0.7, 0.8, 0.9, 1.][draw(9) as usize];
         let before = b.learning.cues.get("bell").cloned().unwrap_or_default();
         let expected = before.expected_danger(b.body.minute);
         bell(&mut b, threat);
@@ -469,20 +489,40 @@ fn random_histories_are_met_with_as_much_alarm_as_under_the_former_rule() {
         if after.exposures > before.exposures {
             trials += 1;
             // A cue evokes 0.76 of what it predicts. From 0.65 the agent orients.
-            if 0.76 * former >= 0.65 {
-                alarms += 1;
-                assert!(0.76 * expected >= 0.65, "{expected} {former}");
-            }
+            alarms += u32::from(0.76 * former >= 0.65);
+            assert!(expected >= former - 1e-12, "{expected} {former}");
             let rate = if threat > former { 0.55 } else { 0.22 };
             former += rate * (threat - former);
             assert!(after.danger >= before.danger);
             assert!((0.0..=1.).contains(&after.safety));
             assert!(fear(&b) >= threat.min(after.danger) - 1e-12);
-            assert!(fear(&b) > former - 0.25, "{} {former}", fear(&b));
+            assert!(fear(&b) >= former - 1e-12, "{} {former}", fear(&b));
         }
         b.advance([0, 60, DAY as u32, 5 * DAY as u32][draw(4) as usize]);
     }
     assert!(trials > 200 && alarms > 10, "{trials} {alarms}");
+}
+
+#[test]
+fn milder_shocks_months_apart_never_talk_the_alarm_down() {
+    // Each is a little safer than expected. Their relief must not add up
+    // faster than the evidence does.
+    let mut b = Brain::default();
+    for _ in 0..12 {
+        bell(&mut b, 1.);
+        b.advance(9);
+    }
+    let mut former = 1. - 0.45_f64.powi(b.learning.cues["bell"].exposures as i32);
+    for _ in 0..4 {
+        b.advance(30 * DAY as u32 + 600);
+        let heard = b.learning.cues["bell"].exposures;
+        bell(&mut b, 0.8);
+        if b.learning.cues["bell"].exposures > heard {
+            former += 0.22 * (0.8 - former);
+        }
+        assert!(fear(&b) >= former - 1e-12, "{} {former}", fear(&b));
+    }
+    assert!(0.76 * fear(&b) >= 0.65, "{}", fear(&b));
 }
 
 #[test]
@@ -493,15 +533,21 @@ fn learned_safety_is_optional_on_load_and_checked() {
     let p = old["learning"]["cues"]["bell"].as_object_mut().unwrap();
     p.remove("safety").unwrap();
     p.remove("safe_minute").unwrap();
+    p.remove("usual").unwrap();
     p["danger"] = json!(0.045);
-    let restored: Brain = serde_json::from_value(old.clone()).unwrap();
+    let mut restored: Brain = serde_json::from_value(old.clone()).unwrap();
     assert_eq!(fear(&restored), 0.045);
+    // The former value was the average, so it goes on from there.
+    bell(&mut restored, 0.);
+    near(fear(&restored), 0.78 * 0.045, 1e-4);
     assert!(resume(&old).status.success() && resume(&state).status.success());
     for (key, value) in [
         ("safety", json!(1.2)),
         ("safety", json!(-0.1)),
         ("danger", json!(1.2)),
         ("safe_minute", json!(b.body.minute + 1)),
+        ("usual", json!(1.2)),
+        ("usual", json!(-0.1)),
     ] {
         let mut bad = state.clone();
         bad["learning"]["cues"]["bell"][key] = value;

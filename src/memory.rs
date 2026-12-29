@@ -152,6 +152,81 @@ pub fn clip(s: &str, n: usize) -> String {
     let end = s.char_indices().nth(n).map_or(s.len(), |(i, _)| i);
     s[..end].to_owned()
 }
+/// Whether a text asks and tells nothing. When in doubt it may tell something,
+/// as in "The key is here, okay?" or "Did you know the shop is shut?"
+fn only_asks(s: &str) -> bool {
+    let opens = |w: &str| {
+        matches!(
+            w,
+            "who" | "whom" | "whose" | "what" | "where" | "when" | "why" | "which" | "how"
+        )
+    };
+    let helps = |w: &str| {
+        // "Will" and "May" are also names.
+        matches!(
+            w,
+            "is" | "are"
+                | "am"
+                | "was"
+                | "were"
+                | "do"
+                | "does"
+                | "did"
+                | "has"
+                | "have"
+                | "had"
+                | "can"
+                | "could"
+                | "would"
+                | "shall"
+                | "should"
+                | "might"
+                | "must"
+        )
+    };
+    let tells = |w: &str| {
+        matches!(
+            w,
+            "know"
+                | "knew"
+                | "remember"
+                | "recall"
+                | "forget"
+                | "note"
+                | "tell"
+                | "told"
+                | "say"
+                | "said"
+                | "mention"
+                | "mentioned"
+                | "hear"
+                | "heard"
+                | "remind"
+        )
+    };
+    s.trim_end().ends_with('?')
+        && !s.contains([',', ';', ':', '(', '\u{2013}', '\u{2014}'])
+        && s.split(['.', '!', '?', '\n'])
+            .filter(|part| part.contains(char::is_alphanumeric))
+            .all(|part| {
+                let part = part.to_lowercase();
+                let words: Vec<_> = part
+                    .split_whitespace()
+                    .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()))
+                    .filter(|w| !w.is_empty())
+                    .collect();
+                let first = words[0].split(['\'', '\u{2019}']).next().unwrap_or("");
+                let first = first
+                    .strip_suffix('n')
+                    .filter(|w| helps(w))
+                    .unwrap_or(first);
+                (opens(first) || helps(first))
+                    && words
+                        .iter()
+                        .enumerate()
+                        .all(|(i, w)| !tells(w) || words.get(i + 1).is_some_and(|next| opens(next)))
+            })
+}
 /// Older files kept a count and the last minute, never the times between.
 /// Read them as one sitting, which claims no benefit from spacing.
 fn restore<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<Trace>, D::Error> {
@@ -222,8 +297,10 @@ impl Trace {
 }
 impl Memory {
     pub fn validate(&self, now: u64) -> anyhow::Result<()> {
+        let mut episodes = self.working.iter().chain(&self.episodic);
         anyhow::ensure!(
             self.slept <= now
+                && episodes.all(|e| e.minute <= now && (0.0..=1.0).contains(&e.salience))
                 && self.long_term.iter().all(|t| {
                     (1..=EXPOSURES).contains(&t.exposures.len())
                         && t.folded.is_finite()
@@ -359,8 +436,7 @@ impl Memory {
         let visible = |who: &Option<String>| speaker.is_none_or(|s| who.as_deref() == Some(s));
         // Having been asked something before does not answer it. Such a memory
         // comes after every statement, unless the question is about asking.
-        let question = |s: &str| s.trim_end().ends_with('?');
-        let asks = question(query)
+        let asks = query.trim_end().ends_with('?')
             && !(keys.iter()).any(|(_, k)| matches!(k.as_str(), "ask" | "asked" | "question"));
         let mut candidates = vec![];
         let mut score = |s: &'a str, index: &Index, strength: &dyn Fn() -> f64, v: f64, time| {
@@ -371,7 +447,7 @@ impl Memory {
                 .count();
             if matches > 0 {
                 let rank = matches as f64 + 0.42 * clamp(strength()) + 0.16 * mood * v;
-                candidates.push((asks && question(s), rank, time, s));
+                candidates.push((asks && only_asks(s), rank, time, s));
             }
         };
         for t in self.long_term.iter().filter(|t| visible(&t.speaker)) {

@@ -137,3 +137,52 @@ fn being_asked_again_and_again_does_not_bury_the_answer() {
     let recalled = b.memory.recall("brass clock library", 0., 3);
     assert_eq!(recalled.len(), 3);
 }
+
+#[test]
+fn a_fact_told_along_with_a_question_is_still_a_fact() {
+    let holding = |texts: &[&str]| -> Memory {
+        serde_json::from_value(json!({
+            "working": [], "episodic": [], "compactions": 0, "replays": 0,
+            "last_replay": [], "evicted": 0,
+            "long_term": texts.iter().map(|text| json!({
+                "gist": text, "strength": 0.5, "valence": 0., "minute": 9, "count": 1
+            })).collect::<Vec<_>>(),
+        }))
+        .unwrap()
+    };
+    for (told, question) in [
+        (
+            "The dentist appointment is on Friday at nine. Can you remember that?",
+            "When is the dentist appointment on Friday?",
+        ),
+        (
+            "The spare key is under the green pot on Friday, okay?",
+            "Where is the spare key on Friday?",
+        ),
+        (
+            "Did you know the brass clock stops every Friday?",
+            "Which clock stops every Friday?",
+        ),
+        (
+            "Can you remember that Will feeds the parrot on Friday?",
+            "Who feeds the parrot on Friday?",
+        ),
+        (
+            "Is it late? Marta locks the harbour gate on Friday, right?",
+            "Who locks the harbour gate on Friday?",
+        ),
+    ] {
+        let m = holding(&[question, told, "Friday was sunny"]);
+        assert_eq!(m.recall(question, 0., 1), [told]);
+    }
+    // These tell nothing, however they are put.
+    for asked in [
+        "Where is the spare key on Friday?",
+        "Isn't the spare key here on Friday?",
+        "What's the spare key for? Who has the spare key on Friday?",
+    ] {
+        let m = holding(&[asked, "The key turned up on Friday"]);
+        let first = &m.recall("Where was the spare key on Friday?", 0., 1)[0];
+        assert_eq!(first, "The key turned up on Friday", "{asked}");
+    }
+}

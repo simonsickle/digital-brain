@@ -176,6 +176,10 @@ pub struct Prediction {
     pub safety: f64,
     #[serde(default)]
     pub safe_minute: u64,
+    /// Running average of how dangerous the outcomes were. Safety may hide
+    /// the danger down to here. Older files kept only this value, as `danger`.
+    #[serde(default)]
+    pub usual: Option<f64>,
 }
 impl Prediction {
     /// Learned safety is recalled less well as days pass. Fear partly returns.
@@ -189,15 +193,24 @@ impl Prediction {
     }
     fn learn_danger(&mut self, threat: f64, now: u64, l: &crate::LimbicModel) {
         let expected = self.expected_danger(now);
+        let usual = self.usual.unwrap_or(self.danger);
+        let rate = if threat > usual {
+            l.conditioning_rate
+        } else {
+            l.extinction_rate
+        };
+        let usual = usual + rate * (threat - usual);
+        self.usual = Some(usual);
         if threat > expected {
             self.danger += l.conditioning_rate * (threat - self.danger).max(0.);
         } else {
             self.safety += l.extinction_rate * (expected - threat);
             self.safe_minute = now;
         }
-        // Expect at least what just happened, as far as it was ever learned.
-        // One bad outcome can therefore undo all the safety at once.
-        let hidden = (self.danger - threat).max(0.);
+        // Expect at least what just happened, as far as it was ever learned,
+        // and never less than outcomes warrant on average. One bad outcome can
+        // undo all the safety at once. A good one restores it down to there.
+        let hidden = (self.danger - threat.max(usual)).max(0.);
         self.safety = clamp(self.safety.min(hidden / self.safety_recall(now)));
     }
 }
@@ -222,6 +235,7 @@ impl Learning {
                 (0.0..=1.0).contains(&p.danger)
                     && (0.0..=1.0).contains(&p.safety)
                     && p.safe_minute <= now
+                    && p.usual.is_none_or(|x| (0.0..=1.0).contains(&x))
             }),
             "invalid cue history"
         );
