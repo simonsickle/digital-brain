@@ -164,6 +164,26 @@ fn a_neglected_action_regains_interest_in_thought_only() {
 }
 
 #[test]
+fn a_circuit_that_cannot_learn_has_no_pull_towards_the_untried() {
+    let mut b = learner();
+    for _ in 0..40 {
+        b.think(&Reflex);
+        rest(&mut b, 15);
+    }
+    let pull = |b: &Brain| {
+        let links = b.wiring.limbic.autonomous(b).links.unwrap();
+        links.grown.unwrap().wonder.len()
+    };
+    assert!(pull(&b) > 5);
+    // Nothing would reset the pull once the action is tried.
+    let mut old = b.clone();
+    old.wiring.plasticity.growth = Growth::Loudest;
+    assert_eq!(pull(&old), 0);
+    b.circuit.set_learning(false);
+    assert_eq!(pull(&b), 0);
+}
+
+#[test]
 fn a_reply_to_an_autonomous_message_trains_the_choice_to_reach_out() {
     let mut b = learner();
     b.circuit

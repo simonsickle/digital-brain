@@ -340,9 +340,9 @@ impl Circuit {
         (state.learning || grown || !state.links.is_empty()).then(|| {
             let signals = Signal::read(brain, internal);
             let model = &brain.wiring.plasticity;
+            let learning = state.learning && model.growth == Growth::Evidence;
             Trace {
-                grown: (grown || state.learning && model.growth == Growth::Evidence)
-                    .then(|| state.grown.drive(model, &signals)),
+                grown: (grown || learning).then(|| state.grown.drive(model, &signals, learning)),
                 links: state.links.clone(),
                 signals,
             }

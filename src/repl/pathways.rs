@@ -250,7 +250,9 @@ impl Pathways {
         self.modes().map(|m| m.links.as_slice())
     }
 
-    pub(super) fn drive(&self, model: &Plasticity, signals: &Signals) -> Drive {
+    /// `learning` tells whether `notice` will follow. Otherwise nothing would
+    /// reset the pull of an untried action once it is chosen.
+    pub(super) fn drive(&self, model: &Plasticity, signals: &Signals, learning: bool) -> Drive {
         let mode = self.modes()[usize::from(model.separate && internal(signals))];
         let drive = signals
             .iter()
@@ -266,7 +268,7 @@ impl Pathways {
             .collect();
         // What was true of an action grows less certain with time. The choice
         // of a reply is left to what is known.
-        let wonder = if internal(signals) && model.wonder > 0. {
+        let wonder = if learning && internal(signals) && model.wonder > 0. {
             crate::PLASTIC_ACTIONS
                 .into_iter()
                 .map(|a| {
