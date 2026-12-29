@@ -5,7 +5,37 @@ use std::{
     collections::BTreeSet,
     sync::{Arc, OnceLock},
 };
-type Index = Arc<OnceLock<BTreeSet<String>>>;
+
+/// Search terms of one stored text, computed on first use and shared by clones.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Index(Arc<OnceLock<Words>>);
+#[derive(Debug)]
+struct Words {
+    /// Union of the `bit` of each term. An absent bit rules a term out
+    /// without following any pointers. A present bit still needs a lookup.
+    mask: u64,
+    terms: BTreeSet<String>,
+}
+impl Index {
+    fn words(&self, text: &str) -> &Words {
+        self.0.get_or_init(|| {
+            let terms = terms(text);
+            Words {
+                mask: terms.iter().fold(0, |m, w| m | bit(w)),
+                terms,
+            }
+        })
+    }
+    pub(crate) fn terms(&self, text: &str) -> &BTreeSet<String> {
+        &self.words(text).terms
+    }
+}
+fn bit(word: &str) -> u64 {
+    let hash = word.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
+        (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+    });
+    1 << (hash % 64)
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Episode {
@@ -83,7 +113,8 @@ pub fn terms(s: &str) -> BTreeSet<String> {
         .collect()
 }
 pub fn clip(s: &str, n: usize) -> String {
-    s.chars().take(n).collect()
+    let end = s.char_indices().nth(n).map_or(s.len(), |(i, _)| i);
+    s[..end].to_owned()
 }
 impl Memory {
     pub fn encode(&mut self, episode: Episode, capacity: usize) {
@@ -171,27 +202,36 @@ impl Memory {
         if let Some(field) = personal::field(query) {
             keys.extend(terms(&field));
         }
+        let keys = keys.iter().map(|k| (bit(k), k)).collect::<Vec<_>>();
         let visible = |who: &Option<String>| speaker.is_none_or(|s| who.as_deref() == Some(s));
         let mut candidates = vec![];
-        let mut score = |s: &str, index: &Index, strength: f64, v: f64, time: u64| {
-            let words = index.get_or_init(|| terms(s));
-            let matches = keys.intersection(words).count();
+        let stored = self
+            .long_term
+            .iter()
+            .filter(|t| visible(&t.speaker))
+            .map(|t| (&t.gist, &t.index, t.strength, t.valence, t.minute))
+            .chain(
+                self.episodic
+                    .iter()
+                    .filter(|e| visible(&e.speaker))
+                    .map(|e| (&e.text, &e.index, e.salience, e.valence, e.minute)),
+            );
+        for (text, index, strength, v, time) in stored {
+            let words = index.words(text);
+            let matches = keys
+                .iter()
+                .filter(|(bit, k)| words.mask & bit != 0 && words.terms.contains(*k))
+                .count();
             if matches > 0 {
                 let rank = matches as f64 + 0.42 * strength + 0.16 * mood * v;
-                candidates.push((rank, time, clip(s, 200)));
+                candidates.push((rank, time, text));
             }
-        };
-        for t in self.long_term.iter().filter(|t| visible(&t.speaker)) {
-            score(&t.gist, &t.index, t.strength, t.valence, t.minute);
-        }
-        for e in self.episodic.iter().filter(|e| visible(&e.speaker)) {
-            score(&e.text, &e.index, e.salience, e.valence, e.minute);
         }
         candidates.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.cmp(&a.1)));
         let mut seen = BTreeSet::new();
         candidates
             .into_iter()
-            .map(|(_, _, s)| s)
+            .map(|(_, _, s)| clip(s, 200))
             .filter(|s| seen.insert(s.clone()))
             .take(limit)
             .collect()

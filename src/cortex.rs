@@ -86,7 +86,7 @@ impl Context {
             .enumerate()
             .filter(|(i, e)| {
                 !orient
-                    && ((!focus.is_disjoint(e.index.get_or_init(|| terms(&e.text))))
+                    && ((!focus.is_disjoint(e.index.terms(&e.text)))
                         || (follow_up && *i == 0 && body.minute.saturating_sub(e.minute) < 20))
             })
             .map(|(_, e)| e)
