@@ -2,7 +2,7 @@
 //! Model completions, mental imagery and replays are not observations.
 use super::{
     Document, Gap, Notebook, Origin,
-    index::{keywords, words},
+    index::{keywords, lowercase, stems},
     notebook::valid_text,
 };
 use crate::{Memory, clip, self_model::Domain};
@@ -37,24 +37,27 @@ pub(super) fn solo(memory: &Memory, g: &Gap) -> bool {
 
 fn relevant(q: &BTreeSet<String>, text: &str) -> bool {
     if q.len() < 2
-        || words(text).any(|w| {
+        || lowercase(text).any(|w| {
             matches!(
-                w.as_str(),
+                w.as_ref(),
                 "i" | "me" | "my" | "mine" | "we" | "our" | "us" | "you" | "your"
             )
         })
     {
         return false;
     }
-    let items: BTreeSet<_> = keywords(text).into_iter().collect();
-    let n = q.intersection(&items).count();
+    let shared: BTreeSet<_> = stems(text).filter(|w| q.contains(w)).collect();
+    let n = shared.len();
     n >= 2 && n * 2 >= q.len()
 }
 
 pub(super) fn eligible(text: &str, question: &str, terms: Option<&BTreeSet<String>>) -> bool {
+    // Topical relevance rejects most of the memory, so it runs before the
+    // slower classification of the text.
     if !valid_text(text, if terms.is_some() { 800 } else { 4096 })
         || text.contains('?')
         || text.eq_ignore_ascii_case(question.trim())
+        || terms.is_some_and(|q| !relevant(q, text))
     {
         return false;
     }
@@ -64,7 +67,7 @@ pub(super) fn eligible(text: &str, question: &str, terms: Option<&BTreeSet<Strin
     !matches!(
         domain,
         Domain::Knowledge | Domain::Creative | Domain::Text | Domain::Selection
-    ) && terms.is_none_or(|q| domain == Domain::Conversation && relevant(q, text))
+    ) && (terms.is_none() || domain == Domain::Conversation)
 }
 
 impl Notebook {
