@@ -357,6 +357,11 @@ impl Memory {
         }
         let keys = keys.iter().map(|k| (bit(k), k)).collect::<Vec<_>>();
         let visible = |who: &Option<String>| speaker.is_none_or(|s| who.as_deref() == Some(s));
+        // Having been asked something before does not answer it. Such a memory
+        // comes after every statement, unless the question is about asking.
+        let question = |s: &str| s.trim_end().ends_with('?');
+        let asks = question(query)
+            && !(keys.iter()).any(|(_, k)| matches!(k.as_str(), "ask" | "asked" | "question"));
         let mut candidates = vec![];
         let mut score = |s: &'a str, index: &Index, strength: &dyn Fn() -> f64, v: f64, time| {
             let words = index.words(s);
@@ -366,7 +371,7 @@ impl Memory {
                 .count();
             if matches > 0 {
                 let rank = matches as f64 + 0.42 * clamp(strength()) + 0.16 * mood * v;
-                candidates.push((rank, time, s));
+                candidates.push((asks && question(s), rank, time, s));
             }
         };
         for t in self.long_term.iter().filter(|t| visible(&t.speaker)) {
@@ -377,11 +382,15 @@ impl Memory {
             let strength = || Exposure::first(e, self.slept).activation(now, self.slept);
             score(&e.text, &e.index, &strength, e.valence, e.minute);
         }
-        candidates.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.cmp(&a.1)));
+        candidates.sort_by(|a, b| {
+            (a.0.cmp(&b.0))
+                .then(b.1.total_cmp(&a.1))
+                .then(b.2.cmp(&a.2))
+        });
         let mut seen = BTreeSet::new();
         candidates
             .into_iter()
-            .map(|(_, _, s)| clip(s, 200))
+            .map(|(_, _, _, s)| clip(s, 200))
             .filter(|s| seen.insert(s.clone()))
             .take(limit)
             .collect()

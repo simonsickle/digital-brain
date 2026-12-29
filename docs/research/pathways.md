@@ -71,7 +71,7 @@ The new rule earned more than the original in 30 of 32 paired worlds, by 0.132 �
 
 ### Speed
 
-Learning happens after an action and never in the reflex path, which stays at 23 ns. A complete offline turn stays near 18.5 µs. After 16 simulated days with learning on, choosing an action takes 1.02 µs, against 1.46 µs with the original rule, because there are fewer links to add up. A new brain with learning on needs 0.86 µs against 0.67 µs. With learning off the choice takes 0.31 µs, about 0.01 µs more than before. These are medians on a shared four-CPU virtual machine.
+Learning happens after an action and never in the reflex path, which stays at 23 ns. After 16 simulated days with learning on, choosing an action takes 1.12 µs, against 1.46 µs with the original rule, because there are fewer links to add up. A new brain with learning on needs 0.94 µs against 0.67 µs. With learning off the choice takes 0.30 µs, as before. A complete offline turn takes about 18 µs in every case. These are medians from `brain bench` on a shared four-CPU virtual machine.
 
 ## Limits
 

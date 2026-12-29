@@ -97,3 +97,43 @@ fn clipping_counts_characters_not_bytes() {
         }
     }
 }
+
+#[test]
+fn being_asked_again_and_again_does_not_bury_the_answer() {
+    use brain::{Brain, Stage, Stimulus, cortex::Reflex};
+    let fact = "Marta repaired the brass clock in the library";
+    let questions = [
+        "Who repaired the brass clock?",
+        "What did Marta repair in the library?",
+        "Where is the brass clock Marta repaired?",
+        "Did Marta repair the clock in the library?",
+        "Was the brass clock in the library repaired?",
+    ];
+    let mut b = Brain::default();
+    let mut ask = |text: &str| {
+        let turn = b.perceive(Stimulus::parse(text), &Reflex).unwrap();
+        b.advance(1440);
+        while b.body.stage != Stage::Awake {
+            b.advance(15);
+        }
+        turn.context.unwrap().recalled
+    };
+    ask(fact);
+    for day in 0..12 {
+        let question = questions[day % questions.len()];
+        let recalled = ask(question);
+        assert_eq!(
+            recalled.first().map(String::as_str),
+            Some(fact),
+            "day {day}"
+        );
+    }
+    // The questions are still there for someone who wants to know about them.
+    let recalled = ask("What did I ask about the brass clock?");
+    assert!(
+        recalled.first().is_some_and(|r| r.ends_with('?')),
+        "{recalled:?}"
+    );
+    let recalled = b.memory.recall("brass clock library", 0., 3);
+    assert_eq!(recalled.len(), 3);
+}

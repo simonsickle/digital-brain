@@ -25,6 +25,20 @@ There is no threshold below which a memory is lost. Word overlap still dominates
 
 A state file from an earlier version has a count and one date per trace. It is read as that many hearings in one sitting, which assumes no benefit from spacing. Impossible histories are rejected on loading.
 
+## Being asked is not an answer
+
+The brain also remembers questions, and a question resembles the next question more than it resembles the answer. After a few days of being asked about the same thing it recalled only that it had been asked. When the present question is not itself about asking, every matching statement now comes before every remembered question. A direct question that shares two words with a memory also outbids hunger or loneliness for attention.
+
+Three facts were each told once. Every day for twelve days the brain got one of six different questions about them. The table counts how often the fact was among the three memories it recalled.
+
+| Version | Days with the fact at hand |
+| --- | ---: |
+| Before | 2 of 36 |
+| New forgetting only | 24 of 36 |
+| Statements first | 36 of 36 |
+
+The questions were written for this test and share words with the facts. Retrieval still depends on shared words, so a question in entirely different words finds nothing.
+
 ## How a fear is hidden
 
 Each named cue keeps the danger it has taught. Safe outcomes no longer lower that value. They raise a separate `safety`, and what the brain expects is
@@ -74,6 +88,7 @@ cargo test --locked --test forgetting
 
 ## Limits
 
+* Forming memories costs more. Folding the episodic buffer, once in 64 turns, takes about 20 µs longer when the same sentences keep returning. The typical turn is not slower than in the previous release because other parts became faster.
 * The best gap between two hearings is too long for a distant test. For a test after 350 days this rule prefers a gap of 138 days. Cepeda and colleagues found three to four weeks.
 * Berres and Erdfelder found a moderate benefit of sleep, smaller after correcting for selective reporting, and argue for several causes. The factor of 0.1 expresses only shielding and applies to every memory alike. The exponent was measured over ordinary days with nights in them, so counting sleep again makes the simulator forget a little too slowly.
 * The exponent comes from people who learned lists of syllables by heart and then measured how much faster they could relearn them. A sentence heard once is a different task. The scale of activation is not a probability of recall.
