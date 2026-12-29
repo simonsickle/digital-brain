@@ -22,10 +22,10 @@ The [learning rule](../../src/repl/pathways.rs) predicts how much one action wil
 * **Usual payoff.** Each action also has a value of its own that no signal has to explain. Without it, links grow just to express that an action tends to go well.
 * **Earned links.** Every missing link keeps a silent score of how consistently its signal agrees with the prediction error. A link forms at four standard errors, at most one per outcome, and starts at the strength the evidence suggests. When 64 links are in use, a new one replaces the weakest.
 * **Separate places.** Conversation and autonomous thought have their own links and usual levels. Idle days do not overwrite a lesson.
-* **Renewed interest.** In thought, an action gains up to 0.8 of extra score the longer it goes untried. Half of that takes 1,000 decisions. This does not apply to replies.
+* **Renewed interest.** In thought, an action gains up to 0.8 of extra score the longer it goes untried. Half of that takes 1,000 decisions. This does not apply to replies, nor while learning is off, when no decision is counted.
 * **Sleep** removes links weaker than 0.02. They have to be earned again.
 
-A link added by the operator takes precedence over automatic growth for the same pair. The rule changes the ranking of allowed actions only. Reflexes and compulsory needs come first, and model output cannot supply a reward.
+A link added by the operator takes precedence over automatic growth for the same pair. The rule changes the ranking of allowed actions only. Reflexes and compulsory needs come first. A model cannot name or grade a reward. One reward does depend on its text, as [described below](#a-writer-that-never-repeats-itself).
 
 ## Evaluation
 
@@ -56,6 +56,10 @@ It takes about 80–120 trials to learn the first rule. In the 40 trials after t
 | Links | 0 | 43.1 | 4.8 |
 
 The new rule earned more than the original in 30 of 32 paired worlds, by 0.132 ± 0.025. The size of the gain depends on the world. Where every place pays badly, all three brains earn about 0.04.
+
+### A writer that never repeats itself
+
+Creating a work pays 0.36 when its text differs from the last one. This reward is older than the learning rule. The program does not judge the text, but whatever writes it can earn the reward by varying the words. The runs above used the built-in templates, which often repeat. A stand-in that never repeats itself was tried on seeds 1000–1011. It raised creating from 4% to 20% of all thoughts with the new rule, 28% in the most extreme run. With the original rule it rose from 5% to 14%, without learning from 6% to 10%. Mean unmet need went from 0.258 to 0.271. No real model was tested.
 
 ### What each part contributes
 

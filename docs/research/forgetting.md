@@ -27,7 +27,7 @@ A state file from an earlier version has a count and one date per trace. It is r
 
 ## Being asked is not an answer
 
-The brain also remembers questions, and a question resembles the next question more than it resembles the answer. After a few days of being asked about the same thing it recalled only that it had been asked. When the present question is not itself about asking, every matching statement now comes before every remembered question. A direct question that shares two words with a memory also outbids hunger or loneliness for attention.
+The brain also remembers questions, and a question resembles the next question more than it resembles the answer. After a few days of being asked about the same thing it recalled only that it had been asked. When the present question is not itself about asking, every matching statement now comes before every remembered question. Only a text that asks and tells nothing counts as a question here. “The key is under the pot, okay?” and “Did you know the shop is shut?” are treated as statements, and so is anything doubtful. A direct question that shares two words with a memory also outbids hunger or loneliness for attention, unless the need is worse than expected.
 
 Three facts were each told once. Every day for twelve days the brain got one of six different questions about them. The table counts how often the fact was among the three memories it recalled.
 
@@ -45,13 +45,14 @@ Each named cue keeps the danger it has taught. Safe outcomes no longer lower tha
 
 `max(0, danger − safety × (1 + days)^−0.5)`
 
-where `days` counts from the last safe outcome on the brain's own clock. The [implementation](../../src/affect.rs) follows three rules.
+where `days` counts from the last safe outcome on the brain's own clock. The [implementation](../../src/affect.rs) follows four rules.
 
 * An outcome no worse than expected raises safety by 0.22 of the difference and restarts the clock.
 * A worse one raises the learned danger by 0.55 of the remaining distance, as before.
 * After either, safety is cut back until the brain expects at least what just happened. After a threat of 0.5 it expects 0.5 or more, as long as it has learned that much danger.
+* Safety never hides more than the outcomes warrant. A running average of them, which is exactly the earlier rule, is a floor under the expected danger.
 
-Everything that used the learned danger now uses the expected one: the fear and alarm a cue evokes, the alarm that forces the agent to stop and orient, the reported `expected_danger`, and the history term of the appraisal. A test runs random outcomes and delays beside the earlier rule. The alarm is never silent where that rule would have raised it. Protective reflexes read the raw signal and use neither value.
+Everything that used the learned danger now uses the expected one: the fear and alarm a cue evokes, the alarm that forces the agent to stop and orient, the reported `expected_danger`, and the history term of the appraisal. The brain therefore never expects less danger than under the earlier rule, and the alarm is never silent where that rule would have raised it. A test runs random outcomes and delays beside the earlier rule to check this. Protective reflexes read the raw signal and use neither value.
 
 ## Before and after
 
@@ -93,9 +94,10 @@ cargo test --locked --test forgetting
 * Berres and Erdfelder found a moderate benefit of sleep, smaller after correcting for selective reporting, and argue for several causes. The factor of 0.1 expresses only shielding and applies to every memory alike. The exponent was measured over ordinary days with nights in them, so counting sleep again makes the simulator forget a little too slowly.
 * The exponent comes from people who learned lists of syllables by heart and then measured how much faster they could relearn them. A sentence heard once is a different task. The scale of activation is not a probability of recall.
 * The reduction for emotion and the smaller penalty for retrieval are chosen to match the direction and rough size of the reported effects. They were not fitted to a data set.
-* One safe outcome restores all the safety learned before, and one bad outcome can cancel all of it. Animals show savings in both directions but typically need more than one trial. When safe outcomes are days apart, the expectation just after one can be lower than under the earlier rule, by up to about 0.24. It climbs past it again as days go by.
+* One safe outcome restores the safety learned before, down to the floor, and one bad outcome can cancel all of it. Animals show savings in both directions but typically need more than one trial.
 * Rats in Quirk's study recovered their fear completely within ten days. Here about 70% returns by then and it never quite reaches the original. Repeating the safe sessions does not shrink the return either.
 * Extinction in people and animals depends strongly on place. Fear returns when the context changes. The simulator has no context for a cue, so it cannot show this renewal.
+* Rehearsal can make a memory last for good. With a goal that matched the kettle, a brain left alone chose to reflect 180 times in a week. The fact stayed at full strength for a further year without a thought. Without the goal it fell to 0.24 after the week and 0.13 after the year. A person who returned to one fact that often might keep it as well, but no study cited here tested that.
 * The folded tail is approximate. After a thousand daily hearings the activation is 1.4 times the full sum a week later and 1.7 times half a year later. Either is clipped to 1.
 
 ## Research basis
