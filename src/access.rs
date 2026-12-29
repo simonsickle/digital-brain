@@ -489,7 +489,10 @@ impl Brain {
                 .recall_for(query, self.affect.mood, 1, s.map(|v| v.speaker.as_str()));
         if let Some(m) = remembered.first() {
             let common = terms(query).intersection(&terms(m)).count();
+            // A question about something remembered asks for it as plainly as
+            // the words below do, so hunger or loneliness may not hide it.
             let requested = crate::memory::personal::field(query).is_some()
+                || (common > 1 && s.is_some() && query.trim_end().ends_with('?'))
                 || query
                     .to_lowercase()
                     .split(|c: char| !c.is_alphanumeric())
