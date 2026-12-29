@@ -4,10 +4,12 @@
 mod circuit;
 mod display;
 mod native;
+mod pathways;
 mod session;
 
 pub use circuit::*;
 pub use native::native_cell;
+pub use pathways::{Drive, Growth, Plasticity};
 
 use crate::{Brain, Command, cortex::Cortex};
 use anyhow::{Context, Result, bail, ensure};

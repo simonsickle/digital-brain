@@ -104,6 +104,7 @@ impl Brain {
         }
         if stage == Stage::Nrem {
             self.memory.consolidate(b.minute);
+            self.circuit.sleep(&self.wiring.plasticity);
             self.notebook.refresh_observations(&self.memory, None);
             if self.wiring.access.source_learning && self.wiring.access.source_monitor {
                 self.perspective.consolidate();

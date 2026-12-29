@@ -41,6 +41,10 @@ struct Options {
     /// Enable bounded updates of the local Qwen adapter
     #[arg(long, global = true)]
     plastic: bool,
+    /// Grow neural pathways from outcomes. A new brain starts with this on in
+    /// chat, live, stream and serve. A saved brain keeps its own setting.
+    #[arg(long, global = true, value_name = "on|off")]
+    learn: Option<Switch>,
     /// Optional local expression observer fitted by scripts/tone.sh
     #[arg(long, global = true)]
     tone_model: Option<PathBuf>,
@@ -82,6 +86,11 @@ struct Options {
     plain: bool,
     #[command(subcommand)]
     mode: Option<Mode>,
+}
+#[derive(Clone, Copy, PartialEq, clap::ValueEnum)]
+enum Switch {
+    On,
+    Off,
 }
 #[derive(Subcommand)]
 enum Mode {
@@ -685,8 +694,21 @@ fn main() -> Result<()> {
     let opts = Options::parse();
     let mut brain = match &opts.state {
         Some(p) if p.try_exists()? => load(p).context("loading state")?,
-        _ => Brain::default(),
+        _ => {
+            let mut brain = Brain::default();
+            // Experiments through run, repl and bench start from fixed wiring.
+            brain.circuit.set_learning(matches!(
+                opts.mode,
+                None | Some(
+                    Mode::Chat | Mode::Live { .. } | Mode::Stream { .. } | Mode::Serve { .. }
+                )
+            ));
+            brain
+        }
     };
+    if let Some(learn) = opts.learn {
+        brain.circuit.set_learning(learn == Switch::On);
+    }
     if let Some(path) = opts.wiring {
         brain.wiring = serde_json::from_reader(fs::File::open(path)?)?;
     }

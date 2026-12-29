@@ -14,7 +14,7 @@ pub(super) fn status(brain: &Brain) -> String {
         brain.body.stage,
         brain.affect.dominant(),
         brain.body.energy,
-        brain.circuit.links().len(),
+        brain.circuit.links().len() + brain.circuit.grown().concat().len(),
         if brain.circuit.learning() {
             "on"
         } else {
@@ -129,6 +129,9 @@ pub(super) fn update(text: &mut String, circuit: &Circuit) -> Result<()> {
         u.action,
         u.pulse
     )?;
+    if let Some([before, after]) = u.payoff {
+        writeln!(text, "    usual payoff · {before:+.5} → {after:+.5}")?;
+    }
     for change in &u.changes {
         writeln!(
             text,
@@ -157,6 +160,20 @@ pub(super) fn links(circuit: &Circuit) -> Result<String> {
             l.weight,
             if l.plastic { "plastic" } else { "fixed" }
         )?;
+    }
+    for (links, place) in circuit.grown().into_iter().zip(["conversation", "thought"]) {
+        if !links.is_empty() {
+            write!(text, "\nGrown in {place}")?;
+        }
+        for l in links {
+            write!(
+                text,
+                "\n  {} → {}  {:+.5}",
+                name(l.from),
+                name(l.to),
+                l.weight
+            )?;
+        }
     }
     Ok(text)
 }
@@ -198,6 +215,24 @@ pub(super) fn why(d: &Decision) -> Result<String> {
             score - offset
         )?;
         if let Some(trace) = &d.links {
+            if let Some(grown) = &trace.grown {
+                for link in grown.links.iter().filter(|l| l.to == *action) {
+                    write!(
+                        text,
+                        "\n    {} {:+.4} × {:+.4} = {:+.4}  grown, relative to usual",
+                        name(link.from),
+                        grown.drive.get(&link.from).copied().unwrap_or_default(),
+                        link.weight,
+                        grown.contribution(link)
+                    )?;
+                }
+                for (label, part) in [("usual payoff", &grown.resting), ("untried", &grown.wonder)]
+                {
+                    if let Some(x) = part.get(action) {
+                        write!(text, "\n    {label} {x:+.4}")?;
+                    }
+                }
+            }
             for link in trace.links.iter().filter(|l| l.to == *action) {
                 write!(
                     text,

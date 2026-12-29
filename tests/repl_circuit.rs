@@ -1,7 +1,7 @@
 use brain::{
     Action, Brain, Command, Stimulus,
     cortex::Reflex,
-    repl::{Circuit, Link, MAX_LINKS, Signal},
+    repl::{Circuit, Growth, Link, MAX_LINKS, Signal},
 };
 use serde_json::{Value, json};
 
@@ -107,6 +107,7 @@ fn hard_gates_run_before_links_and_are_not_training_examples() {
 #[test]
 fn creation_uses_pre_action_activations_and_signed_measured_rewards() {
     let mut b = Brain::default();
+    b.wiring.plasticity.growth = Growth::Loudest;
     b.circuit.set_learning(true);
     let before = b.body.energy;
     let t = b.think(&Reflex).unwrap();
