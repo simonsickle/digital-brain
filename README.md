@@ -185,7 +185,7 @@ Ask “Why did you feel that way?” or use `/self feelings`. The agent can repl
 
 ## Change a neural link
 
-Start `target/release/brain repl` or `bin/brain repl`. Enter these lines to test a change on the very same decision, discard it and let the brain grow connections from feedback.
+Start `target/release/brain repl` or `bin/brain repl`. Enter these lines to test a change on the very same decision, discard it and let the brain [grow its own connections](docs/research/pathways.md) from what happens next.
 
 ```text
 :run 1
@@ -228,7 +228,7 @@ $B wiring > wiring.json
 $B --wiring wiring.json bench --samples 100000
 ```
 
-Add `--llm` for the fast model or `--deep` for both while the lab is running. Alternatively start `scripts/model.sh` and `scripts/model.sh deep` in separate terminals. Add `--plastic` to enable bounded learning of fast-model output weights. Without it, ordinary associative learning and action feedback still run. A state file retains coefficients but applying them is opt-in on each launch. `--full-context` sends all signals to the fast model.
+Add `--llm` for the fast model or `--deep` for both while the lab is running. Alternatively start `scripts/model.sh` and `scripts/model.sh deep` in separate terminals. Add `--plastic` to enable bounded learning of fast-model output weights. Without it, associative learning, action feedback and [growing pathways](docs/research/pathways.md) still run. Use `--learn off` to keep a new brain's pathways fixed. A state file retains coefficients but applying them is opt-in on each launch. `--full-context` sends all signals to the fast model.
 
 ```bash
 $B --deep --plastic --state awake.brain stream --idle-ms 10000

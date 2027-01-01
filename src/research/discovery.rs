@@ -174,7 +174,7 @@ impl Notebook {
 }
 
 impl Memory {
-    fn retain_evidence(&mut self, citation: &Citation, gain: f64) {
+    fn retain_evidence(&mut self, citation: &Citation, gain: f64, now: u64) {
         if !matches!(citation.origin, Origin::Observation | Origin::Gist) {
             return;
         }
@@ -185,7 +185,6 @@ impl Memory {
         else {
             return;
         };
-        let strengthen = |value: &mut f64| *value = clamp(*value + (1. - *value) * gain);
         // The memory may have moved or been evicted while the reader ran.
         // No entry is created or reconstructed from the worker's reply.
         if let Some(e) = self.working.iter_mut().chain(&mut self.episodic).find(|e| {
@@ -193,14 +192,14 @@ impl Memory {
                 && e.speaker.as_deref() == Some("")
                 && e.text.contains(&citation.quote)
         }) {
-            strengthen(&mut e.salience);
+            e.salience = clamp(e.salience + (1. - e.salience) * gain);
         } else if let Some(t) = self.long_term.iter_mut().find(|t| {
             !t.truncated
                 && t.minute == minute
                 && t.speaker.as_deref() == Some("")
                 && t.gist.contains(&citation.quote)
         }) {
-            strengthen(&mut t.strength);
+            t.engrave(gain, now, self.slept);
         }
     }
 }
@@ -218,7 +217,8 @@ impl Brain {
         if pulse > 0.
             && let Some(c) = self.notebook.latest().and_then(|f| f.citations.first())
         {
-            self.memory.retain_evidence(c, 1.5 * pulse);
+            self.memory
+                .retain_evidence(c, 1.5 * pulse, self.body.minute);
         }
     }
 }

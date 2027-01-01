@@ -70,7 +70,7 @@ fn cue_learning_extinction_and_reward_prediction() {
     for _ in 0..16 {
         cue(&mut b, 0., 1.);
     }
-    assert!(b.learning.cues["bell"].danger < 0.01);
+    assert!(b.learning.cues["bell"].expected_danger(b.body.minute) < 0.01);
     cue(&mut b, 0., 0.);
     assert!(b.learning.reward_error < -0.95 && b.chemistry.dopamine < 0.1);
 }

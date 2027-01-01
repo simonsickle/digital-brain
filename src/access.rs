@@ -484,12 +484,17 @@ impl Brain {
         let clock = self.body.minute;
         let cfg = &self.wiring.access;
         let query = s.map(|v| v.text.as_str()).unwrap_or(&self.goal);
-        let remembered =
-            self.memory
-                .recall_for(query, self.affect.mood, 1, s.map(|v| v.speaker.as_str()));
+        let who = s.map(|v| v.speaker.as_str());
+        let remembered = self
+            .memory
+            .recall_for(clock, query, self.affect.mood, 1, who);
         if let Some(m) = remembered.first() {
             let common = terms(query).intersection(&terms(m)).count();
+            // A question about something remembered asks for it as plainly as
+            // the words below do. Two shared words outbid any need of the body
+            // that is no worse than expected.
             let requested = crate::memory::personal::field(query).is_some()
+                || (common > 1 && s.is_some() && query.trim_end().ends_with('?'))
                 || query
                     .to_lowercase()
                     .split(|c: char| !c.is_alphanumeric())
@@ -508,7 +513,7 @@ impl Brain {
             pool.push(Candidate::inner(
                 Origin::Recall,
                 m.clone(),
-                0.44 + 0.07 * (common as f64).min(4.) + 0.21 * f64::from(requested),
+                0.44 + 0.07 * (common as f64).min(4.) + 0.25 * f64::from(requested),
             ));
         }
         if !self.goal.is_empty() {

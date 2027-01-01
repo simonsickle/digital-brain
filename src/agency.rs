@@ -152,7 +152,10 @@ impl Brain {
         context.signals["last_reward"] =
             serde_json::json!((self.agency.reward.total * 100.).round());
         if self.workspace.has(crate::Origin::Recall) {
-            context.recalled = self.memory.recall(&self.goal, self.affect.mood, 2);
+            let now = self.body.minute;
+            context.recalled = self
+                .memory
+                .recall_for(now, &self.goal, self.affect.mood, 2, None);
         }
         context.recent.clear();
         let question = if decision.preferred == Action::Reflect {
@@ -333,7 +336,8 @@ impl Brain {
         let before = self.body.clone();
         let distress = self.affect.fear + self.affect.anger + self.affect.sadness;
         let old_works = self.experience.works.last().cloned();
-        self.circuit.select(action, decision.links.as_ref());
+        self.circuit
+            .select(&self.wiring.plasticity, action, decision.links.as_ref());
         self.remember_intention(action);
         let pre = self.predict_action(action);
         self.enact(action);
@@ -394,15 +398,11 @@ impl Brain {
                 "Requested another observation".into()
             }
             Action::Reflect => {
-                if let Some(trace) = self
-                    .memory
-                    .long_term
-                    .iter_mut()
-                    .find(|t| context.recalled.contains(&t.gist))
+                if let Some((gist, strength)) =
+                    self.memory.rehearse(&context.recalled, self.body.minute)
                 {
-                    r.novelty = (1. - trace.strength) * 0.25;
-                    trace.strength = clamp(trace.strength + 0.08);
-                    self.attention.reflection = trace.gist.clone();
+                    r.novelty = (1. - strength) * 0.25;
+                    self.attention.reflection = gist;
                 } else {
                     self.attention.reflection = self.goal.clone();
                 }
@@ -423,8 +423,9 @@ impl Brain {
         r.social = (before.loneliness - self.body.loneliness).max(0.);
         r.cost = (before.energy - self.body.energy).max(0.) * 8. + 0.02 * self.body.pain;
         self.learn(action, r);
+        let r = &self.agency.reward;
         self.circuit
-            .reinforce(action, self.agency.reward.dopamine_pulse);
+            .reinforce(&self.wiring.plasticity, action, r.dopamine_pulse, r.total);
         if let Some(d) = discovery {
             self.notice_discovery(d);
         }

@@ -281,3 +281,24 @@ fn late_results_require_a_current_ticket_and_never_teach_the_wrong_action() {
         b.notebook.validate().unwrap();
     }
 }
+
+#[test]
+#[ignore = "requires the pinned MiniLM reader"]
+fn support_found_in_a_stored_memory_slows_its_forgetting() {
+    let model = reader();
+    let mut b = with_clue(&model);
+    b.memory.consolidate(b.body.minute);
+    let clue = |b: &Brain| {
+        let mut traces = b.memory.long_term.iter();
+        traces.find(|t| t.gist == CLUE).unwrap().clone()
+    };
+    let before = clue(&b);
+    b.think(&model).unwrap();
+    let d = b.notebook.discovery().unwrap();
+    assert!(d.found && d.dopamine_pulse() > 0.05);
+    let after = clue(&b);
+    assert_eq!(after.count, before.count);
+    assert_eq!(after.exposures.len(), 1);
+    let expected = before.exposures[0].decay * (1. - 0.15 * 1.5 * d.dopamine_pulse());
+    assert!((after.exposures[0].decay - expected).abs() < 1e-12);
+}

@@ -732,8 +732,9 @@ impl Brain {
                         ..Default::default()
                     },
                 );
+                let r = &self.agency.reward;
                 self.circuit
-                    .reinforce(action, self.agency.reward.dopamine_pulse);
+                    .reinforce(&self.wiring.plasticity, action, r.dopamine_pulse, r.total);
             }
             Care { action } => {
                 ensure!(
@@ -945,6 +946,13 @@ impl Brain {
                     ..Default::default()
                 },
             );
+            let r = &self.agency.reward;
+            self.circuit.reinforce(
+                &self.wiring.plasticity,
+                Action::Connect,
+                r.dopamine_pulse,
+                r.total,
+            );
         }
         self.interpret(&s);
         let salience = clamp(
@@ -1116,7 +1124,8 @@ impl Brain {
             &decision,
             None,
         ));
-        self.circuit.select(action, decision.links.as_ref());
+        self.circuit
+            .select(&self.wiring.plasticity, action, decision.links.as_ref());
         self.remember_intention(action);
         if let Some(row) = self.perspective.impressions.last_mut()
             && row.minute == self.body.minute

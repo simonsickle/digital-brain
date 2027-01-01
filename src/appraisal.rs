@@ -234,7 +234,7 @@ impl AppraisalTrace {
             .learning
             .cues
             .get(&s.cue)
-            .map_or(0., |v| v.expected_reward - v.danger);
+            .map_or(0., |v| v.expected_reward - v.expected_danger(b.minute));
         let reminder = s.loss == 0.
             && x.grief > 0.01
             && (!s.cue.is_empty() && s.cue == x.reminder

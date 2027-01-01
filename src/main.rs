@@ -41,6 +41,10 @@ struct Options {
     /// Enable bounded updates of the local Qwen adapter
     #[arg(long, global = true)]
     plastic: bool,
+    /// Grow neural pathways from outcomes. A new brain starts with this on in
+    /// chat, live, stream and serve. A saved brain keeps its own setting.
+    #[arg(long, global = true, value_name = "on|off")]
+    learn: Option<Switch>,
     /// Optional local expression observer fitted by scripts/tone.sh
     #[arg(long, global = true)]
     tone_model: Option<PathBuf>,
@@ -82,6 +86,11 @@ struct Options {
     plain: bool,
     #[command(subcommand)]
     mode: Option<Mode>,
+}
+#[derive(Clone, Copy, PartialEq, clap::ValueEnum)]
+enum Switch {
+    On,
+    Off,
 }
 #[derive(Subcommand)]
 enum Mode {
@@ -169,7 +178,7 @@ struct Session {
 fn load(path: &Path) -> Result<Brain> {
     let file = fs::File::open(path)?;
     ensure!(file.metadata()?.len() < 8 * 1024 * 1024, "state too large");
-    let b: Brain = serde_json::from_reader(file)?;
+    let b: Brain = serde_json::from_reader(io::BufReader::new(file))?;
     ensure!(b.version == 1, "unsupported state version");
     b.reader.validate()?;
     b.circuit.validate()?;
@@ -215,6 +224,8 @@ fn load(path: &Path) -> Result<Brain> {
             && b.memory.long_term.len() <= 128,
         "invalid memory size"
     );
+    b.memory.validate(b.body.minute)?;
+    b.learning.validate(b.body.minute)?;
     Ok(b)
 }
 fn save(b: &Brain, path: &Path) -> Result<()> {
@@ -685,8 +696,21 @@ fn main() -> Result<()> {
     let opts = Options::parse();
     let mut brain = match &opts.state {
         Some(p) if p.try_exists()? => load(p).context("loading state")?,
-        _ => Brain::default(),
+        _ => {
+            let mut brain = Brain::default();
+            // Experiments through run, repl and bench start from fixed wiring.
+            brain.circuit.set_learning(matches!(
+                opts.mode,
+                None | Some(
+                    Mode::Chat | Mode::Live { .. } | Mode::Stream { .. } | Mode::Serve { .. }
+                )
+            ));
+            brain
+        }
     };
+    if let Some(learn) = opts.learn {
+        brain.circuit.set_learning(learn == Switch::On);
+    }
     if let Some(path) = opts.wiring {
         brain.wiring = serde_json::from_reader(fs::File::open(path)?)?;
     }
@@ -913,7 +937,10 @@ fn main() -> Result<()> {
                     .map_err(anyhow::Error::from)
                     .and_then(|c| session.json(c))
                     .unwrap_or_else(|e| json!({"error":format!("{e:#}")}));
-                if let Err(error) = writeln!(output, "{result}") {
+                // Formatting straight into the line buffer costs a system
+                // call for every kilobyte of the state.
+                let result = format!("{result}\n");
+                if let Err(error) = output.write_all(result.as_bytes()) {
                     if error.kind() == io::ErrorKind::BrokenPipe {
                         break;
                     }

@@ -11,6 +11,7 @@ pub struct Wiring {
     pub limbic: LimbicModel,
     pub access: crate::AccessModel,
     pub motor: crate::motor::MotorPolicy,
+    pub plasticity: crate::repl::Plasticity,
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -132,6 +133,7 @@ impl Wiring {
     pub fn validate(&self) -> Result<()> {
         self.access.validate()?;
         self.motor.validate()?;
+        self.plasticity.validate()?;
         let r = &self.reflex;
         let l = &self.limbic;
         ensure!(
@@ -307,6 +309,7 @@ impl LimbicModel {
         ];
         let needs = crate::Embodiment::needs(brain);
         let links = brain.circuit.evaluate(brain, internal);
+        let biases = links.as_ref().map(crate::repl::Trace::biases);
         let mut ranked = scores.map(|(k, v)| {
             (
                 k,
@@ -349,7 +352,7 @@ impl LimbicModel {
                     }
                     + self.habit_gain * brain.learning.habits.get(&k).copied().unwrap_or_default()
                     + self.bias.get(&k).copied().unwrap_or_default()
-                    + links.as_ref().map_or(0., |trace| trace.bias(k)),
+                    + biases.map_or(0., |b| b[k as usize]),
             )
         });
         ranked.sort_by(|a, b| b.1.total_cmp(&a.1));

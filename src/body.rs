@@ -104,6 +104,7 @@ impl Brain {
         }
         if stage == Stage::Nrem {
             self.memory.consolidate(b.minute);
+            self.circuit.sleep(&self.wiring.plasticity);
             self.notebook.refresh_observations(&self.memory, None);
             if self.wiring.access.source_learning && self.wiring.access.source_monitor {
                 self.perspective.consolidate();
@@ -179,6 +180,7 @@ impl Brain {
         let awake = b.stage == Stage::Awake;
         if !awake {
             b.sleep_minutes += 1;
+            self.memory.slept += 1;
         }
         approach(
             &mut b.adenosine,

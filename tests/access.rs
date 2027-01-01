@@ -246,3 +246,37 @@ fn counterfactual_probes_are_isolated_and_match_gain() {
     assert_eq!(probes[4].reports, 0);
     assert_eq!(probes[5].hits, 0);
 }
+
+#[test]
+fn a_need_does_not_hide_the_answer_to_a_direct_question() {
+    let mut b = Brain::default();
+    b.execute(
+        Command::Say {
+            text: "The baker sells walnut bread on Tuesdays".into(),
+        },
+        &Reflex,
+    )
+    .unwrap();
+    b.advance(2 * 1440);
+    while b.body.stage != Stage::Awake {
+        b.advance(15);
+    }
+    for loneliness in [0.1, 0.6, 1.] {
+        let mut asked = b.clone();
+        asked.body.loneliness = loneliness;
+        (asked.body.thirst, asked.body.hunger) = (0.1, 0.1);
+        let recalled = |text: &str| {
+            let mut asked = asked.clone();
+            asked.perceive(Stimulus::parse(text), &Reflex).unwrap();
+            asked.workspace.has(Origin::Recall)
+        };
+        assert!(
+            recalled("What does the baker sell on Tuesdays?"),
+            "at loneliness {loneliness}"
+        );
+        // A passing remark still competes with the body.
+        if loneliness == 1. {
+            assert!(!recalled("The baker waved on Tuesdays"));
+        }
+    }
+}

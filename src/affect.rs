@@ -167,9 +167,52 @@ impl Affect {
 }
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Prediction {
+    /// Learned danger. Safe outcomes hide it and never erase it.
     pub danger: f64,
     pub expected_reward: f64,
     pub exposures: u64,
+    /// What safe outcomes have taught since, and when the last one came.
+    #[serde(default)]
+    pub safety: f64,
+    #[serde(default)]
+    pub safe_minute: u64,
+    /// Running average of how dangerous the outcomes were. Safety may hide
+    /// the danger down to here. Older files kept only this value, as `danger`.
+    #[serde(default)]
+    pub usual: Option<f64>,
+}
+impl Prediction {
+    /// Learned safety is recalled less well as days pass. Fear partly returns.
+    fn safety_recall(&self, now: u64) -> f64 {
+        let days = now.saturating_sub(self.safe_minute) as f64 / 1440.;
+        (1. + days).sqrt().recip()
+    }
+    /// The danger this cue makes the brain expect now.
+    pub fn expected_danger(&self, now: u64) -> f64 {
+        clamp(self.danger - self.safety * self.safety_recall(now))
+    }
+    fn learn_danger(&mut self, threat: f64, now: u64, l: &crate::LimbicModel) {
+        let expected = self.expected_danger(now);
+        let usual = self.usual.unwrap_or(self.danger);
+        let rate = if threat > usual {
+            l.conditioning_rate
+        } else {
+            l.extinction_rate
+        };
+        let usual = usual + rate * (threat - usual);
+        self.usual = Some(usual);
+        if threat > expected {
+            self.danger += l.conditioning_rate * (threat - self.danger).max(0.);
+        } else {
+            self.safety += l.extinction_rate * (expected - threat);
+            self.safe_minute = now;
+        }
+        // Expect at least what just happened, as far as it was ever learned,
+        // and never less than outcomes warrant on average. One bad outcome can
+        // undo all the safety at once. A good one restores it down to there.
+        let hidden = (self.danger - threat.max(usual)).max(0.);
+        self.safety = clamp(self.safety.min(hidden / self.safety_recall(now)));
+    }
 }
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Learning {
@@ -185,8 +228,41 @@ pub struct Learning {
     pub motor_estimate: f64,
     pub habits: BTreeMap<crate::Action, f64>,
 }
+impl Learning {
+    pub fn validate(&self, now: u64) -> anyhow::Result<()> {
+        anyhow::ensure!(
+            self.cues.values().all(|p| {
+                (0.0..=1.0).contains(&p.danger)
+                    && (0.0..=1.0).contains(&p.safety)
+                    && p.safe_minute <= now
+                    && p.usual.is_none_or(|x| (0.0..=1.0).contains(&x))
+            }),
+            "invalid cue history"
+        );
+        Ok(())
+    }
+}
 fn rise(x: &mut f64, input: f64) {
     *x += clamp(input) * (1. - *x);
+}
+/// A full table gives up the entry that predicts least, so a new cue or person
+/// can still be learned and a strong expectation is not lost to a neutral one.
+fn make_room<T>(
+    table: &mut BTreeMap<String, T>,
+    key: &str,
+    limit: usize,
+    weight: impl Fn(&T) -> f64,
+) {
+    if table.len() < limit || table.contains_key(key) {
+        return;
+    }
+    let least = table
+        .iter()
+        .min_by(|a, b| weight(a.1).total_cmp(&weight(b.1)))
+        .map(|(k, _)| k.clone());
+    if let Some(k) = least {
+        table.remove(&k);
+    }
 }
 impl Brain {
     pub(crate) fn appraise(&mut self, s: &Stimulus) -> f64 {
@@ -197,25 +273,20 @@ impl Brain {
         let mut novel = s.novelty;
         l.predicted_danger = 0.;
         l.reward_error = s.reward;
-        if !s.cue.is_empty() && (l.cues.len() < 128 || l.cues.contains_key(&s.cue)) {
+        if !s.cue.is_empty() {
+            let weight = |p: &Prediction| p.danger + p.expected_reward.abs();
+            make_room(&mut l.cues, &s.cue, 128, weight);
             let p = l.cues.entry(s.cue.clone()).or_default();
-            l.predicted_danger = p.danger;
+            l.predicted_danger = p.expected_danger(b.minute);
             l.reward_error -= p.expected_reward;
             novel = novel.max(0.55 / (1. + p.exposures as f64));
             p.expected_reward += self.wiring.limbic.reward_rate * l.reward_error;
-            p.danger += (s.threat - p.danger)
-                * if s.threat > p.danger {
-                    self.wiring.limbic.conditioning_rate
-                } else {
-                    self.wiring.limbic.extinction_rate
-                };
+            p.learn_danger(s.threat, b.minute, &self.wiring.limbic);
             p.exposures += 1;
         }
         let mut trust = 0.;
-        if (s.expression.is_none() || s.social != 0.)
-            && !s.speaker.is_empty()
-            && (l.trust.len() < 64 || l.trust.contains_key(&s.speaker))
-        {
+        if (s.expression.is_none() || s.social != 0.) && !s.speaker.is_empty() {
+            make_room(&mut l.trust, &s.speaker, 64, |t| t.abs());
             let t = l.trust.entry(s.speaker.clone()).or_default();
             *t += 0.22 * (s.social - *t);
             trust = *t;

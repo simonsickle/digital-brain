@@ -2,6 +2,8 @@
 
 The research question is which changes let this agent use information more accurately, keep track of its own uncertainty and respond differently after different experiences. The model has a particular history, body and limited point of view. Its first-person descriptions are generated from those records. None of these experiments measures phenomenal consciousness or suffering.
 
+[Growing useful connections](pathways.md) tests whether the brain can find the signals that matter from reward alone, and compares each part of the learning rule.
+
 [Estimating the risk of a generated answer](token-confidence.md) measures word probabilities without an extra inference pass and separates prediction from accuracy.
 
 [Confidence in a short factual answer](quiz.md) tests a separate forecast for the 4B model, including the effect of abstentions and a change of topic.
@@ -15,6 +17,8 @@ The research question is which changes let this agent use information more accur
 [Who made it?](attribution.md) checks the person, role and object in a short claim and tests whether phrasing a question differently can confirm the same words.
 
 [Finding unexpected evidence](discovery.md) measures how expectations about a source change the simulated dopamine response and the strength of a memory after sleep.
+
+[What is left after a week?](forgetting.md) replaces hand-set memory strengths with a forgetting curve measured in people, and shows what repetition, spacing, sleep and emotion change. It also covers why a calmed fear can return.
 
 [What did the speaker mean?](intent.md) measures uncertainty about a question separately from uncertainty about its answer. It tests a wording model and a neural reader on 2,002 reserved questions.
 

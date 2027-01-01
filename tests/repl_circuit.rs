@@ -1,7 +1,7 @@
 use brain::{
     Action, Brain, Command, Stimulus,
     cortex::Reflex,
-    repl::{Circuit, Link, MAX_LINKS, Signal},
+    repl::{Circuit, Growth, Link, MAX_LINKS, Signal},
 };
 use serde_json::{Value, json};
 
@@ -12,6 +12,36 @@ fn fixed(from: Signal, to: Action, weight: f64) -> Link {
         weight,
         plastic: false,
     }
+}
+
+#[test]
+fn a_bias_is_the_bounded_sum_of_its_own_contributions() {
+    let mut brain = Brain::default();
+    let signals = [
+        Signal::Energy,
+        Signal::Control,
+        Signal::Agency,
+        Signal::Internal,
+        Signal::External,
+    ];
+    for (i, from) in signals.into_iter().enumerate() {
+        for (j, to) in brain::PLASTIC_ACTIONS.into_iter().enumerate() {
+            if to != Action::Orient && (i + j) % 3 != 0 {
+                let weight = ((i * 5 + j * 7) % 19) as f64 / 9. - 1.;
+                brain.circuit.link(fixed(from, to, weight)).unwrap();
+            }
+        }
+    }
+    let trace = brain.wiring.limbic.autonomous(&brain).links.unwrap();
+    for to in brain::PLASTIC_ACTIONS {
+        let sum = trace
+            .links
+            .iter()
+            .filter(|l| l.to == to)
+            .fold(0., |x, l| x + trace.contribution(l));
+        assert_eq!(trace.bias(to), sum.clamp(-1., 1.), "{to:?}");
+    }
+    assert_eq!(trace.bias(Action::Orient), 0.);
 }
 
 #[test]
@@ -107,6 +137,7 @@ fn hard_gates_run_before_links_and_are_not_training_examples() {
 #[test]
 fn creation_uses_pre_action_activations_and_signed_measured_rewards() {
     let mut b = Brain::default();
+    b.wiring.plasticity.growth = Growth::Loudest;
     b.circuit.set_learning(true);
     let before = b.body.energy;
     let t = b.think(&Reflex).unwrap();

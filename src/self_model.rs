@@ -190,7 +190,8 @@ impl Choice {
         d: &Decision,
         outcome: Option<String>,
     ) -> Self {
-        let bias = |a| d.links.as_ref().map_or(0., |t| t.bias(a));
+        let biases = d.links.as_ref().map(crate::repl::Trace::biases);
+        let bias = |a: Action| biases.map_or(0., |b| b[a as usize]);
         let mut base = None;
         for &(a, value) in &d.scores {
             let v = value - bias(a);

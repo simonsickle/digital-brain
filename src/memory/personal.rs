@@ -10,13 +10,12 @@ use std::sync::LazyLock;
 use unicode_normalization::UnicodeNormalization;
 
 fn normalized(s: &str) -> String {
-    s.split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .nfc()
-        .collect::<String>()
-        .to_lowercase()
-        .replace('’', "'")
+    let s = s.split_whitespace().collect::<Vec<_>>().join(" ");
+    // ASCII is already in composed form.
+    if s.is_ascii() {
+        return s.to_ascii_lowercase();
+    }
+    s.nfc().collect::<String>().to_lowercase().replace('’', "'")
 }
 
 fn subject(s: &str) -> Option<String> {

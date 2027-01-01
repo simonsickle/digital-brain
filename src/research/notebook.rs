@@ -1,8 +1,9 @@
 //! Remember evidence separately from questions, assessments and model output.
 use super::availability::History;
 use super::discovery::{Information, Prospect};
+use super::index::{keywords, stems};
 use super::library::Library;
-use super::{Document, Finding, Origin, Provider, Request, Verdict, index::keywords};
+use super::{Document, Finding, Origin, Provider, Request, Verdict};
 use crate::{Audit, Memory};
 use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
@@ -517,7 +518,7 @@ impl Notebook {
             return true;
         }
         let terms = keywords(question);
-        let matches = |text: &str| keywords(text).iter().any(|w| terms.contains(w));
+        let matches = |text: &str| stems(text).any(|w| terms.contains(&w));
         self.sources
             .iter()
             .any(|d| matches(&d.title) || matches(&d.text))
